@@ -24,5 +24,26 @@ logo (`design/marka/`), kararlar belgesi, skill'ler (find-skills, security-audit
 - Comp tavanları ve onay eşikleri: ben varsayılan koyarım, sahibe gösteririm.
 Teknik lider sahiptir; para koduna onay ondan. RFID marka, NEXIO, vergi kuralları: sahip söyleyene kadar sorulmaz.
 
+## Token tasarrufu ve hızlı bitirme (ince ayar; sahip önceliği)
+1. **İlk iş: kod haritası.** `graphify-out/` yok. Yeni oturumda önce `/graphify src --no-viz` (yalnız kod; ağaç ayrıştırma LLM harcamaz) çalıştır,
+   `graphify-out/GRAPH_REPORT.md` + `graph.json` repoya commit et. CLI kurulu değilse skill'in kurulum adımını izle; kurulamazsa sahibe söyle.
+   Her ajan promptuna: "önce `graphify-out/GRAPH_REPORT.md`/`graphify query` ile yeri bul; yalnız dokunacağın dosyaları `offset/limit` ile oku; klasör tarama yok."
+   Büyük iş bitince `/graphify . --update` ile haritayı yenile ve commit et.
+2. **Bağlam paketi:** her ajan promptu = hedef spec yolu + dokunacağı 3–6 dosya + 1 örnek dilim yolu + kontrol listesi yolu. Başka okuma yok.
+3. **Üretim:** tekrarlayan dilimi (komut + doğrulayıcı + endpoint + migration + test) `build/new-slice.sh` ile iskeletle; ajan yalnız iş kuralını yazar. (Yazılacak, ilk iş paketinde.)
+4. **Ucuz kontrol önce:** `dotnet build` (uyarı=hata), mimari testler, `security-audit`/semgrep; LLM denetçi yalnız para mantığına, diff üzerinde, Sonnet ile, 3 spec'te bir.
+5. **Çıktı kısa:** test çıktısı `| tail -n 15`; ekran görüntüsü yalnız iş sonunda ve en çok 4 adet; ajan raporu ≤150 kelime, ayrıntı `docs/denetim/*.md`.
+6. **Hız:** en çok 2 paralel ajan, bağımsız modüllerde; her adımdan sonra commit + push; her iş paketi yeni oturum.
+7. **Skill kullanımı:** para/yetki kodu birleşmeden önce `security-audit`; ekranları sahibe göstermeden önce `unslop-anything` + `better-interface`
+   (köşe ≤3px, oval düğme yok kuralı geçerli); yeni araç lazım olursa `find-skills` (skills.sh ağ engelli, GitHub araması).
+
+## Sahibin istediği çıktı biçimi
+- Sade, kısa Türkçe; "durum ne" denince en çok 8 satır: bitti / yarım / sıradaki / sizden beklenen.
+- Karar sorusu: çoktan seçmeli (harfli); sahip `13:AC` gibi cevaplar. Uyan şık yoksa yanına not yazar.
+- Plan çıktısı: adım listesi + kabaca süre + neyin kimde beklediği. Süre tahmini kullanım sınırı beklemesini içerir.
+- UI: Playwright ekran görüntüsü (koyu + açık) ile sunulur; kurumsal, yoğun, klasik masaüstü düzeni; genel arama yok; her işlem ayrı pencere.
+- Belge/PDF: kurumsal kimlik (logo `design/marka/`, marka yeşili #29A28F, koyu zemin), tıklanabilir içindekiler; yatırımcıya dönük belgede ajan/test/iç süreç anlatılmaz.
+- Para kodu: sahibe sade özetle sunulur, onayı (teknik lider) alınmadan ana dala birleşmez.
+
 ## Çalışma düzeni
 Kurallar `CLAUDE.md` "Ajan ve kullanım hakkı kuralları". Sahip sade, kısa Türkçe ister; yatırımcı sunumu `docs/SGT-yatirimci-sunumu.pdf`.
