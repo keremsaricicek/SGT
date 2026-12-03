@@ -474,6 +474,11 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
         {
             throw new ConcurrencyConflictException("Vardiya aynı anda başka bir işlemle değişti; tekrar deneyin.", e);
         }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "SG001" })
+        {
+            // Masa stoğu kuralı (el sonu kazancı): eşzamanlı işlem masa stoğunu tükettiyse, yeniden okunup tekrar denenir.
+            throw new ConcurrencyConflictException("Masa stoğu aynı anda değişti; tekrar deneyin.", e);
+        }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw new ConcurrencyConflictException("Aynı işlem anahtarı veya açık vardiya aynı anda kaydedildi.", e);

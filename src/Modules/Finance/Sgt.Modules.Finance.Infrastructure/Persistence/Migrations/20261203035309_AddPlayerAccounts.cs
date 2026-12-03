@@ -250,7 +250,7 @@ BEGIN
         IF (SELECT COALESCE(SUM(e.amount), 0) FROM finance.player_ledger_entries e
             WHERE e.tenant_id = NEW.tenant_id AND e.holder = 'Table' AND e.table_code = NEW.table_code
               AND e.instrument = 'Chips' AND e.currency = NEW.currency) < 0 THEN
-            RAISE EXCEPTION 'Masa % eksiye düşemez: el sonu kazancı masa stoğunu aşıyor (%)', NEW.table_code, NEW.id;
+            RAISE EXCEPTION 'Masa % eksiye düşemez: el sonu kazancı masa stoğunu aşıyor (%)', NEW.table_code, NEW.id USING ERRCODE = 'SG001';
         END IF;
     END IF;
     RETURN NULL;
