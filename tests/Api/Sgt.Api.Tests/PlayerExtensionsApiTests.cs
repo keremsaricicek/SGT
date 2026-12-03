@@ -25,12 +25,12 @@ public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<Api
         await desk.PostAsJsonAsync($"/api/v1/players/{player.PlayerId}/cards", new { cardNumber = "990011", reasonCode = "NEW_CARD" });
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var ok = await desk.GetFromJsonAsync<List<PlayerHistoryEntry>>(
+        var ok = await desk.GetFromJsonAsync<PlayerHistoryPage>(
             $"/api/v1/players/{player.PlayerId}/history?from={today.AddDays(-1):yyyy-MM-dd}&to={today.AddDays(1):yyyy-MM-dd}");
         var tooLong = await desk.GetAsync(new Uri($"/api/v1/players/{player.PlayerId}/history?from={today.AddDays(-200):yyyy-MM-dd}&to={today:yyyy-MM-dd}", UriKind.Relative));
 
-        Assert.Equal(["CardIssued", "Registered"], ok!.Select(h => h.Kind).Order());
-        Assert.All(ok!, h => Assert.DoesNotContain("HIST", h.Detail, StringComparison.Ordinal));
+        Assert.Equal(["CardIssued", "Registered"], ok!.Items.Select(h => h.Kind).Order());
+        Assert.All(ok!.Items, h => Assert.DoesNotContain("HIST", h.Detail, StringComparison.Ordinal));
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
     }
 
@@ -47,6 +47,59 @@ public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<Api
 
         await Assert.ThrowsAsync<PostgresException>(() => delete.ExecuteNonQueryAsync());
         await Assert.ThrowsAsync<PostgresException>(() => update.ExecuteNonQueryAsync());
+    }
+
+    [Fact]
+    public async Task History_pages_with_cursor_without_gaps_or_duplicates()
+    {
+        var desk = await Desk();
+        var player = await Register(desk, "HIST-3");
+        for (var i = 0; i < 3; i++)
+        {
+            await desk.PostAsJsonAsync($"/api/v1/players/{player.PlayerId}/cards", new { cardNumber = $"88{i:0000}", reasonCode = "NEW_CARD" });
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var url = $"/api/v1/players/{player.PlayerId}/history?from={today.AddDays(-1):yyyy-MM-dd}&to={today.AddDays(1):yyyy-MM-dd}&limit=2";
+        var ids = new List<Guid>();
+        string? cursor = null;
+        var pages = 0;
+        do
+        {
+            var page = await desk.GetFromJsonAsync<PlayerHistoryPage>(cursor is null ? url : $"{url}&cursor={cursor}");
+            ids.AddRange(page!.Items.Select(h => h.Id));
+            cursor = page.NextCursor;
+            pages++;
+        }
+        while (cursor is not null && pages < 10);
+
+        Assert.True(ids.Count >= 4); // Registered + 3 kart değişimi (en az)
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.True(pages >= 2);
+        Assert.Equal(HttpStatusCode.BadRequest, (await desk.GetAsync(new Uri(url + "&cursor=bozuk", UriKind.Relative))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Player_schema_has_birthday_index_encrypted_notes_and_check_constraints()
+    {
+        var desk = await Desk();
+        var player = await Register(desk, "SCH-1");
+        await desk.PutAsJsonAsync($"/api/v1/players/{player.PlayerId}/preferences",
+            new { smoking = "NoPreference", notes = "gizli-not-xyz", reasonCode = "HOST_NOTE" });
+
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await using var notes = new NpgsqlCommand($"SELECT pref_notes_cipher FROM casino_player.players WHERE id = '{player.PlayerId}'", connection);
+        var stored = (string?)await notes.ExecuteScalarAsync();
+        await using var index = new NpgsqlCommand("SELECT count(*) FROM pg_indexes WHERE schemaname = 'casino_player' AND indexname = 'ix_players_tenant_id_birth_month_birth_day'", connection);
+        await using var badAge = new NpgsqlCommand("INSERT INTO casino_player.entry_settings (tenant_id, minimum_age, updated_at, updated_by) VALUES (gen_random_uuid(), 10, now(), gen_random_uuid())", connection);
+        await using var badKind = new NpgsqlCommand("UPDATE casino_player.players SET birth_month = 13", connection);
+
+        Assert.NotNull(stored);
+        Assert.DoesNotContain("gizli-not", stored, StringComparison.Ordinal);
+        Assert.Equal(1L, await index.ExecuteScalarAsync());
+        Assert.Equal(PostgresErrorCodes.CheckViolation, (await Assert.ThrowsAsync<PostgresException>(() => badAge.ExecuteNonQueryAsync())).SqlState);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, (await Assert.ThrowsAsync<PostgresException>(() => badKind.ExecuteNonQueryAsync())).SqlState);
     }
 
     [Fact]
@@ -245,8 +298,8 @@ public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal(("Denied", "Restricted"), (deny.Decision, deny.DenyReason));
         Assert.Equal(("Denied", "UnknownCard"), (unknown.Decision, unknown.DenyReason));
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var history = await desk.GetFromJsonAsync<List<PlayerHistoryEntry>>($"/api/v1/players/{adult.PlayerId}/history?from={today.AddDays(-1):yyyy-MM-dd}&to={today.AddDays(1):yyyy-MM-dd}");
-        Assert.Contains(history!, h => h.Kind == "EntryAdmitted");
+        var history = await desk.GetFromJsonAsync<PlayerHistoryPage>($"/api/v1/players/{adult.PlayerId}/history?from={today.AddDays(-1):yyyy-MM-dd}&to={today.AddDays(1):yyyy-MM-dd}");
+        Assert.Contains(history!.Items, h => h.Kind == "EntryAdmitted");
     }
 
     [Fact]

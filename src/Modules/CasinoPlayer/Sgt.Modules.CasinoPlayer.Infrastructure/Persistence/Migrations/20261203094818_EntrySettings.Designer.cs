@@ -157,7 +157,10 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId")
                         .HasName("pk_entry_settings");
 
-                    b.ToTable("entry_settings", "casino_player");
+                    b.ToTable("entry_settings", "casino_player", t =>
+                        {
+                            t.HasCheckConstraint("ck_entry_settings_minimum_age", "minimum_age BETWEEN 16 AND 30");
+                        });
                 });
 
             modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerCardRow", b =>
@@ -267,13 +270,21 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_player_documents");
 
-                    b.HasIndex("PlayerId")
-                        .HasDatabaseName("ix_player_documents_player_id");
+                    b.HasIndex("StorageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_player_documents_storage_key");
 
-                    b.HasIndex("TenantId", "PlayerId")
-                        .HasDatabaseName("ix_player_documents_tenant_id_player_id");
+                    b.HasIndex("PlayerId", "TenantId")
+                        .HasDatabaseName("ix_player_documents_player_id_tenant_id");
 
-                    b.ToTable("player_documents", "casino_player");
+                    b.ToTable("player_documents", "casino_player", t =>
+                        {
+                            t.HasCheckConstraint("ck_player_documents_kind", "kind IN ('Identity', 'ProofOfAddress', 'SourceOfFunds', 'Other')");
+
+                            t.HasCheckConstraint("ck_player_documents_sha256", "sha256 ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_player_documents_size_bytes", "size_bytes > 0");
+                        });
                 });
 
             modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerHistoryRow", b =>
@@ -329,8 +340,8 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_player_history");
 
-                    b.HasIndex("TenantId", "PlayerId", "OccurredAt")
-                        .HasDatabaseName("ix_player_history_tenant_id_player_id_occurred_at");
+                    b.HasIndex("TenantId", "PlayerId", "OccurredAt", "Id")
+                        .HasDatabaseName("ix_player_history_tenant_id_player_id_occurred_at_id");
 
                     b.ToTable("player_history", "casino_player");
                 });
@@ -396,6 +407,14 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("birth_date");
 
+                    b.Property<short>("BirthDay")
+                        .HasColumnType("smallint")
+                        .HasColumnName("birth_day");
+
+                    b.Property<short>("BirthMonth")
+                        .HasColumnType("smallint")
+                        .HasColumnName("birth_month");
+
                     b.Property<string>("DocumentCipher")
                         .IsRequired()
                         .HasColumnType("text")
@@ -455,10 +474,9 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("pref_drink");
 
-                    b.Property<string>("PrefNotes")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("pref_notes");
+                    b.Property<string>("PrefNotesCipher")
+                        .HasColumnType("text")
+                        .HasColumnName("pref_notes_cipher");
 
                     b.Property<string>("PrefSmoking")
                         .IsRequired()
@@ -497,11 +515,19 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_players_tenant_id_number");
 
+                    b.HasIndex("TenantId", "BirthMonth", "BirthDay")
+                        .HasDatabaseName("ix_players_tenant_id_birth_month_birth_day");
+
                     b.HasIndex("TenantId", "DocumentType", "DocumentIndex")
                         .IsUnique()
                         .HasDatabaseName("ix_players_tenant_id_document_type_document_index");
 
-                    b.ToTable("players", "casino_player");
+                    b.ToTable("players", "casino_player", t =>
+                        {
+                            t.HasCheckConstraint("ck_players_birth_day", "birth_day BETWEEN 1 AND 31");
+
+                            t.HasCheckConstraint("ck_players_birth_month", "birth_month BETWEEN 1 AND 12");
+                        });
                 });
 
             modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerSequenceRow", b =>
@@ -536,7 +562,7 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                     b.HasOne("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerRow", null)
                         .WithMany("Documents")
                         .HasForeignKey("PlayerId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_player_documents_players_player_id");
                 });

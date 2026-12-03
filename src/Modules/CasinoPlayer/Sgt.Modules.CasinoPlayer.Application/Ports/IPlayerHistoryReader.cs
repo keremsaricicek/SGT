@@ -7,7 +7,10 @@ namespace Sgt.Modules.CasinoPlayer.Application.Ports;
 /// <summary>Oyuncu geçmişi okuması (yalnızca ekle-oku; Spec 020 KK1).</summary>
 public interface IPlayerHistoryReader
 {
-    /// <summary>[from, to) aralığındaki kayıtlar, en yeni önce.</summary>
-    Task<IReadOnlyList<PlayerHistoryEntry>> Between(
-        TenantId tenantId, PlayerId playerId, DateTimeOffset from, DateTimeOffset to, int take, CancellationToken ct);
+    /// <summary>
+    /// [from, to) aralığındaki kayıtlar, en yeni önce; sıralama (OccurredAt, Id) azalan. (beforeAt, beforeId) verilirse
+    /// yalnızca ondan önceki kayıtlar gelir. Süzme SQL'dedir.
+    /// </summary>
+    Task<IReadOnlyList<PlayerHistoryEntry>> Page(
+        TenantId tenantId, PlayerId playerId, DateTimeOffset from, DateTimeOffset to, DateTimeOffset? beforeAt, Guid? beforeId, int take, CancellationToken ct);
 }

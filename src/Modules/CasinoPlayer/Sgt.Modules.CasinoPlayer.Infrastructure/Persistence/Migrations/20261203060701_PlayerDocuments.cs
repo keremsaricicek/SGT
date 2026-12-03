@@ -33,26 +33,30 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_player_documents", x => x.id);
+                    table.CheckConstraint("ck_player_documents_size_bytes", "size_bytes > 0");
+                    table.CheckConstraint("ck_player_documents_kind", "kind IN ('Identity', 'ProofOfAddress', 'SourceOfFunds', 'Other')");
+                    table.CheckConstraint("ck_player_documents_sha256", "sha256 ~ '^[0-9a-f]{64}$'");
                     table.ForeignKey(
                         name: "fk_player_documents_players_player_id",
                         column: x => x.player_id,
                         principalSchema: "casino_player",
                         principalTable: "players",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(
-                name: "ix_player_documents_player_id",
+                name: "ix_player_documents_player_id_tenant_id",
                 schema: "casino_player",
                 table: "player_documents",
-                column: "player_id");
+                columns: new[] { "player_id", "tenant_id" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_player_documents_tenant_id_player_id",
+                name: "ix_player_documents_storage_key",
                 schema: "casino_player",
                 table: "player_documents",
-                columns: new[] { "tenant_id", "player_id" });
+                column: "storage_key",
+                unique: true);
             // Belge kaydı silinmez; yalnızca arşiv alanları (bir kez) doldurulabilir (Spec 021 KK7).
             migrationBuilder.Sql(@"
 CREATE FUNCTION casino_player.guard_player_documents() RETURNS trigger AS $$

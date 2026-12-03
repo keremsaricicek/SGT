@@ -72,7 +72,30 @@ public sealed class HostHistoryLocationTests
         Assert.Equal(GetPlayerHistoryHandler.InvalidRange, tooLong.Error);
         Assert.Equal(GetPlayerHistoryHandler.InvalidRange, reversed.Error);
         Assert.Equal(PlayerErrors.PlayerNotFound, missing.Error);
-        Assert.Equal(GetPlayerHistoryHandler.MaxResults, reader.LastTake);
+        Assert.Equal(GetPlayerHistoryHandler.DefaultLimit + 1, reader.LastTake);
+    }
+
+    [Fact]
+    public async Task KK2_history_pages_with_cursor_instead_of_silent_truncation()
+    {
+        var id = await Register("H8");
+        var at = PlayerTests.Now;
+        var entries = Enumerable.Range(0, 5).Select(i => new PlayerHistoryEntry(Guid.NewGuid(), "Registered", "x", Guid.NewGuid(), "T", "R", at.AddMinutes(-i))).ToList();
+        var reader = new FakeHistory { Rows = entries };
+        var handler = new GetPlayerHistoryHandler(_players, reader);
+        var day = DateOnly.FromDateTime(at.UtcDateTime);
+
+        var first = (await handler.Handle(new GetPlayerHistoryQuery(PlayerTests.Tenant, id, day, day, Limit: 2), default)).Value;
+        var second = (await handler.Handle(new GetPlayerHistoryQuery(PlayerTests.Tenant, id, day, day, first.NextCursor, 2), default)).Value;
+        var last = (await handler.Handle(new GetPlayerHistoryQuery(PlayerTests.Tenant, id, day, day, second.NextCursor, 2), default)).Value;
+        var bad = await handler.Handle(new GetPlayerHistoryQuery(PlayerTests.Tenant, id, day, day, "bozuk", 2), default);
+
+        Assert.Equal(2, first.Items.Count);
+        Assert.NotNull(first.NextCursor);
+        Assert.Equal(entries.Skip(2).Take(2).Select(e => e.Id), second.Items.Select(e => e.Id));
+        Assert.Single(last.Items);
+        Assert.Null(last.NextCursor);
+        Assert.Equal(GetPlayerHistoryHandler.InvalidCursor, bad.Error);
     }
 
     [Fact]
@@ -117,14 +140,22 @@ public sealed class HostHistoryLocationTests
     {
         public int LastTake { get; private set; }
 
+        public List<PlayerHistoryEntry> Rows { get; init; } = [];
+
         public DateTimeOffset LastFrom { get; private set; }
 
         public DateTimeOffset LastTo { get; private set; }
 
-        public Task<IReadOnlyList<PlayerHistoryEntry>> Between(TenantId tenantId, PlayerId playerId, DateTimeOffset from, DateTimeOffset to, int take, CancellationToken ct)
+        public Task<IReadOnlyList<PlayerHistoryEntry>> Page(TenantId tenantId, PlayerId playerId, DateTimeOffset from, DateTimeOffset to, DateTimeOffset? beforeAt, Guid? beforeId, int take, CancellationToken ct)
         {
             (LastFrom, LastTo, LastTake) = (from, to, take);
-            return Task.FromResult<IReadOnlyList<PlayerHistoryEntry>>([]);
+            var rows = Rows.AsEnumerable();
+            if (beforeId is { } id)
+            {
+                rows = rows.SkipWhile(r => r.Id != id).Skip(1);
+            }
+
+            return Task.FromResult<IReadOnlyList<PlayerHistoryEntry>>(rows.Take(take).ToList());
         }
     }
 

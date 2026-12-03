@@ -30,7 +30,7 @@ internal sealed class PlayerMapping(IPersonalDataProtector protector)
             row.Documents.Select(d => PlayerDocument.Restore(
                 d.Id, Enum.Parse<PlayerDocumentKind>(d.Kind), protector.Unprotect(d.FileNameCipher), d.ContentType, d.SizeBytes, d.Sha256,
                 d.StorageKey, new UserId(d.UploadedBy), d.UploadedAt, d.ArchivedBy is { } by ? new UserId(by) : null, d.ArchivedAt)),
-            new PlayerPreferences(row.PrefDrink, row.PrefTable, row.PrefDealer, Enum.Parse<SmokingPreference>(row.PrefSmoking), row.PrefNotes));
+            new PlayerPreferences(row.PrefDrink, row.PrefTable, row.PrefDealer, Enum.Parse<SmokingPreference>(row.PrefSmoking), row.PrefNotesCipher is null ? null : protector.Unprotect(row.PrefNotesCipher)));
 
     public void CopyTo(Player player, PlayerRow row)
     {
@@ -41,6 +41,7 @@ internal sealed class PlayerMapping(IPersonalDataProtector protector)
         row.FirstName = d.FirstName;
         row.LastName = d.LastName;
         row.BirthDate = d.BirthDate;
+        (row.BirthMonth, row.BirthDay) = ((short)d.BirthDate.Month, (short)d.BirthDate.Day);
         row.Nationality = d.Nationality;
         row.DocumentType = d.DocumentType.ToString();
         row.DocumentIndex = DocumentIndex(d.DocumentType, d.DocumentNumber);
@@ -48,8 +49,9 @@ internal sealed class PlayerMapping(IPersonalDataProtector protector)
         row.PhoneCipher = d.Phone is null ? null : protector.Protect(d.Phone);
         row.HostId = player.HostId?.Value;
         var prefs = player.Preferences;
-        (row.PrefDrink, row.PrefTable, row.PrefDealer, row.PrefSmoking, row.PrefNotes) =
-            (prefs.Drink, prefs.Table, prefs.Dealer, prefs.Smoking.ToString(), prefs.Notes);
+        (row.PrefDrink, row.PrefTable, row.PrefDealer, row.PrefSmoking) =
+            (prefs.Drink, prefs.Table, prefs.Dealer, prefs.Smoking.ToString());
+        row.PrefNotesCipher = prefs.Notes is null ? null : protector.Protect(prefs.Notes);
 
         foreach (var card in player.Cards)
         {

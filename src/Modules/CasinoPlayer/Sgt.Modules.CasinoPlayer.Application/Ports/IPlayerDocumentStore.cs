@@ -10,4 +10,7 @@ public interface IPlayerDocumentStore
 
     /// <summary>Yoksa null.</summary>
     Task<byte[]?> Read(string key, CancellationToken ct);
+
+    /// <summary>Dosyayı siler; yoksa sessizce döner (tekrar çalıştırılabilir).</summary>
+    Task Delete(string key, CancellationToken ct);
 }

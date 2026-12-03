@@ -53,8 +53,16 @@ internal sealed class FakeUnitOfWork : IPlayerUnitOfWork
 {
     public int Commits { get; private set; }
 
+    /// <summary>true ise Commit hata fırlatır (DB yazımı başarısız simülasyonu).</summary>
+    public bool Fail { get; set; }
+
     public Task Commit(CancellationToken ct)
     {
+        if (Fail)
+        {
+            throw new InvalidOperationException("db down");
+        }
+
         Commits++;
         return Task.CompletedTask;
     }
@@ -86,4 +94,10 @@ internal sealed class FakeDocumentStore : IPlayerDocumentStore
     }
 
     public Task<byte[]?> Read(string key, CancellationToken ct) => Task.FromResult(Files.GetValueOrDefault(key));
+
+    public Task Delete(string key, CancellationToken ct)
+    {
+        Files.Remove(key);
+        return Task.CompletedTask;
+    }
 }

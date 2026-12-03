@@ -98,16 +98,50 @@ public sealed class DocumentTests
         var first = (await Upload(id, "a.pdf", "application/pdf", Pdf)).Value;
         await Upload(id, "b.pdf", "application/pdf", Pdf);
 
-        var archive = await new ArchivePlayerDocumentHandler(_players, _unitOfWork, _clock).Handle(
+        var archive = await new ArchivePlayerDocumentHandler(_players, _unitOfWork, _store, _clock).Handle(
             new ArchivePlayerDocumentCommand(PlayerTests.Tenant, id, first, PlayerTests.Audit()), default);
         var list = await new ListPlayerDocumentsHandler(_players).Handle(new ListPlayerDocumentsQuery(PlayerTests.Tenant, id), default);
 
         Assert.True(archive.IsSuccess);
         Assert.Equal("b.pdf", Assert.Single(list.Value).FileName);
         Assert.Equal(PlayerErrors.DocumentNotFound, (await Download(id, first)).Error);
-        Assert.Equal(2, _store.Files.Count); // dosya silinmez
-        Assert.Equal(PlayerErrors.DocumentNotFound, (await new ArchivePlayerDocumentHandler(_players, _unitOfWork, _clock).Handle(
+        Assert.Equal(["b.pdf"], list.Value.Select(d => d.FileName)); // arşivlenen belgenin dosyası temizlenir
+        Assert.Single(_store.Files);
+        Assert.Equal(PlayerErrors.DocumentNotFound, (await new ArchivePlayerDocumentHandler(_players, _unitOfWork, _store, _clock).Handle(
             new ArchivePlayerDocumentCommand(PlayerTests.Tenant, id, first, PlayerTests.Audit()), default)).Error);
+    }
+
+    [Fact]
+    public async Task Failed_db_commit_leaves_no_orphan_file()
+    {
+        var id = await Register("D8");
+        _unitOfWork.Fail = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Upload(id, "k.pdf", "application/pdf", Pdf));
+
+        Assert.Empty(_store.Files);
+    }
+
+    [Fact]
+    public async Task Archive_keeps_file_when_commit_fails()
+    {
+        var id = await Register("D9");
+        var documentId = (await Upload(id, "k.pdf", "application/pdf", Pdf)).Value;
+        _unitOfWork.Fail = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new ArchivePlayerDocumentHandler(_players, _unitOfWork, _store, _clock).Handle(
+            new ArchivePlayerDocumentCommand(PlayerTests.Tenant, id, documentId, PlayerTests.Audit()), default));
+
+        Assert.Single(_store.Files);
+    }
+
+    [Fact]
+    public void Document_root_is_required_outside_development()
+    {
+        Assert.Throws<InvalidOperationException>(() => DocumentRootPolicy.Resolve(null, isDevelopment: false));
+        Assert.Throws<InvalidOperationException>(() => DocumentRootPolicy.Resolve("  ", isDevelopment: false));
+        Assert.Equal("/var/sgt/docs", DocumentRootPolicy.Resolve("/var/sgt/docs", isDevelopment: false));
+        Assert.StartsWith(Path.GetTempPath(), DocumentRootPolicy.Resolve(null, isDevelopment: true), StringComparison.Ordinal);
     }
 
     [Fact]

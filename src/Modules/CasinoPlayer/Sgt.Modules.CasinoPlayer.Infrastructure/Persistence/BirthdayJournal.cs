@@ -12,10 +12,12 @@ internal sealed class BirthdayJournal(PlayerDbContext db, IntegrationEventSerial
 {
     public async Task<IReadOnlyList<BirthdayCandidate>> On(TenantId tenantId, DateOnly date, CancellationToken ct)
     {
-        // Ay ile daralt (indeks dostu değil ama tenant başına küçük küme); gün/29 Şubat kuralı ortak kuraldan gelir.
-        var months = date is { Month: 2, Day: 28 } ? new[] { 2 } : [date.Month];
+        // (tenant, ay, gün) indeksiyle daralt; 29 Şubat doğumlular artık olmayan yılda 28 Şubat'ta gelir (ortak kural BirthdayRule).
+        var month = (short)date.Month;
+        var day = (short)date.Day;
+        var includeLeapDay = date is { Month: 2, Day: 28 } && !DateTime.IsLeapYear(date.Year);
         var rows = await db.Players.AsNoTracking()
-            .Where(p => p.TenantId == tenantId.Value && months.Contains(p.BirthDate.Month))
+            .Where(p => p.TenantId == tenantId.Value && p.BirthMonth == month && (p.BirthDay == day || (includeLeapDay && p.BirthDay == 29)))
             .Select(p => new { p.Id, p.Number, p.FirstName, p.LastName, p.BirthDate, p.HostId })
             .ToListAsync(ct);
         var matched = rows.Where(r => BirthdayRule.Matches(r.BirthDate, date)).OrderBy(r => r.LastName).ThenBy(r => r.FirstName).ToList();

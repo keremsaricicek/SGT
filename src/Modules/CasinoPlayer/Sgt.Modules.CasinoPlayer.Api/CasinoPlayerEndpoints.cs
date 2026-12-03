@@ -119,10 +119,10 @@ public static class CasinoPlayerEndpoints
             .RequirePermission("player.restrictions:remove")
             .ProducesNoContentCommand();
 
-        api.MapGet("/{playerId:guid}/history", async (Guid playerId, DateOnly from, DateOnly to, IRequestContext request, IQueryHandler<GetPlayerHistoryQuery, Result<IReadOnlyList<PlayerHistoryEntry>>> handler, CancellationToken ct) =>
-            (await handler.Handle(new GetPlayerHistoryQuery(request.TenantId, new PlayerId(playerId), from, to), ct)).ToHttp(Results.Ok))
+        api.MapGet("/{playerId:guid}/history", async (Guid playerId, DateOnly from, DateOnly to, string? cursor, int? limit, IRequestContext request, IQueryHandler<GetPlayerHistoryQuery, Result<PlayerHistoryPage>> handler, CancellationToken ct) =>
+            (await handler.Handle(new GetPlayerHistoryQuery(request.TenantId, new PlayerId(playerId), from, to, cursor, limit ?? 0), ct)).ToHttp(Results.Ok))
             .RequirePermission("player.history:view")
-            .Produces<IReadOnlyList<PlayerHistoryEntry>>(StatusCodes.Status200OK)
+            .Produces<PlayerHistoryPage>(StatusCodes.Status200OK)
             .ProducesCommandProblems();
 
         api.MapGet("/{playerId:guid}/location", async (Guid playerId, IRequestContext request, IQueryHandler<LocatePlayerQuery, Result<IReadOnlyList<PlayerLocationView>>> handler, CancellationToken ct) =>

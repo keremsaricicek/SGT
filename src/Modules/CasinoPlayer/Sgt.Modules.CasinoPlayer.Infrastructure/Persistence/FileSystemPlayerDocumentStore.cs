@@ -31,6 +31,12 @@ internal sealed partial class FileSystemPlayerDocumentStore : IPlayerDocumentSto
         return File.Exists(path) ? await File.ReadAllBytesAsync(path, ct) : null;
     }
 
+    public Task Delete(string key, CancellationToken ct)
+    {
+        File.Delete(PathFor(key));
+        return Task.CompletedTask;
+    }
+
     private string PathFor(string key)
     {
         if (!KeyPattern().IsMatch(key))

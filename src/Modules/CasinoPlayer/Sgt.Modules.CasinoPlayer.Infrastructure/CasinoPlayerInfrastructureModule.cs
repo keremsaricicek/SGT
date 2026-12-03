@@ -25,7 +25,7 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure;
 /// <summary>CasinoPlayer kayıtları. Host, <see cref="IPersonalDataProtector"/> kaydını ayrıca yapar (ADR-0005).</summary>
 public static class CasinoPlayerInfrastructureModule
 {
-    public static IServiceCollection AddCasinoPlayerModule(this IServiceCollection services, string connectionString, string? documentRoot = null)
+    public static IServiceCollection AddCasinoPlayerModule(this IServiceCollection services, string connectionString, string? documentRoot, bool allowTemporaryDocumentRoot = false)
     {
         services.AddDbContext<PlayerDbContext>(o => o
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", PlayerDbContext.Schema))
@@ -42,7 +42,7 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<IPlayerUnitOfWork, PlayerUnitOfWork>();
         services.AddScoped<IPlayerStatusQuery, PlayerStatusQuery>();
         services.AddSingleton<IPlayerDocumentStore>(new FileSystemPlayerDocumentStore(
-            documentRoot ?? Path.Combine(AppContext.BaseDirectory, "data", "player-documents")));
+            DocumentRootPolicy.Resolve(documentRoot, allowTemporaryDocumentRoot)));
         services.AddScoped<IEntrySettingsStore, EntrySettingsStore>();
         services.TryAddScoped<ICardReader, UnconfiguredCardReader>();
         services.AddScoped<IBirthdayJournal, BirthdayJournal>();
@@ -60,7 +60,7 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<IQueryHandler<SearchPlayersQuery, IReadOnlyList<PlayerSummary>>, SearchPlayersHandler>();
         services.AddScoped<ICommandHandler<AssignPlayerHostCommand>, AssignPlayerHostHandler>();
         services.AddScoped<IQueryHandler<ListHostPlayersQuery, IReadOnlyList<HostPlayerView>>, ListHostPlayersHandler>();
-        services.AddScoped<IQueryHandler<GetPlayerHistoryQuery, Result<IReadOnlyList<PlayerHistoryEntry>>>, GetPlayerHistoryHandler>();
+        services.AddScoped<IQueryHandler<GetPlayerHistoryQuery, Result<PlayerHistoryPage>>, GetPlayerHistoryHandler>();
         services.AddScoped<IQueryHandler<LocatePlayerQuery, Result<IReadOnlyList<PlayerLocationView>>>, LocatePlayerHandler>();
         services.AddScoped<ICommandHandler<UploadPlayerDocumentCommand, Guid>, UploadPlayerDocumentHandler>();
         services.AddScoped<ICommandHandler<DownloadPlayerDocumentCommand, PlayerDocumentFile>, DownloadPlayerDocumentHandler>();

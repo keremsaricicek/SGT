@@ -25,13 +25,18 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
 
         modelBuilder.Entity<PlayerRow>(e =>
         {
-            e.ToTable("players");
+            e.ToTable("players", t =>
+            {
+                t.HasCheckConstraint("ck_players_birth_month", "birth_month BETWEEN 1 AND 12");
+                t.HasCheckConstraint("ck_players_birth_day", "birth_day BETWEEN 1 AND 31");
+            });
             e.HasKey(p => p.Id);
             e.HasIndex(p => new { p.TenantId, p.Number }).IsUnique();
             e.HasIndex(p => new { p.TenantId, p.DocumentType, p.DocumentIndex }).IsUnique();
             e.HasIndex(p => new { p.TenantId, p.LastName });
             e.HasIndex(p => new { p.TenantId, p.FirstName });
             e.HasIndex(p => new { p.TenantId, p.HostId });
+            e.HasIndex(p => new { p.TenantId, p.BirthMonth, p.BirthDay }); // günlük doğum günü işi tüm oyuncuları taramaz
             e.Property(p => p.Number).HasMaxLength(10);
             e.Property(p => p.FirstName).HasMaxLength(100);
             e.Property(p => p.LastName).HasMaxLength(100);
@@ -42,11 +47,10 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
             e.Property(p => p.PrefTable).HasMaxLength(100);
             e.Property(p => p.PrefDealer).HasMaxLength(100);
             e.Property(p => p.PrefSmoking).HasMaxLength(20);
-            e.Property(p => p.PrefNotes).HasMaxLength(300);
             e.Property(p => p.Version).IsRowVersion();
             e.HasMany(p => p.Cards).WithOne().HasForeignKey(c => c.PlayerId);
             e.HasMany(p => p.Restrictions).WithOne().HasForeignKey(r => r.PlayerId);
-            e.HasMany(p => p.Documents).WithOne().HasForeignKey(d => d.PlayerId);
+            e.HasMany(p => p.Documents).WithOne().HasForeignKey(d => d.PlayerId).OnDelete(DeleteBehavior.Restrict); // silme tetikleyiciyle de engelli
         });
 
         modelBuilder.Entity<PlayerCardRow>(e =>
@@ -69,10 +73,16 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
 
         modelBuilder.Entity<PlayerDocumentRow>(e =>
         {
-            e.ToTable("player_documents");
+            e.ToTable("player_documents", t =>
+            {
+                t.HasCheckConstraint("ck_player_documents_size_bytes", "size_bytes > 0");
+                t.HasCheckConstraint("ck_player_documents_kind", "kind IN ('Identity', 'ProofOfAddress', 'SourceOfFunds', 'Other')");
+                t.HasCheckConstraint("ck_player_documents_sha256", "sha256 ~ '^[0-9a-f]{64}$'");
+            });
             e.HasKey(d => d.Id);
             e.Property(d => d.Id).ValueGeneratedNever();
-            e.HasIndex(d => new { d.TenantId, d.PlayerId });
+            e.HasIndex(d => new { d.PlayerId, d.TenantId }); // FK indeksini de karşılar
+            e.HasIndex(d => d.StorageKey).IsUnique();
             e.Property(d => d.Kind).HasMaxLength(20);
             e.Property(d => d.ContentType).HasMaxLength(50);
             e.Property(d => d.Sha256).HasMaxLength(64);
@@ -81,7 +91,7 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
 
         modelBuilder.Entity<EntrySettingsRow>(e =>
         {
-            e.ToTable("entry_settings");
+            e.ToTable("entry_settings", t => t.HasCheckConstraint("ck_entry_settings_minimum_age", "minimum_age BETWEEN 16 AND 30"));
             e.HasKey(x => x.TenantId);
         });
 
@@ -96,7 +106,7 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
             e.ToTable("player_history");
             e.HasKey(h => h.Id);
             e.Property(h => h.Id).ValueGeneratedNever();
-            e.HasIndex(h => new { h.TenantId, h.PlayerId, h.OccurredAt });
+            e.HasIndex(h => new { h.TenantId, h.PlayerId, h.OccurredAt, h.Id });
             e.Property(h => h.Kind).HasMaxLength(40);
             e.Property(h => h.Detail).HasMaxLength(200);
             e.Property(h => h.Terminal).HasMaxLength(100);
@@ -125,6 +135,11 @@ internal sealed class PlayerRow
 
     public DateOnly BirthDate { get; set; }
 
+    /// <summary>Doğum günü sorgusu için ay/gün (yılsız); BirthDate'ten türetilir.</summary>
+    public short BirthMonth { get; set; }
+
+    public short BirthDay { get; set; }
+
     public string Nationality { get; set; } = string.Empty;
 
     public string DocumentType { get; set; } = string.Empty;
@@ -145,7 +160,8 @@ internal sealed class PlayerRow
 
     public string PrefSmoking { get; set; } = nameof(Domain.SmokingPreference.NoPreference);
 
-    public string? PrefNotes { get; set; }
+    /// <summary>Şifreli serbest metin notu (kişisel/sağlık verisi girilebilir; ADR-0005).</summary>
+    public string? PrefNotesCipher { get; set; }
 
     /// <summary>Sorumlu host (kullanıcı).</summary>
     public Guid? HostId { get; set; }

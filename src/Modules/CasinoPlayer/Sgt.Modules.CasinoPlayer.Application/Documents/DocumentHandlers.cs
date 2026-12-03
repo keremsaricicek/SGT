@@ -40,7 +40,17 @@ public sealed class UploadPlayerDocumentHandler(
         }
 
         await store.Save(key, DocumentKey.Encrypt(protector, command.Content), ct);
-        await unitOfWork.Commit(ct);
+        try
+        {
+            await unitOfWork.Commit(ct);
+        }
+        catch
+        {
+            // Kayıt yazılamadı: öksüz şifreli dosya bırakma (Veri denetimi bulgu 2). Anahtar rastgele olduğundan yeniden kullanılmaz.
+            await store.Delete(key, CancellationToken.None);
+            throw;
+        }
+
         return documentId;
     }
 }
@@ -114,7 +124,8 @@ public sealed class DownloadPlayerDocumentHandler(
 
 public sealed record ArchivePlayerDocumentCommand(TenantId TenantId, PlayerId PlayerId, Guid DocumentId, AuditContext Audit);
 
-public sealed class ArchivePlayerDocumentHandler(IPlayerRepository players, IPlayerUnitOfWork unitOfWork, IClock clock)
+/// <summary>Belgeyi arşivler; kayıt kalır (denetim), şifreli dosya DB işleminden SONRA silinir (içerik tutulmaz).</summary>
+public sealed class ArchivePlayerDocumentHandler(IPlayerRepository players, IPlayerUnitOfWork unitOfWork, IPlayerDocumentStore store, IClock clock)
     : ICommandHandler<ArchivePlayerDocumentCommand>
 {
     public async Task<Result> Handle(ArchivePlayerDocumentCommand command, CancellationToken ct)
@@ -133,6 +144,8 @@ public sealed class ArchivePlayerDocumentHandler(IPlayerRepository players, IPla
         }
 
         await unitOfWork.Commit(ct);
+        var storageKey = player.Documents.Single(d => d.Id == command.DocumentId).StorageKey;
+        await store.Delete(storageKey, ct);
         return Result.Success();
     }
 }

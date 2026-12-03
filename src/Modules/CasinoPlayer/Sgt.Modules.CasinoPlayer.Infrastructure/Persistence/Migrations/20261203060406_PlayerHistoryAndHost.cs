@@ -46,10 +46,10 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                 columns: new[] { "tenant_id", "host_id" });
 
             migrationBuilder.CreateIndex(
-                name: "ix_player_history_tenant_id_player_id_occurred_at",
+                name: "ix_player_history_tenant_id_player_id_occurred_at_id",
                 schema: "casino_player",
                 table: "player_history",
-                columns: new[] { "tenant_id", "player_id", "occurred_at" });
+                columns: new[] { "tenant_id", "player_id", "occurred_at", "id" });
 
             // Değer/denetim kayıtları değişmez: UPDATE ve DELETE reddedilir.
             migrationBuilder.Sql(@"

@@ -24,6 +24,7 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_entry_settings", x => x.tenant_id);
+                    table.CheckConstraint("ck_entry_settings_minimum_age", "minimum_age BETWEEN 16 AND 30");
                 });
         }
 

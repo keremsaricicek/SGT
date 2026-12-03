@@ -83,7 +83,10 @@ if (demoOptions is not null)
 
 builder.Services.AddAuditModule(connectionString);
 builder.Services.AddConfigurationModule(connectionString);
-builder.Services.AddCasinoPlayerModule(connectionString, builder.Configuration["CasinoPlayer:DocumentRoot"]);
+// Belge kökü zorunlu; yalnızca geliştirmede ve yalnız-migration çalışmasında (belgeye dokunmaz) geçici dizin.
+builder.Services.AddCasinoPlayerModule(
+    connectionString, builder.Configuration["CasinoPlayer:DocumentRoot"],
+    allowTemporaryDocumentRoot: builder.Environment.IsDevelopment() || args.Contains("--migrate", StringComparer.Ordinal));
 builder.Services.AddFinanceModule(connectionString);
 builder.Services.AddGamingFloorModule(connectionString);
 builder.Services.AddLoyaltyModule(connectionString);
