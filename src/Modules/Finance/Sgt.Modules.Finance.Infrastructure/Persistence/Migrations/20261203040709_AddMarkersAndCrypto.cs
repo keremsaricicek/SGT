@@ -274,25 +274,25 @@ FOR EACH ROW EXECUTE FUNCTION finance.guard_crypto_purchase_update();
 -- Geri ödeme toplamı ve sayısı satırlarla tutar; onaylı marker/kripto kaydının defter işlemi vardır.
 CREATE FUNCTION finance.check_marker_consistency() RETURNS trigger AS $$
 DECLARE
-    marker_id uuid;
-    tenant uuid;
+    v_marker uuid;
+    v_tenant uuid;
 BEGIN
     IF TG_TABLE_NAME = 'marker_repayments' THEN
-        marker_id := NEW.marker_id;
+        v_marker := NEW.marker_id;
     ELSE
-        marker_id := NEW.id;
+        v_marker := NEW.id;
     END IF;
-    tenant := NEW.tenant_id;
+    v_tenant := NEW.tenant_id;
     IF NOT EXISTS (
         SELECT 1 FROM finance.markers m
-        WHERE m.tenant_id = tenant AND m.id = marker_id
-          AND m.repaid_amount = COALESCE((SELECT SUM(r.amount) FROM finance.marker_repayments r WHERE r.tenant_id = tenant AND r.marker_id = marker_id), 0)
-          AND m.repayments_count = (SELECT COUNT(*) FROM finance.marker_repayments r WHERE r.tenant_id = tenant AND r.marker_id = marker_id)
+        WHERE m.tenant_id = v_tenant AND m.id = v_marker
+          AND m.repaid_amount = COALESCE((SELECT SUM(r.amount) FROM finance.marker_repayments r WHERE r.tenant_id = v_tenant AND r.marker_id = v_marker), 0)
+          AND m.repayments_count = (SELECT COUNT(*) FROM finance.marker_repayments r WHERE r.tenant_id = v_tenant AND r.marker_id = v_marker)
           AND (m.status <> 'Approved' OR EXISTS (
                 SELECT 1 FROM finance.player_account_transactions t
-                WHERE t.tenant_id = tenant AND t.id = m.issue_transaction_id AND t.kind = 'MarkerIssue' AND t.player_id = m.player_id AND t.amount = m.amount))
-          AND (NOT EXISTS (SELECT 1 FROM finance.marker_repayments r WHERE r.tenant_id = tenant AND r.marker_id = marker_id) OR m.status = 'Approved')) THEN
-        RAISE EXCEPTION 'Marker tutarsız: geri ödeme toplamı, sayaç veya defter işlemi uyuşmuyor: %', marker_id;
+                WHERE t.tenant_id = v_tenant AND t.id = m.issue_transaction_id AND t.kind = 'MarkerIssue' AND t.player_id = m.player_id AND t.amount = m.amount))
+          AND (NOT EXISTS (SELECT 1 FROM finance.marker_repayments r WHERE r.tenant_id = v_tenant AND r.marker_id = v_marker) OR m.status = 'Approved')) THEN
+        RAISE EXCEPTION 'Marker tutarsız: geri ödeme toplamı, sayaç veya defter işlemi uyuşmuyor: %', v_marker;
     END IF;
     RETURN NULL;
 END;
