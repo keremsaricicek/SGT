@@ -25,5 +25,7 @@ public static class PlayerErrors
     public static readonly Error DocumentNotFound = new("Player.DocumentNotFound", "Belge bulunamadı veya arşivlenmiş.", ErrorKind.NotFound);
     public static readonly Error DocumentFileMissing = new("Player.DocumentFileMissing", "Belge dosyası depolamada bulunamadı.", ErrorKind.Conflict);
     public static readonly Error DocumentCorrupt = new("Player.DocumentCorrupt", "Belge dosyasının özeti uyuşmuyor; dosya bozulmuş olabilir.", ErrorKind.Conflict);
+    public static readonly Error RestrictionAlreadyActive = new("Player.RestrictionAlreadyActive", "Bu türden aktif bir kısıt zaten var.", ErrorKind.Conflict);
+    public static readonly Error PlayerRestricted = new("Player.Restricted", "Oyuncunun engelleyen bir kısıtı var (yasak veya kendini dışlama).", ErrorKind.Forbidden);
     public static readonly Error PlayerNotFound = new("Player.NotFound", "Oyuncu bulunamadı.", ErrorKind.NotFound);
 }

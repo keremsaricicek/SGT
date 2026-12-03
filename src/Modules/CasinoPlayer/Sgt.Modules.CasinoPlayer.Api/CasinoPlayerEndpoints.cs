@@ -88,6 +88,18 @@ public static class CasinoPlayerEndpoints
             .RequirePermission("player.restrictions:add")
             .ProducesCreatedCommand();
 
+        api.MapGet("/{playerId:guid}/restrictions", async (Guid playerId, IRequestContext request, IQueryHandler<ListPlayerRestrictionsQuery, Result<IReadOnlyList<RestrictionHistoryView>>> handler, CancellationToken ct) =>
+            (await handler.Handle(new ListPlayerRestrictionsQuery(request.TenantId, new PlayerId(playerId)), ct)).ToHttp(Results.Ok))
+            .RequirePermission("player.restrictions:view")
+            .Produces<IReadOnlyList<RestrictionHistoryView>>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapGet("/restrictions", async (RestrictionType? type, IRequestContext request, IQueryHandler<ListActiveRestrictionsQuery, IReadOnlyList<ActiveRestrictionView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new ListActiveRestrictionsQuery(request.TenantId, type), ct)))
+            .RequirePermission("player.restrictions:view")
+            .Produces<IReadOnlyList<ActiveRestrictionView>>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
         api.MapPost("/{playerId:guid}/restrictions/{restrictionId:guid}/remove", async (Guid playerId, Guid restrictionId, PlayerReasonRequest body, IRequestContext request, ICommandHandler<RemovePlayerRestrictionCommand> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new RemovePlayerRestrictionCommand(request.TenantId, new PlayerId(playerId), restrictionId, audit), ct)).ToHttp()))

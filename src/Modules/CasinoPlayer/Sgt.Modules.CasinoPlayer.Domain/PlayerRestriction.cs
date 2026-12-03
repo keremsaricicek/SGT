@@ -36,6 +36,9 @@ public sealed class PlayerRestriction
 
     public DateTimeOffset? RemovedAt { get; private set; }
 
+    /// <summary>Engelleyen tür mü (yasak, kendini dışlama); kara liste değil.</summary>
+    public bool Blocks => Type.Blocks();
+
     public bool IsActiveAt(DateTimeOffset at) => RemovedAt is null && (Until is null || Until > at);
 
     public static PlayerRestriction Restore(

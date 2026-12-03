@@ -6,7 +6,7 @@ namespace Sgt.Modules.CasinoPlayer.Application.Profile;
 
 public sealed record GetPlayerQuery(TenantId TenantId, PlayerId PlayerId);
 
-public sealed record RestrictionView(Guid Id, string Type, string? Note, DateTimeOffset? Until, Guid AddedBy, DateTimeOffset AddedAt);
+public sealed record RestrictionView(Guid Id, string Type, bool Blocks, string? Note, DateTimeOffset? Until, Guid AddedBy, DateTimeOffset AddedAt);
 
 /// <summary>Oyuncu kartı ekranı. Belge numarası maskelidir (KK4).</summary>
 public sealed record PlayerView(
@@ -21,6 +21,7 @@ public sealed record PlayerView(
     string? Phone,
     string? ActiveCardNumber,
     bool IsRestricted,
+    bool HasWarning,
     IReadOnlyList<RestrictionView> ActiveRestrictions);
 
 public sealed class GetPlayerHandler(IPlayerRepository players, IClock clock) : IQueryHandler<GetPlayerQuery, PlayerView?>
@@ -48,9 +49,10 @@ public sealed class GetPlayerHandler(IPlayerRepository players, IClock clock) : 
             d.Phone,
             player.ActiveCard?.Number.Value,
             player.IsRestricted(now),
+            player.HasWarning(now),
             player.Restrictions
                 .Where(r => r.IsActiveAt(now))
-                .Select(r => new RestrictionView(r.Id, r.Type.ToString(), r.Note, r.Until, r.AddedBy.Value, r.AddedAt))
+                .Select(r => new RestrictionView(r.Id, r.Type.ToString(), r.Blocks, r.Note, r.Until, r.AddedBy.Value, r.AddedAt))
                 .ToList());
     }
 }

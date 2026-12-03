@@ -30,7 +30,12 @@ public sealed class IssuePlayerCardHandler(IPlayerRepository players, IPlayerUni
             return PlayerErrors.CardInUse;
         }
 
-        player.IssueCard(number.Value, command.Audit, clock.UtcNow);
+        var issued = player.IssueCard(number.Value, command.Audit, clock.UtcNow);
+        if (issued.IsFailure)
+        {
+            return issued;
+        }
+
         await unitOfWork.Commit(ct);
         return Result.Success();
     }

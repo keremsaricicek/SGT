@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Ports;
+using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 using Sgt.Modules.CasinoPlayer.Application.Search;
 using Sgt.Modules.CasinoPlayer.Domain;
 
@@ -61,6 +62,7 @@ internal sealed class PlayerRepository(PlayerDbContext db, PlayerMapping mapping
         var documentIndexes = Enum.GetValues<DocumentType>().Select(t => mapping.DocumentIndex(t, documentDigits)).ToList();
         var namePrefix = term.Replace("%", string.Empty, StringComparison.Ordinal).Replace("_", string.Empty, StringComparison.Ordinal) + "%";
         var now = clock.UtcNow;
+        var blacklisted = nameof(RestrictionType.Blacklisted);
 
         return await db.Players.AsNoTracking()
             .Where(p => p.TenantId == tenantId.Value
@@ -77,7 +79,7 @@ internal sealed class PlayerRepository(PlayerDbContext db, PlayerMapping mapping
                 p.FirstName,
                 p.LastName,
                 p.Cards.Where(c => c.CancelledAt == null).Select(c => c.Number).FirstOrDefault(),
-                p.Restrictions.Any(r => r.RemovedAt == null && (r.Until == null || r.Until > now))))
+                p.Restrictions.Any(r => r.Type != blacklisted && r.RemovedAt == null && (r.Until == null || r.Until > now))))
             .ToListAsync(ct);
     }
 
@@ -88,6 +90,23 @@ internal sealed class PlayerRepository(PlayerDbContext db, PlayerMapping mapping
             .Take(take)
             .Select(p => new HostPlayerView(p.Id, p.Number, p.FirstName, p.LastName))
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ActiveRestrictionView>> ListActiveRestrictions(TenantId tenantId, RestrictionType? type, int take, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var typeName = type?.ToString();
+        return await db.Players.AsNoTracking()
+            .Where(p => p.TenantId == tenantId.Value)
+            .SelectMany(p => p.Restrictions, (p, r) => new { Player = p, Restriction = r })
+            .Where(x => x.Restriction.RemovedAt == null && (x.Restriction.Until == null || x.Restriction.Until > now)
+                && (typeName == null || x.Restriction.Type == typeName))
+            .OrderByDescending(x => x.Restriction.AddedAt)
+            .Take(take)
+            .Select(x => new ActiveRestrictionView(
+                x.Player.Id, x.Player.Number, x.Player.FirstName, x.Player.LastName, x.Restriction.Id, x.Restriction.Type,
+                x.Restriction.Note, x.Restriction.Until, x.Restriction.AddedAt))
+            .ToListAsync(ct);
+    }
 
     public void Add(Player player) => tracked.Items[player] = null;
 }

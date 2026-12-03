@@ -84,12 +84,18 @@ public sealed class Player
     }
 
     /// <summary>Yeni kart verir; varsa önceki aktif kart iptal edilir (KK7).</summary>
-    public void IssueCard(CardNumber number, AuditContext audit, DateTimeOffset at)
+    public Result IssueCard(CardNumber number, AuditContext audit, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(number);
+        if (IsRestricted(at))
+        {
+            return PlayerErrors.PlayerRestricted;
+        }
+
         ActiveCard?.Cancel(at);
         _cards.Add(new PlayerCard(number, at));
         Record(PlayerChangeKind.CardIssued, number.Value, audit, at);
+        return Result.Success();
     }
 
     public Result CancelCard(AuditContext audit, DateTimeOffset at)
@@ -111,6 +117,11 @@ public sealed class Player
         if (until is { } end && end <= at)
         {
             return PlayerErrors.RestrictionEndInPast;
+        }
+
+        if (_restrictions.Any(r => r.Type == type && r.IsActiveAt(at)))
+        {
+            return PlayerErrors.RestrictionAlreadyActive;
         }
 
         var restriction = new PlayerRestriction(Guid.NewGuid(), type, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), until, audit.Actor, at);
@@ -203,7 +214,11 @@ public sealed class Player
         return Result.Success();
     }
 
-    public bool IsRestricted(DateTimeOffset at) => _restrictions.Any(r => r.IsActiveAt(at));
+    /// <summary>Değer veren işlemi engelleyen aktif kısıt var mı (yasak, kendini dışlama).</summary>
+    public bool IsRestricted(DateTimeOffset at) => _restrictions.Any(r => r.Blocks && r.IsActiveAt(at));
+
+    /// <summary>Yalnızca uyarı üreten aktif kısıt var mı (kara liste).</summary>
+    public bool HasWarning(DateTimeOffset at) => _restrictions.Any(r => !r.Blocks && r.IsActiveAt(at));
 
     public void ClearPendingChanges() => _pending.Clear();
 

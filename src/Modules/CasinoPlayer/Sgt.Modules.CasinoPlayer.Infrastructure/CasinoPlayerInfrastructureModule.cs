@@ -56,6 +56,8 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<ICommandHandler<DownloadPlayerDocumentCommand, PlayerDocumentFile>, DownloadPlayerDocumentHandler>();
         services.AddScoped<ICommandHandler<ArchivePlayerDocumentCommand>, ArchivePlayerDocumentHandler>();
         services.AddScoped<IQueryHandler<ListPlayerDocumentsQuery, Result<IReadOnlyList<DocumentView>>>, ListPlayerDocumentsHandler>();
+        services.AddScoped<IQueryHandler<ListPlayerRestrictionsQuery, Result<IReadOnlyList<RestrictionHistoryView>>>, ListPlayerRestrictionsHandler>();
+        services.AddScoped<IQueryHandler<ListActiveRestrictionsQuery, IReadOnlyList<ActiveRestrictionView>>, ListActiveRestrictionsHandler>();
         return services;
     }
 

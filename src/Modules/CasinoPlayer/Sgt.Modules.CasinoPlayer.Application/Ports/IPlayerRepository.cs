@@ -1,5 +1,6 @@
 using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
+using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 using Sgt.Modules.CasinoPlayer.Application.Search;
 using Sgt.Modules.CasinoPlayer.Domain;
 
@@ -20,6 +21,9 @@ public interface IPlayerRepository
     Task<IReadOnlyList<PlayerSummary>> Search(TenantId tenantId, string term, int take, CancellationToken ct);
 
     Task<IReadOnlyList<HostPlayerView>> ListByHost(TenantId tenantId, UserId hostId, int take, CancellationToken ct);
+
+    /// <summary>Tenant'taki aktif kısıtlar (en yeni önce); type verilirse yalnız o tür.</summary>
+    Task<IReadOnlyList<ActiveRestrictionView>> ListActiveRestrictions(TenantId tenantId, RestrictionType? type, int take, CancellationToken ct);
 
     void Add(Player player);
 }

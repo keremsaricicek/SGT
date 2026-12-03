@@ -1,6 +1,7 @@
 using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Ports;
+using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 using Sgt.Modules.CasinoPlayer.Application.Search;
 using Sgt.Modules.CasinoPlayer.Domain;
 
@@ -32,6 +33,15 @@ internal sealed class FakePlayers : IPlayerRepository
             .Where(p => p.TenantId == tenantId && p.HostId == hostId)
             .Select(p => new HostPlayerView(p.Id.Value, p.Number.Value, p.Details.FirstName, p.Details.LastName))
             .Take(take).ToList());
+
+    public Task<IReadOnlyList<ActiveRestrictionView>> ListActiveRestrictions(TenantId tenantId, RestrictionType? type, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ActiveRestrictionView>>(_items
+            .Where(p => p.TenantId == tenantId)
+            .SelectMany(p => p.Restrictions.Where(r => r.IsActiveAt(Clock.UtcNow) && (type is null || r.Type == type)).Select(r =>
+                new ActiveRestrictionView(p.Id.Value, p.Number.Value, p.Details.FirstName, p.Details.LastName, r.Id, r.Type.ToString(), r.Note, r.Until, r.AddedAt)))
+            .Take(take).ToList());
+
+    public FakeClock Clock { get; } = new();
 
     public void Add(Player player) => _items.Add(player);
 }

@@ -2,8 +2,13 @@ using Sgt.BuildingBlocks;
 
 namespace Sgt.Modules.CasinoPlayer.Contracts;
 
-/// <summary>Oyuncunun işlem görüp göremeyeceği (Spec 005 KK10). Kasa, masa ve loyalty bunu sorar.</summary>
-public sealed record PlayerStatusDto(Guid PlayerId, string PlayerNumber, bool IsRestricted);
+/// <summary>
+/// Oyuncunun işlem görüp göremeyeceği (Spec 005 KK10, Spec 024 KK3). Kasa, masa ve loyalty bunu sorar.
+/// IsRestricted: yasak veya kendini dışlama var, değer veren işlem yapılamaz. HasWarning: yalnızca kara liste (engellemez).
+/// ActiveRestrictions: aktif kısıt türü adları (Banned, SelfExcluded, Blacklisted).
+/// </summary>
+public sealed record PlayerStatusDto(
+    Guid PlayerId, string PlayerNumber, bool IsRestricted, bool HasWarning = false, IReadOnlyList<string>? ActiveRestrictions = null);
 
 public interface IPlayerStatusQuery
 {

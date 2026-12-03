@@ -10,6 +10,17 @@ public sealed class PlayerStatusQuery(IPlayerRepository players, IClock clock) :
     public async Task<PlayerStatusDto?> GetStatus(TenantId tenantId, Guid playerId, CancellationToken ct)
     {
         var player = await players.Get(tenantId, new PlayerId(playerId), ct);
-        return player is null ? null : new PlayerStatusDto(player.Id.Value, player.Number.Value, player.IsRestricted(clock.UtcNow));
+        if (player is null)
+        {
+            return null;
+        }
+
+        var now = clock.UtcNow;
+        return new PlayerStatusDto(
+            player.Id.Value,
+            player.Number.Value,
+            player.IsRestricted(now),
+            player.HasWarning(now),
+            player.Restrictions.Where(r => r.IsActiveAt(now)).Select(r => r.Type.ToString()).Distinct().ToList());
     }
 }
