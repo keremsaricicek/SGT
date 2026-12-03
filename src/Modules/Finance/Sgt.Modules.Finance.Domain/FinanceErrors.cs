@@ -37,4 +37,14 @@ public static class FinanceErrors
     public static readonly Error InvalidInstrument = new("Finance.InvalidInstrument", "Bu işlem için araç geçersiz.");
     public static readonly Error AccountTransactionNotFound = new("Finance.AccountTransactionNotFound", "Hesap işlemi bulunamadı.", ErrorKind.NotFound);
     public static readonly Error NotADiscount = new("Finance.NotADiscount", "Bu işlem bir discount değil.", ErrorKind.NotFound);
+
+    public static readonly Error MarkerNotFound = new("Finance.MarkerNotFound", "Marker bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error MarkerNotOpen = new("Finance.MarkerNotOpen", "Marker açık değil (onaylanmamış, reddedilmiş veya kapanmış).", ErrorKind.Conflict);
+    public static readonly Error InvalidDueDate = new("Finance.InvalidDueDate", "Vade yarından başlar ve tesis politikasındaki en uzun süreyi aşamaz.");
+    public static readonly Error RepaymentExceedsOutstanding = new("Finance.RepaymentExceedsOutstanding", "Geri ödeme kalan borcu aşıyor.", ErrorKind.Conflict);
+    public static readonly Error CryptoPurchaseNotFound = new("Finance.CryptoPurchaseNotFound", "Kripto kaydı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error UnsupportedNetwork = new("Finance.UnsupportedNetwork", "Bu kripto ağı tesiste tanımlı değil.");
+    public static readonly Error InvalidCryptoAmount = new("Finance.InvalidCryptoAmount", "Kripto miktarı ve kur sıfırdan büyük, en çok 8 ondalıklı olmalıdır.");
+    public static readonly Error TxReferenceRequired = new("Finance.TxReferenceRequired", "İşlem (tx) referansı zorunludur (en çok 100 karakter).");
+    public static readonly Error DuplicateCryptoReference = new("Finance.DuplicateCryptoReference", "Bu ağ ve tx referansı daha önce kaydedilmiş.", ErrorKind.Conflict);
 }

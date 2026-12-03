@@ -195,12 +195,13 @@ public sealed class PlayerAccount
     }
 
     // Plan doğrulanır, sonra hesap ve çekmece birlikte uygulanır; hata varsa hiçbir şey değişmez.
-    private Result<PlayerAccountTransaction> Post(
+    // ownerOnly=false: kararı veren müdür (marker/kripto onayı) vardiya sahibi değildir; istek anında sahiplik zaten doğrulanmıştır.
+    internal Result<PlayerAccountTransaction> Post(
         Guid id, AccountTransactionKind kind, Instrument instrument, string currency, decimal amount, CashierShift? shift, string? table,
-        AuditContext audit, DateTimeOffset at, List<AccountLedgerEntry> entries)
+        AuditContext audit, DateTimeOffset at, List<AccountLedgerEntry> entries, bool ownerOnly = true)
     {
         ArgumentNullException.ThrowIfNull(audit);
-        if (shift is not null)
+        if (shift is not null && ownerOnly)
         {
             var operable = shift.CanOperate(audit);
             if (operable.IsFailure)

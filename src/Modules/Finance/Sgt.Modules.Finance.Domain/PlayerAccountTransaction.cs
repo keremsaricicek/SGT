@@ -9,6 +9,9 @@ public enum AccountTransactionKind
     HandResult,
     CashOut,
     Discount,
+    MarkerIssue,
+    MarkerRepayment,
+    CryptoPurchase,
 }
 
 /// <summary>Defter saklayıcısı. House fiziksel değildir (casino sonucu / discount); eksiye düşebilir.</summary>
