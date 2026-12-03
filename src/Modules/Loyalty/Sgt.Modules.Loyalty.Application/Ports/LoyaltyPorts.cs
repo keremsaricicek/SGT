@@ -26,6 +26,9 @@ public interface ILoyaltyRuleStore
     /// <summary>Son sürüm; onaylı kural seti yoksa varsayılan (Version 0).</summary>
     Task<LoyaltyRules> Current(TenantId tenantId, CancellationToken ct);
 
+    /// <summary>Belirli kural sürümü (0 = varsayılan); yoksa null. Rating düzeltmesi kazanıldığı sürümle hesaplanır.</summary>
+    Task<LoyaltyRules?> Get(TenantId tenantId, int version, CancellationToken ct);
+
     Task<LoyaltyRulesProposal?> GetProposal(TenantId tenantId, Guid proposalId, CancellationToken ct);
 
     void Add(LoyaltyRulesProposal proposal);

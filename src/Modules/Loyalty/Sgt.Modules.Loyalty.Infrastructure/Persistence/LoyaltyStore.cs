@@ -45,7 +45,7 @@ internal sealed class LoyaltyAccountRepository(LoyaltyDbContext db, TrackedLoyal
 
         var account = LoyaltyAccount.Restore(tenantId, playerId, row.Entries.OrderBy(e => e.At).Select(e => new PointsEntry(
             e.Id, Enum.Parse<PointsEntryKind>(e.Kind), e.Points, e.SourceId,
-            new AuditContext(new UserId(e.ActorId), e.Terminal, ReasonCode.Of(e.ReasonCode), e.CorrelationId), e.At)));
+            new AuditContext(new UserId(e.ActorId), e.Terminal, ReasonCode.Of(e.ReasonCode), e.CorrelationId), e.At, e.RuleVersion)));
         tracked.Accounts[account] = row;
         return account;
     }
@@ -96,6 +96,19 @@ internal sealed class LoyaltyRuleStore(LoyaltyDbContext db, TrackedLoyalty track
         var row = await db.RuleSets.AsNoTracking().Where(r => r.TenantId == tenantId.Value).OrderByDescending(r => r.Version).FirstOrDefaultAsync(ct);
         return row is null
             ? LoyaltyRules.Default
+            : LoyaltyRules.Restore(row.Version, row.TryPerPoint, row.MinRedeemPoints, row.MaxRedeemPoints, new TierThresholds(row.SilverFrom, row.GoldFrom, row.PlatinumFrom), row.ExpiryMonths);
+    }
+
+    public async Task<LoyaltyRules?> Get(TenantId tenantId, int version, CancellationToken ct)
+    {
+        if (version == 0)
+        {
+            return LoyaltyRules.Default;
+        }
+
+        var row = await db.RuleSets.AsNoTracking().SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Version == version, ct);
+        return row is null
+            ? null
             : LoyaltyRules.Restore(row.Version, row.TryPerPoint, row.MinRedeemPoints, row.MaxRedeemPoints, new TierThresholds(row.SilverFrom, row.GoldFrom, row.PlatinumFrom), row.ExpiryMonths);
     }
 
@@ -167,6 +180,7 @@ internal sealed class LoyaltyUnitOfWork(LoyaltyDbContext db, TrackedLoyalty trac
             {
                 Id = e.Id, TenantId = account.TenantId.Value, PlayerId = account.PlayerId, Kind = e.Kind.ToString(), Points = e.Points, SourceId = e.SourceId,
                 ActorId = e.Audit.Actor.Value, Terminal = e.Audit.Terminal, ReasonCode = e.Audit.Reason.Value, CorrelationId = e.Audit.CorrelationId, At = e.At,
+                RuleVersion = e.RuleVersion,
             }));
             row.EntryCount = account.Entries.Count;
             Publish(account.TenantId, account.PendingChanges);

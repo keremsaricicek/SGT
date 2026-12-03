@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -79,6 +79,18 @@ SELECT tenant_id, 1, try_per_point, 1, 100000, 1000, 5000, 20000, 0, now(), NULL
             migrationBuilder.DropTable(
                 name: "earning_rules",
                 schema: "loyalty");
+
+            // Kazanım kaydına kural sürümü (düzeltme aynı sürümle hesaplanır). Eski kayıtlar taşınan ilk sürüme bağlanır;
+            // kural seti olmayan tenant'ta null kalır (güncel kural geçerli).
+            migrationBuilder.AddColumn<int>(
+                name: "rule_version",
+                schema: "loyalty",
+                table: "points_entries",
+                type: "integer",
+                nullable: true);
+            migrationBuilder.Sql(@"
+UPDATE loyalty.points_entries p SET rule_version = 1
+WHERE p.kind = 'Earned' AND EXISTS (SELECT 1 FROM loyalty.rule_sets r WHERE r.tenant_id = p.tenant_id AND r.version = 1);");
 
             // Spec 025: CHECK kısıtları, dört göz DB'de de, değişmez sürümler ve öneri tetikleyicileri.
             migrationBuilder.Sql(@"
@@ -161,6 +173,29 @@ FOR EACH ROW EXECUTE FUNCTION loyalty.guard_rule_proposals();");
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Geri dönüş: tek oranlı eski tabloya GÜNCEL (en yüksek sürüm) oran kopyalanır; önceki sürümler, kademe eşikleri,
+            // harcama sınırları, süre bilgisi ve öneriler eski şemada karşılığı olmadığı için kaybolur (kasıtlı, geri dönüşsüz kısım).
+            migrationBuilder.CreateTable(
+                name: "earning_rules",
+                schema: "loyalty",
+                columns: table => new
+                {
+                    tenant_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    try_per_point = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_earning_rules", x => x.tenant_id);
+                });
+            migrationBuilder.Sql(@"
+INSERT INTO loyalty.earning_rules (tenant_id, try_per_point)
+SELECT DISTINCT ON (tenant_id) tenant_id, try_per_point FROM loyalty.rule_sets ORDER BY tenant_id, version DESC;");
+
+            migrationBuilder.DropColumn(
+                name: "rule_version",
+                schema: "loyalty",
+                table: "points_entries");
+
             migrationBuilder.Sql("DROP TRIGGER IF EXISTS rule_proposals_guard ON loyalty.rule_proposals;");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS loyalty.guard_rule_proposals();");
             migrationBuilder.Sql("DROP TRIGGER IF EXISTS rule_sets_append_only ON loyalty.rule_sets;");
@@ -187,19 +222,6 @@ FOR EACH ROW EXECUTE FUNCTION loyalty.guard_rule_proposals();");
                 name: "ux_points_entries_expiry_run",
                 schema: "loyalty",
                 table: "points_entries");
-
-            migrationBuilder.CreateTable(
-                name: "earning_rules",
-                schema: "loyalty",
-                columns: table => new
-                {
-                    tenant_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    try_per_point = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("pk_earning_rules", x => x.tenant_id);
-                });
 
             migrationBuilder.CreateIndex(
                 name: "ix_points_entries_tenant_id_player_id_source_id",

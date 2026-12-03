@@ -11,7 +11,8 @@ public enum PointsEntryKind
 }
 
 /// <summary>Silinmez puan hareketi. SourceId: rating, düzeltme isteği veya comp isteği.</summary>
-public sealed record PointsEntry(Guid Id, PointsEntryKind Kind, long Points, Guid SourceId, AuditContext Audit, DateTimeOffset At);
+/// <summary>RuleVersion: Earned kaydında kazanıldığı kural sürümü (düzeltme aynı sürümle hesaplanır); diğerlerinde null.</summary>
+public sealed record PointsEntry(Guid Id, PointsEntryKind Kind, long Points, Guid SourceId, AuditContext Audit, DateTimeOffset At, int? RuleVersion = null);
 
 public enum LoyaltyChangeKind
 {
@@ -75,7 +76,7 @@ public sealed class LoyaltyAccount
     /// Rating puanını uygular; düzeltmede yalnızca fark kaydedilir (KK2). Puan harcanmışsa düşüş bakiyeyi
     /// sıfırın altına indirmez.
     /// </summary>
-    public void EarnFromRating(Guid ratingId, long points, AuditContext audit, DateTimeOffset at, string? basis = null)
+    public void EarnFromRating(Guid ratingId, long points, AuditContext audit, DateTimeOffset at, string? basis = null, int? ruleVersion = null)
     {
         var alreadyEarned = _entries.Where(e => e.Kind == PointsEntryKind.Earned && e.SourceId == ratingId).Sum(e => e.Points);
         var delta = Math.Max(points - alreadyEarned, -Balance);
@@ -84,8 +85,12 @@ public sealed class LoyaltyAccount
             return;
         }
 
-        Add(PointsEntryKind.Earned, delta, ratingId, audit, at, LoyaltyChangeKind.PointsEarned, basis);
+        Add(PointsEntryKind.Earned, delta, ratingId, audit, at, LoyaltyChangeKind.PointsEarned, basis, ruleVersion);
     }
+
+    /// <summary>Bu rating'in ilk kazanımındaki kural sürümü; rating daha önce puanlanmadıysa (veya eski kayıtta yoksa) null.</summary>
+    public int? RuleVersionEarnedUnder(Guid ratingId) =>
+        _entries.Where(e => e.Kind == PointsEntryKind.Earned && e.SourceId == ratingId).Select(e => e.RuleVersion).FirstOrDefault(v => v is not null);
 
     /// <summary>
     /// Süresi dolan puanı düşer (Spec 025 KK7). Kesitten önce kazanılan net puandan, harcanan ve önceden süresi dolanlar
@@ -145,9 +150,9 @@ public sealed class LoyaltyAccount
 
     public void ClearPendingChanges() => _pending.Clear();
 
-    private void Add(PointsEntryKind kind, long points, Guid sourceId, AuditContext audit, DateTimeOffset at, LoyaltyChangeKind change, string? basis = null)
+    private void Add(PointsEntryKind kind, long points, Guid sourceId, AuditContext audit, DateTimeOffset at, LoyaltyChangeKind change, string? basis = null, int? ruleVersion = null)
     {
-        _entries.Add(new PointsEntry(Guid.NewGuid(), kind, points, sourceId, audit, at));
+        _entries.Add(new PointsEntry(Guid.NewGuid(), kind, points, sourceId, audit, at, ruleVersion));
         _pending.Add(new LoyaltyChange(Guid.NewGuid(), PlayerId, change, basis is null ? $"{points} puan" : $"{points} puan ({basis})", audit, at));
     }
 }

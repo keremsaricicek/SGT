@@ -143,6 +143,23 @@ public sealed class LoyaltyTests
         Assert.Equal(0, account.LifetimeEarned);
     }
 
+    [Fact]
+    public async Task Rating_correction_uses_the_rule_version_it_was_earned_under()
+    {
+        var ratingId = Guid.NewGuid();
+        await Earn(Rated(1_000m, ratingId: ratingId)); // v1: 100 TRY = 1 puan -> 10
+        _rules.Republish(50m); // v2: 50 TRY = 1 puan
+
+        await Earn(Rated(1_200m, ratingId: ratingId, isCorrection: true));
+
+        var account = _accounts.Items.Single();
+        Assert.Equal(12, account.Balance); // v1 ile 12; v2 ile 24 olurdu
+        Assert.All(account.Entries, e => Assert.Equal(1, e.RuleVersion));
+        // yeni bir rating güncel (v2) kuralla puanlanır
+        await Earn(Rated(1_000m));
+        Assert.Equal(2, account.Entries[^1].RuleVersion);
+    }
+
     private Task Earn(PlayerRatedV1 e) =>
         new PlayerRatedHandler(_accounts, _rules, _rates, _inbox, _unitOfWork).Handle(e, default);
 
@@ -212,8 +229,25 @@ public sealed class LoyaltyTests
     {
         public decimal TryPerPoint { get; set; } = LoyaltyRules.DefaultTryPerPoint;
 
+        public int Version { get; private set; } = 1;
+
+        private readonly Dictionary<int, decimal> _history = new() { [1] = LoyaltyRules.DefaultTryPerPoint };
+
+        /// <summary>Yeni kural sürümü yayımlar (oran değişir, sürüm artar).</summary>
+        public void Republish(decimal tryPerPoint)
+        {
+            TryPerPoint = tryPerPoint;
+            _history[++Version] = tryPerPoint;
+        }
+
         public Task<LoyaltyRules> Current(TenantId tenantId, CancellationToken ct) =>
-            Task.FromResult(LoyaltyRules.Create(TryPerPoint, 1, 100_000, TierThresholds.Default, 0).Value.WithVersion(1));
+            Task.FromResult(Make(TryPerPoint, Version));
+
+        public Task<LoyaltyRules?> Get(TenantId tenantId, int version, CancellationToken ct) =>
+            Task.FromResult<LoyaltyRules?>(_history.TryGetValue(version, out var rate) ? Make(rate, version) : null);
+
+        private static LoyaltyRules Make(decimal rate, int version) =>
+            LoyaltyRules.Create(rate, 1, 100_000, TierThresholds.Default, 0).Value.WithVersion(version);
 
         public Task<LoyaltyRulesProposal?> GetProposal(TenantId tenantId, Guid proposalId, CancellationToken ct) => Task.FromResult<LoyaltyRulesProposal?>(null);
 

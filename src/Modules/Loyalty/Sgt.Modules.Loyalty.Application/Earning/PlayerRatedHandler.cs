@@ -29,8 +29,6 @@ public sealed class PlayerRatedHandler(
         }
 
         var theoreticalWinTry = await ToBaseCurrency(e, ct);
-        var rule = await rules.Current(e.TenantId, ct);
-
         var account = await accounts.Get(e.TenantId, e.PlayerId, ct);
         if (account is null)
         {
@@ -38,7 +36,12 @@ public sealed class PlayerRatedHandler(
             accounts.Add(account);
         }
 
-        account.EarnFromRating(e.RatingId, rule.PointsFor(theoreticalWinTry), e.Audit, e.OccurredAt, rule.EarningBasis);
+        // Düzeltme, ilk kazanımdaki kural sürümüyle hesaplanır; yoksa (yeni rating / eski kayıt) güncel sürümle.
+        var rule = account.RuleVersionEarnedUnder(e.RatingId) is { } earnedUnder
+            ? await rules.Get(e.TenantId, earnedUnder, ct) ?? await rules.Current(e.TenantId, ct)
+            : await rules.Current(e.TenantId, ct);
+
+        account.EarnFromRating(e.RatingId, rule.PointsFor(theoreticalWinTry), e.Audit, e.OccurredAt, rule.EarningBasis, rule.Version);
         inbox.MarkProcessed(e.EventId, HandlerName);
         await unitOfWork.Commit(ct);
     }

@@ -238,6 +238,9 @@ public sealed class LoyaltyRuleTests
         public Task<LoyaltyRules> Current(TenantId tenantId, CancellationToken ct) =>
             Task.FromResult(Versions.Count == 0 ? LoyaltyRules.Default : Versions[^1]);
 
+        public Task<LoyaltyRules?> Get(TenantId tenantId, int version, CancellationToken ct) =>
+            Task.FromResult(version == 0 ? LoyaltyRules.Default : Versions.SingleOrDefault(v => v.Version == version));
+
         public Task<LoyaltyRulesProposal?> GetProposal(TenantId tenantId, Guid proposalId, CancellationToken ct) =>
             Task.FromResult(_proposals.GetValueOrDefault(proposalId));
 

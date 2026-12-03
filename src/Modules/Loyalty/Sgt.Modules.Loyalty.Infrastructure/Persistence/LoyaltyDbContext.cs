@@ -169,6 +169,9 @@ internal sealed class PointsEntryRow
     public Guid CorrelationId { get; set; }
 
     public DateTimeOffset At { get; set; }
+
+    /// <summary>Earned kaydının kazanıldığı kural sürümü (düzeltme aynı sürümle hesaplanır).</summary>
+    public int? RuleVersion { get; set; }
 }
 
 internal abstract class RequestRow
