@@ -18,7 +18,9 @@ süre sistem tarafından hesaplanır; inspector bunları elle girmez. Yalnızca 
   geçersiz; yanıtta yeni sır tek seferlik), `revoke` cihazı kapatır. Başarısız deneme (terminal adı + neden, sırsız) `DeviceRejected` olarak
   denetime yazılır. Sır log, olay ve denetime girmez.
   Kural (sonraki işler): masa/slot dışı tüm komutlar cihaz doğrulamasında `DeviceGate`'i kullanır; terminal adına tek başına güvenilmez.
-  Bilinen sınır: başarısız deneme hız sınırı (rate limit) henüz yoktur; sır 256 bit olduğundan tahmin pratik değildir.
+  Hız sınırı: sayaç (kiracı, terminal, kullanıcı) başına tutulur; art arda N yanlış denemeden sonra o kullanıcıya geçici kilit (`DeviceLocked` denetimi).
+  Doğru sır kilitliyken de kabul edilir (kilit DoS aracı olmasın; sır 256 bit, tahmini pratik değildir). Not: sayaç süreç içidir;
+  çok sunuculu kurulumda ortak depoya taşınmalıdır.
 - KK3: `live.hands:record` ile süren bir rating'e el sonu girilir: bahis (masa limitleri içinde, 2 hane) ve chip değişimi (+ kazanç / − kayıp, 2 hane).
   Oyuncunun önündeki chip eksiye düşemez (`Floor.InsufficientChips`).
 - KK4: Oyuncu masaya chip getirir/çekerse `live.hands:record` ile chip düzeltmesi (+/−, bahissiz) girilir; el sayısına ve oynanan miktara girmez.

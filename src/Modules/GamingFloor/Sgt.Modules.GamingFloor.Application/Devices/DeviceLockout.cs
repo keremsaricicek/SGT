@@ -25,22 +25,29 @@ public sealed record DeviceLockoutOptions
 }
 
 /// <summary>
-/// Terminal başına başarısız deneme sayacı ve geçici kilit (süreç içi, tekil). Yalnız kayıtlı terminaller izlenir
-/// (kayıtsız ad için brute-force edilecek sır yoktur; sınırsız bellek büyümesi de olmaz). Kilit süresince doğru sır da reddedilir.
-/// Sayaç, son başarısızlıktan LockDuration sonra sıfırlanır. Çok örnekli dağıtımda örnek başınadır.
+/// Sayaç anahtarı: (kiracı, terminal, çağıran kullanıcı). Kullanıcı bileşeni sayesinde bir kullanıcının yanlış denemeleri
+/// başka kullanıcının (gerçek cihazın) kilidini tetikleyemez.
+/// </summary>
+public readonly record struct DeviceFailureKey(TenantId Tenant, string Terminal, UserId Actor);
+
+/// <summary>
+/// (Kiracı, terminal, kullanıcı) başına başarısız deneme sayacı ve geçici kilit (süreç içi, tekil). Yalnız kayıtlı terminaller izlenir
+/// (kayıtsız ad için brute-force edilecek sır yoktur; sınırsız bellek büyümesi de olmaz). Kilit yalnız YANLIŞ denemeleri geri çevirir;
+/// doğru sır her zaman kabul edilir (kilit DoS aracı olamaz). Sayaç, son başarısızlıktan LockDuration sonra sıfırlanır.
+/// ÇOK SUNUCULU KURULUMDA bu sayaç ortak depoya (ör. Redis/PostgreSQL) taşınmalıdır; süreç içi sayaç örnek başınadır.
 /// </summary>
 public sealed class DeviceFailureTracker(DeviceLockoutOptions options)
 {
-    private readonly ConcurrentDictionary<(TenantId Tenant, string Terminal), State> _states = new();
+    private readonly ConcurrentDictionary<DeviceFailureKey, State> _states = new();
 
-    public bool IsLocked((TenantId Tenant, string Terminal) key, DateTimeOffset now) =>
+    public bool IsLocked(DeviceFailureKey key, DateTimeOffset now) =>
         _states.TryGetValue(key, out var s) && s.Snapshot(out _, out var lockedUntil, out _) && lockedUntil > now;
 
     /// <summary>Başarısızlığı sayar; bu deneme kilidi başlattıysa true.</summary>
-    public bool RecordFailure((TenantId Tenant, string Terminal) key, DateTimeOffset now) =>
+    public bool RecordFailure(DeviceFailureKey key, DateTimeOffset now) =>
         _states.GetOrAdd(key, _ => new State()).Fail(now, options);
 
-    public void Reset((TenantId Tenant, string Terminal) key) => _states.TryRemove(key, out _);
+    public void Reset(DeviceFailureKey key) => _states.TryRemove(key, out _);
 
     private sealed class State
     {

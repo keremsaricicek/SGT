@@ -30,7 +30,10 @@ public sealed class InspectorTests
     private readonly FloorFakes.UnitOfWork _unitOfWork = new();
     private readonly FloorFakes.ManualClock _clock = new() { UtcNow = T0 };
 
-    private static AuditContext Audit(string terminal = "TAB-01") => new(UserId.New(), terminal, ReasonCode.Of("HAND"), Guid.NewGuid());
+    private static readonly UserId Inspector = UserId.New();
+    private static readonly UserId Attacker = UserId.New();
+
+    private static AuditContext Audit(string terminal = "TAB-01", UserId? actor = null) => new(actor ?? Inspector, terminal, ReasonCode.Of("HAND"), Guid.NewGuid());
 
     [Theory]
     [InlineData("IP:10.0.0.5")]
@@ -292,12 +295,27 @@ public sealed class InspectorTests
         Assert.Equal(FloorErrors.DeviceNotRegistered, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad")).Error);
         Assert.Single(_events.Items, c => c.Kind == FloorChangeKind.DeviceLocked);
 
-        Assert.Equal(FloorErrors.DeviceLocked, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m)).Error);
+        // Kilitli kullanıcı yanlış sırla DeviceLocked alır; doğru sır her zaman geçer.
         Assert.Equal(FloorErrors.DeviceLocked, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad")).Error);
         Assert.Single(_events.Items, c => c.Kind == FloorChangeKind.DeviceLocked);
         Assert.Equal(3, _events.Items.Count(c => c.Kind == FloorChangeKind.DeviceRejected));
+        Assert.True((await Hand(ratingId, Guid.NewGuid(), 100m, 50m)).IsSuccess);
+    }
 
-        _clock.UtcNow = T0.AddMinutes(11);
+    [Fact]
+    public async Task Lockout_is_per_user_other_users_wrong_attempts_never_block_the_real_device()
+    {
+        var (_, ratingId) = await Seated(opening: 1_000m);
+        await Register("TAB-01");
+
+        for (var i = 0; i < 5; i++)
+        {
+            await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad", actor: Attacker);
+        }
+
+        Assert.Single(_events.Items, c => c.Kind == FloorChangeKind.DeviceLocked);
+        Assert.Equal(FloorErrors.DeviceLocked, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad", actor: Attacker)).Error);
+        Assert.Equal(FloorErrors.DeviceNotRegistered, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad2", actor: Inspector)).Error);
         Assert.True((await Hand(ratingId, Guid.NewGuid(), 100m, 50m)).IsSuccess);
     }
 
@@ -392,9 +410,9 @@ public sealed class InspectorTests
         return (tableId, (await Start(tableId, Player, 1, opening)).Value);
     }
 
-    private Task<Result<HandRecordedView>> Hand(Guid ratingId, Guid requestId, decimal bet, decimal delta, string terminal = "TAB-01", string? key = null) =>
+    private Task<Result<HandRecordedView>> Hand(Guid ratingId, Guid requestId, decimal bet, decimal delta, string terminal = "TAB-01", string? key = null, UserId? actor = null) =>
         new RecordHandHandler(Gate, _tables, _ratings, _unitOfWork, _clock).Handle(
-            new RecordHandCommand(Tenant, ratingId, requestId, bet, delta, Audit(terminal), key ?? KeyOf(terminal)), default);
+            new RecordHandCommand(Tenant, ratingId, requestId, bet, delta, Audit(terminal, actor), key ?? KeyOf(terminal)), default);
 
     private Task<Result<Guid>> SeatByCard(Guid tableId, IRfidReader reader, int seat, decimal opening, string terminal = "TAB-01") =>
         new SeatPlayerByCardHandler(Gate, reader, _players, new StartRatingHandler(_tables, _ratings, _players, _unitOfWork, _clock)).Handle(
