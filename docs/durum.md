@@ -10,16 +10,14 @@ logo (`design/marka/`), kararlar belgesi, skill'ler (find-skills, security-audit
 - Kod haritası `graphify-out/` (yalnız src).
 - Kasa kolu: spec 015 ana kasa, 016 kasiyer devri, 017 oyuncu hesabı, 018 marker + kripto. Finans + veri denetimi yapıldı, bulgular kapatıldı
   (`docs/denetim/2026-12-03-*015-018.md`). **Teknik lider (para kodu) onayı bekliyor;** onaysız ana dala birleşmez.
-- Ertelenenler: ana kasa bakiye=defter kontrolü, saklama/arşiv notu, `note` maskeleme, günlük kasa özetine (011) oyuncu hesabı/marker/kripto,
-  web `gen:api` yenileme, tesis ayarı ekranı (tavan/eşik/kur/discount), demo rolleri + `docs/s-plus-ekranlar.md`.
-
-- Oyuncu kolu 020–026 + denetim düzeltmeleri bitti (belge saklama, nakit comp → Finance kaydı, kural sürümü, gen:api yenilendi).
-  Açık: belge imha süreci (sonra), nakit comp fiilî ödemesi (spec 019'da), zamanlayıcılar (doğum günü, puan son kullanma), asgari yaş ayarı dört gözsüz.
-- Şu an çalışan (03.12): GamingFloor 027–029 (inspector el sonu, canlı chip, RFID adaptörü) + Finance 019 (nakit comp ödemesi, günlük özet, tutarlılık, tesis ayarı).
+- Oyuncu kolu 020–026, inspector/RFID/finans artıkları (027–029, 019), kart→oyuncu sorgusu ve tüm denetim düzeltmeleri bitti; tam test yeşil.
+- Açık notlar: eski terminallerin key_hash'i boş (anahtar yenilenene kadar işlem yok); cihaz kilit sayacı süreç içi (çok sunucuda ortak depo);
+  kasa tutarlılık sorgusu tarihsiz (defterde occurred_at yok); nakit comp eşikleri yer tutucu (25.000 / 500.000 TRY); belge imha süreci;
+  zamanlayıcılar (doğum günü, puan son kullanma); asgari yaş ayarı dört gözsüz; demo rolleri + `docs/s-plus-ekranlar.md` güncellenecek.
+- Para kodu (015–019, 022, 025, 027) için sahip 03.12'de "her şeye devam" dedi; teknik lider onayı ayrıca kayda geçecek.
 
 ## Sıradaki işler (bu sırayla, tek ajan, Sonnet)
-1. (bitti: 015–026) → 3. (çalışıyor) inspector + canlı chip takibi + RFID adaptörü
-→ 4. salon (D) → 5. F&B → 6. muhasebe → 7. İK → 8. otel → 9. asistan → raporlar/NEXIO.
+1. (bitti: 015–029) → 4. salon (D) → 5. F&B → 6. muhasebe → 7. İK → 8. otel → 9. asistan → raporlar/NEXIO.
 
 ## Sahip kararları bekleyen (varsayılan yanında)
 - Discount tavanı %30, tesise göre ayarlanır mı? · tahsil edilemeyen marker silme (sonra)
