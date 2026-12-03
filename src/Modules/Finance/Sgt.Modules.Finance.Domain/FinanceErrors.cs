@@ -51,4 +51,12 @@ public static class FinanceErrors
     public static readonly Error TxReferenceRequired = new("Finance.TxReferenceRequired", "İşlem (tx) referansı zorunludur (en çok 100 karakter).");
     public static readonly Error RateDeviation = new("Finance.RateDeviation", "İstenen kur piyasa (referans) kurundan izin verilen sapmayı aşıyor.", ErrorKind.Conflict);
     public static readonly Error DuplicateCryptoReference = new("Finance.DuplicateCryptoReference", "Bu ağ ve tx referansı daha önce kaydedilmiş.", ErrorKind.Conflict);
+
+    public static readonly Error CashCompNotFound = new("Finance.CashCompNotFound", "Nakit comp ödeme kaydı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error CashCompNotPayable = new("Finance.CashCompNotPayable", "Bu nakit comp bu durumda ödenemez (ödenmiş veya onay bekliyor).", ErrorKind.Conflict);
+    public static readonly Error CashCompNotAwaiting = new("Finance.CashCompNotAwaiting", "Nakit comp ödemesi onay beklemiyor.", ErrorKind.Conflict);
+    public static readonly Error CashCompNeedsApproval = new("Finance.CashCompNeedsApproval", "Bu tutar eşik üstünde; ikinci kişinin onayı gerekir.", ErrorKind.Conflict);
+    public static readonly Error CashCompShiftMismatch = new("Finance.CashCompShiftMismatch", "Ödeme isteği başka bir vardiyada yapılmış.", ErrorKind.Conflict);
+    public static readonly Error DailyPayoutLimit = new("Finance.DailyPayoutLimit", "Kasiyerin günlük nakit comp ödeme limiti aşılıyor.", ErrorKind.Conflict);
+    public static readonly Error CannotReversePayout = new("Finance.CannotReversePayout", "Nakit comp ödemesi ters çevrilemez.", ErrorKind.Conflict);
 }

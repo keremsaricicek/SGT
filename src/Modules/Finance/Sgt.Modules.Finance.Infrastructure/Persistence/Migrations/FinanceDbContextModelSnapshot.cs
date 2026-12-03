@@ -300,6 +300,32 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("kind");
 
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<Guid?>("PaidBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paid_by");
+
+                    b.Property<Guid?>("PaidCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paid_correlation_id");
+
+                    b.Property<string>("PaidReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("paid_reason_code");
+
+                    b.Property<string>("PaidTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("paid_terminal");
+
+                    b.Property<Guid?>("PaidTransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paid_transaction_id");
+
                     b.Property<Guid>("PlayerId")
                         .HasColumnType("uuid")
                         .HasColumnName("player_id");
@@ -314,10 +340,36 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at");
 
+                    b.Property<Guid?>("RequestCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_correlation_id");
+
+                    b.Property<string>("RequestReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("request_reason_code");
+
+                    b.Property<string>("RequestTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("request_terminal");
+
+                    b.Property<DateTimeOffset?>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid?>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
                     b.Property<string>("Terminal")
@@ -336,8 +388,23 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,6)")
                         .HasColumnName("try_rate");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("TenantId", "CompId")
                         .HasName("pk_cash_comp_payouts");
+
+                    b.HasIndex("TenantId", "PaidTransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cash_comp_payouts_tenant_id_paid_transaction_id")
+                        .HasFilter("paid_transaction_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "RequestedBy", "PaidAt")
+                        .HasDatabaseName("ix_cash_comp_payouts_tenant_id_requested_by_paid_at")
+                        .HasFilter("status = 'Paid'");
 
                     b.HasIndex("TenantId", "Status", "GrantedAt")
                         .HasDatabaseName("ix_cash_comp_payouts_tenant_id_status_granted_at");
@@ -348,9 +415,11 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_cash_comp_payouts_currency", "currency IN ('TRY','EUR','GBP','USD')");
 
+                            t.HasCheckConstraint("ck_cash_comp_payouts_flow", "(status = 'Pending') = (requested_by IS NULL) AND (status = 'Paid') = (paid_by IS NOT NULL AND paid_transaction_id IS NOT NULL AND paid_at IS NOT NULL) AND (status = 'Pending') = (shift_id IS NULL)");
+
                             t.HasCheckConstraint("ck_cash_comp_payouts_kind", "kind IN ('Cashback','Cash')");
 
-                            t.HasCheckConstraint("ck_cash_comp_payouts_status", "status IN ('Pending')");
+                            t.HasCheckConstraint("ck_cash_comp_payouts_status", "status IN ('Pending','AwaitingApproval','Paid')");
                         });
                 });
 

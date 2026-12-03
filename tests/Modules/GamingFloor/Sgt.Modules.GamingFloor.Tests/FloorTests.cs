@@ -13,11 +13,11 @@ public sealed class FloorTests
     private static readonly Guid Player = Guid.Parse("00000000-0000-0000-0000-0000000000f1");
     private static readonly DateTimeOffset T0 = new(2026, 10, 26, 20, 0, 0, TimeSpan.Zero);
 
-    private readonly FakeTables _tables = new();
-    private readonly FakeRatings _ratings = new();
-    private readonly FakePlayers _players = new();
-    private readonly FakeUnitOfWork _unitOfWork = new();
-    private readonly ManualClock _clock = new() { UtcNow = T0 };
+    private readonly FloorFakes.Tables _tables = new();
+    private readonly FloorFakes.Ratings _ratings = new();
+    private readonly FloorFakes.Players _players = new();
+    private readonly FloorFakes.UnitOfWork _unitOfWork = new();
+    private readonly FloorFakes.ManualClock _clock = new() { UtcNow = T0 };
 
     private static AuditContext Audit() => new(UserId.New(), "PIT-1", ReasonCode.Of("PIT"), Guid.NewGuid());
 
@@ -148,57 +148,4 @@ public sealed class FloorTests
 
     private Task<Result> Finish(Guid ratingId, decimal averageBet, decimal? result = null) =>
         new FinishRatingHandler(_tables, _ratings, _unitOfWork, _clock).Handle(new FinishRatingCommand(Tenant, ratingId, averageBet, result, Audit()), default);
-
-    private sealed class FakeTables : ITableRepository
-    {
-        public List<GamingTable> Items { get; } = [];
-
-        public Task<GamingTable?> Get(TenantId tenantId, Guid tableId, CancellationToken ct) =>
-            Task.FromResult(Items.SingleOrDefault(t => t.TenantId == tenantId && t.Id == tableId));
-
-        public Task<bool> CodeExists(TenantId tenantId, string code, CancellationToken ct) =>
-            Task.FromResult(Items.Any(t => t.TenantId == tenantId && t.Code == code));
-
-        public Task<IReadOnlyList<GamingTable>> List(TenantId tenantId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<GamingTable>>(Items.Where(t => t.TenantId == tenantId).ToList());
-
-        public void Add(GamingTable table) => Items.Add(table);
-    }
-
-    private sealed class FakeRatings : IRatingRepository
-    {
-        public List<Rating> Items { get; } = [];
-
-        public Task<Rating?> Get(TenantId tenantId, Guid ratingId, CancellationToken ct) =>
-            Task.FromResult(Items.SingleOrDefault(r => r.TenantId == tenantId && r.Id == ratingId));
-
-        public Task<Rating?> RunningForPlayer(TenantId tenantId, Guid playerId, CancellationToken ct) =>
-            Task.FromResult(Items.SingleOrDefault(r => r.TenantId == tenantId && r.PlayerId == playerId && r.IsRunning));
-
-        public Task<int> RunningAtTable(TenantId tenantId, Guid tableId, CancellationToken ct) =>
-            Task.FromResult(Items.Count(r => r.TenantId == tenantId && r.TableId == tableId && r.IsRunning));
-
-        public Task<IReadOnlyList<Rating>> Running(TenantId tenantId, Guid? tableId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<Rating>>(Items.Where(r => r.TenantId == tenantId && r.IsRunning && (tableId == null || r.TableId == tableId)).ToList());
-
-        public void Add(Rating rating) => Items.Add(rating);
-    }
-
-    private sealed class FakePlayers : IPlayerStatusQuery
-    {
-        public bool Restricted { get; set; }
-
-        public Task<PlayerStatusDto?> GetStatus(TenantId tenantId, Guid playerId, CancellationToken ct) =>
-            Task.FromResult<PlayerStatusDto?>(new PlayerStatusDto(playerId, "P000001", Restricted));
-    }
-
-    private sealed class FakeUnitOfWork : IFloorUnitOfWork
-    {
-        public Task Commit(CancellationToken ct) => Task.CompletedTask;
-    }
-
-    private sealed class ManualClock : IClock
-    {
-        public DateTimeOffset UtcNow { get; set; }
-    }
 }

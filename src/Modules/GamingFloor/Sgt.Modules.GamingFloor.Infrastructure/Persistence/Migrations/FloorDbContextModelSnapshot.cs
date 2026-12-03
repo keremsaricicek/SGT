@@ -104,6 +104,87 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", "gaming_floor");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.GamingFloor.Infrastructure.Persistence.ChipEntryRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<decimal>("Bet")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("bet");
+
+                    b.Property<decimal>("ChipDelta")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("chip_delta");
+
+                    b.Property<decimal>("ChipsAfter")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("chips_after");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<int>("HandNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("hand_number");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("RatingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rating_id");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<decimal>("TotalBetAfter")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total_bet_after");
+
+                    b.HasKey("TenantId", "RequestId")
+                        .HasName("pk_chip_entries");
+
+                    b.HasIndex("RatingId")
+                        .HasDatabaseName("ix_chip_entries_rating_id");
+
+                    b.ToTable("chip_entries", "gaming_floor");
+                });
+
             modelBuilder.Entity("Sgt.Modules.GamingFloor.Infrastructure.Persistence.MeterReadingRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -292,6 +373,11 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("average_bet");
 
+                    b.Property<decimal>("ChipsInFront")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("chips_in_front");
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -302,6 +388,15 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at");
 
+                    b.Property<int>("HandCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("hand_count");
+
+                    b.Property<decimal>("HandResult")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("hand_result");
+
                     b.Property<int>("HandsPerHour")
                         .HasColumnType("integer")
                         .HasColumnName("hands_per_hour");
@@ -311,6 +406,15 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("house_edge_percent");
 
+                    b.Property<DateTimeOffset?>("LastEntryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_entry_at");
+
+                    b.Property<decimal>("OpeningChips")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("opening_chips");
+
                     b.Property<Guid>("PlayerId")
                         .HasColumnType("uuid")
                         .HasColumnName("player_id");
@@ -319,6 +423,10 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("player_result");
+
+                    b.Property<int?>("Seat")
+                        .HasColumnType("integer")
+                        .HasColumnName("seat");
 
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -347,6 +455,11 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("theoretical_win");
 
+                    b.Property<decimal>("TotalBet")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total_bet");
+
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -355,6 +468,11 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_ratings");
+
+                    b.HasIndex("TableId", "Seat")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ratings_table_id_seat")
+                        .HasFilter("finished_at IS NULL AND seat IS NOT NULL");
 
                     b.HasIndex("TenantId", "PlayerId")
                         .IsUnique()
@@ -539,6 +657,11 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("opened_by");
 
+                    b.Property<decimal>("OpeningStock")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("opening_stock");
+
                     b.Property<Guid>("TableId")
                         .HasColumnType("uuid")
                         .HasColumnName("table_id");
@@ -552,6 +675,52 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasFilter("closed_at IS NULL");
 
                     b.ToTable("table_sessions", "gaming_floor");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.GamingFloor.Infrastructure.Persistence.TerminalRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_casino_terminals");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_casino_terminals_tenant_id_code");
+
+                    b.ToTable("casino_terminals", "gaming_floor");
                 });
 
             modelBuilder.Entity("Sgt.Modules.GamingFloor.Infrastructure.Persistence.RatingCorrectionRow", b =>

@@ -1,12 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.GamingFloor.Application.Hands;
 using Sgt.Modules.GamingFloor.Application.Ports;
 using Sgt.Modules.GamingFloor.Application.Ratings;
+using Sgt.Modules.GamingFloor.Application.Rfid;
 using Sgt.Modules.GamingFloor.Application.Slots;
 using Sgt.Modules.GamingFloor.Application.Tables;
+using Sgt.Modules.GamingFloor.Application.Terminals;
 using Sgt.Modules.GamingFloor.Contracts;
+using Sgt.Modules.GamingFloor.Infrastructure.Devices;
 using Sgt.Modules.GamingFloor.Infrastructure.Persistence;
 
 namespace Sgt.Modules.GamingFloor.Infrastructure;
@@ -22,12 +27,18 @@ public static class GamingFloorInfrastructureModule
         services.AddOutbox<FloorDbContext>("GamingFloor");
         services.AddIntegrationEventType<FloorChangedV1>();
         services.AddIntegrationEventType<PlayerRatedV1>();
+        services.AddIntegrationEventType<PlayerChipsChangedV1>();
         services.AddIntegrationEventType<SlotMetersReportedV1>();
 
         services.AddScoped<TrackedFloor>();
         services.AddScoped<ITableRepository, TableRepository>();
         services.AddScoped<IRatingRepository, RatingRepository>();
+        services.AddScoped<ITerminalRepository, TerminalRepository>();
         services.AddScoped<IFloorUnitOfWork, FloorUnitOfWork>();
+        services.TryAddSingleton<UnconfiguredRfidDevice>();
+        services.TryAddSingleton<IRfidReader>(p => p.GetRequiredService<UnconfiguredRfidDevice>());
+        services.TryAddSingleton<IRfidWriter>(p => p.GetRequiredService<UnconfiguredRfidDevice>());
+        services.TryAddScoped<IPlayerCardResolver, UnconfiguredPlayerCardResolver>();
         services.AddScoped<IPlayerLocationQuery, PlayerLocationQuery>();
         services.AddScoped<IDailyFloorQuery, DailyFloorQuery>();
         services.AddScoped<ISlotMachineRepository, SlotMachineRepository>();
@@ -43,6 +54,14 @@ public static class GamingFloorInfrastructureModule
         services.AddScoped<ICommandHandler<CorrectRatingCommand>, CorrectRatingHandler>();
         services.AddScoped<IQueryHandler<ListRunningRatingsQuery, IReadOnlyList<RunningRatingView>>, ListRunningRatingsHandler>();
         services.AddScoped<IQueryHandler<ListTablesQuery, IReadOnlyList<TableView>>, ListTablesHandler>();
+        services.AddScoped<ICommandHandler<RegisterTerminalCommand, Guid>, RegisterTerminalHandler>();
+        services.AddScoped<ICommandHandler<RevokeTerminalCommand>, RevokeTerminalHandler>();
+        services.AddScoped<IQueryHandler<ListTerminalsQuery, IReadOnlyList<TerminalView>>, ListTerminalsHandler>();
+        services.AddScoped<ICommandHandler<RecordHandCommand, HandRecordedView>, RecordHandHandler>();
+        services.AddScoped<ICommandHandler<RecordChipAdjustmentCommand, HandRecordedView>, RecordChipAdjustmentHandler>();
+        services.AddScoped<ICommandHandler<FinishRatingFromHandsCommand>, FinishRatingFromHandsHandler>();
+        services.AddScoped<ICommandHandler<SeatPlayerByCardCommand, Guid>, SeatPlayerByCardHandler>();
+        services.AddScoped<IQueryHandler<GetTableChipsQuery, TableChipsView?>, GetTableChipsHandler>();
         services.AddScoped<ICommandHandler<DefineSlotMachineCommand, Guid>, DefineSlotMachineHandler>();
         services.AddScoped<ICommandHandler<EnterMeterReadingCommand>, EnterMeterReadingHandler>();
         services.AddScoped<ICommandHandler<ImportMeterReadingsCommand, ImportReport>, ImportMeterReadingsHandler>();

@@ -57,12 +57,15 @@ public sealed class CashCompPayoutTests
         new AuditContext(UserId.New(), "HOST-1", ReasonCode.Of("COMP"), Guid.NewGuid()),
         Guid.NewGuid(), Guid.NewGuid(), "Cashback", "EUR", 250m, 35m, 8_750m, null);
 
-    private sealed class FakePayouts : ICashCompPayoutRepository
+    internal sealed class FakePayouts : ICashCompPayoutRepository
     {
         public List<CashCompPayout> Items { get; } = [];
 
         public Task<bool> Exists(TenantId tenantId, Guid compId, CancellationToken ct) =>
             Task.FromResult(Items.Any(p => p.TenantId == tenantId && p.CompId == compId));
+
+        public Task<CashCompPayout?> Get(TenantId tenantId, Guid compId, CancellationToken ct) =>
+            Task.FromResult(Items.SingleOrDefault(p => p.TenantId == tenantId && p.CompId == compId));
 
         public void Add(CashCompPayout payout) => Items.Add(payout);
     }

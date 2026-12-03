@@ -3,9 +3,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
+using Sgt.Modules.GamingFloor.Application.Hands;
 using Sgt.Modules.GamingFloor.Application.Ratings;
+using Sgt.Modules.GamingFloor.Application.Rfid;
 using Sgt.Modules.GamingFloor.Application.Slots;
 using Sgt.Modules.GamingFloor.Application.Tables;
+using Sgt.Modules.GamingFloor.Application.Terminals;
 using Sgt.Modules.GamingFloor.Contracts;
 using Sgt.Modules.GamingFloor.Domain;
 using Sgt.Modules.GamingFloor.Domain.Slots;
@@ -17,7 +20,21 @@ public sealed record DefineTableRequest(
 
 public sealed record FloorReasonRequest(string ReasonCode);
 
-public sealed record StartRatingRequest(Guid TableId, Guid PlayerId, string ReasonCode);
+/// <summary>Seat 1-12 ve OpeningChips (masaya getirilen chip) isteğe bağlıdır.</summary>
+public sealed record StartRatingRequest(Guid TableId, Guid PlayerId, string ReasonCode, int? Seat = null, decimal? OpeningChips = null);
+
+/// <summary>Oyuncu kartı X-Terminal'deki okuyucudan okutulur (Spec 029).</summary>
+public sealed record SeatByCardRequest(Guid TableId, string ReasonCode, int? Seat = null, decimal? OpeningChips = null);
+
+/// <summary>OpeningStock masa para biriminde, boşsa 0 (Spec 028).</summary>
+public sealed record OpenTableRequest(string ReasonCode, decimal? OpeningStock = null);
+
+/// <summary>El sonu: RequestId istemci idempotency anahtarıdır; ChipDelta + kazanç / − kayıp (Spec 027).</summary>
+public sealed record RecordHandRequest(Guid RequestId, decimal Bet, decimal ChipDelta, string ReasonCode);
+
+public sealed record ChipAdjustmentRequest(Guid RequestId, decimal ChipDelta, string ReasonCode);
+
+public sealed record RegisterTerminalRequest(string Code, TerminalKind Kind, string ReasonCode);
 
 public sealed record RatingValuesRequest(decimal AverageBet, decimal? PlayerResult, string ReasonCode);
 
@@ -49,9 +66,9 @@ public static class GamingFloorEndpoints
             .RequirePermission("live.tables:define")
             .ProducesCreatedCommand();
 
-        api.MapPost("/tables/{tableId:guid}/open", async (Guid tableId, FloorReasonRequest body, IRequestContext request, OpenTableSessionHandler handler, CancellationToken ct) =>
+        api.MapPost("/tables/{tableId:guid}/open", async (Guid tableId, OpenTableRequest body, IRequestContext request, OpenTableSessionHandler handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new TableSessionCommand(request.TenantId, tableId, audit), ct)).ToHttp()))
+                (await handler.Handle(new TableSessionCommand(request.TenantId, tableId, audit, body.OpeningStock ?? 0m), ct)).ToHttp()))
             .RequirePermission("live.table_session:open")
             .ProducesNoContentCommand();
 
@@ -63,10 +80,63 @@ public static class GamingFloorEndpoints
 
         api.MapPost("/ratings", async (StartRatingRequest body, IRequestContext request, ICommandHandler<StartRatingCommand, Guid> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new StartRatingCommand(request.TenantId, body.TableId, body.PlayerId, audit), ct))
+                (await handler.Handle(new StartRatingCommand(request.TenantId, body.TableId, body.PlayerId, audit, body.Seat, body.OpeningChips ?? 0m), ct))
                 .ToHttp(id => Results.Created($"/api/v1/floor/ratings/{id}", new CreatedId(id)))))
             .RequirePermission("live.rating:start")
             .ProducesCreatedCommand();
+
+        api.MapPost("/ratings/seat-by-card", async (SeatByCardRequest body, IRequestContext request, ICommandHandler<SeatPlayerByCardCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new SeatPlayerByCardCommand(request.TenantId, body.TableId, body.Seat, body.OpeningChips ?? 0m, audit), ct))
+                .ToHttp(id => Results.Created($"/api/v1/floor/ratings/{id}", new CreatedId(id)))))
+            .RequirePermission("live.rating:start")
+            .ProducesCreatedCommand();
+
+        api.MapPost("/ratings/{ratingId:guid}/hands", async (Guid ratingId, RecordHandRequest body, IRequestContext request, ICommandHandler<RecordHandCommand, HandRecordedView> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RecordHandCommand(request.TenantId, ratingId, body.RequestId, body.Bet, body.ChipDelta, audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("live.hands:record")
+            .Produces<HandRecordedView>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapPost("/ratings/{ratingId:guid}/chips", async (Guid ratingId, ChipAdjustmentRequest body, IRequestContext request, ICommandHandler<RecordChipAdjustmentCommand, HandRecordedView> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RecordChipAdjustmentCommand(request.TenantId, ratingId, body.RequestId, body.ChipDelta, audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("live.hands:record")
+            .Produces<HandRecordedView>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapPost("/ratings/{ratingId:guid}/finish-from-hands", async (Guid ratingId, FloorReasonRequest body, IRequestContext request, ICommandHandler<FinishRatingFromHandsCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new FinishRatingFromHandsCommand(request.TenantId, ratingId, audit), ct)).ToHttp()))
+            .RequirePermission("live.rating:finish")
+            .ProducesNoContentCommand();
+
+        api.MapGet("/tables/{tableId:guid}/chips", async (Guid tableId, IRequestContext request, IQueryHandler<GetTableChipsQuery, TableChipsView?> handler, CancellationToken ct) =>
+            await handler.Handle(new GetTableChipsQuery(request.TenantId, tableId), ct) is { } view ? Results.Ok(view) : ResultHttpExtensions.Problem(FloorErrors.TableNotFound))
+            .RequirePermission("live.chip_tracking:view")
+            .Produces<TableChipsView>(StatusCodes.Status200OK)
+            .ProducesQueryProblems()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        api.MapGet("/terminals", async (IRequestContext request, IQueryHandler<ListTerminalsQuery, IReadOnlyList<TerminalView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new ListTerminalsQuery(request.TenantId), ct)))
+            .RequirePermission("live.devices:view")
+            .Produces<IReadOnlyList<TerminalView>>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        api.MapPost("/terminals", async (RegisterTerminalRequest body, IRequestContext request, ICommandHandler<RegisterTerminalCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RegisterTerminalCommand(request.TenantId, body.Code, body.Kind, audit), ct))
+                .ToHttp(id => Results.Created($"/api/v1/floor/terminals/{id}", new CreatedId(id)))))
+            .RequirePermission("live.devices:register")
+            .ProducesCreatedCommand();
+
+        api.MapPost("/terminals/{terminalId:guid}/revoke", async (Guid terminalId, FloorReasonRequest body, IRequestContext request, ICommandHandler<RevokeTerminalCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RevokeTerminalCommand(request.TenantId, terminalId, audit), ct)).ToHttp()))
+            .RequirePermission("live.devices:revoke")
+            .ProducesNoContentCommand();
 
         api.MapPost("/ratings/{ratingId:guid}/finish", async (Guid ratingId, RatingValuesRequest body, IRequestContext request, ICommandHandler<FinishRatingCommand> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>

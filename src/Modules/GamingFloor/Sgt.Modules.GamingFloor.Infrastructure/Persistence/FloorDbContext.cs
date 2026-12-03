@@ -12,6 +12,10 @@ public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : D
 
     internal DbSet<RatingRow> Ratings => Set<RatingRow>();
 
+    internal DbSet<TerminalRow> Terminals => Set<TerminalRow>();
+
+    internal DbSet<ChipEntryRow> ChipEntries => Set<ChipEntryRow>();
+
     internal DbSet<SlotMachineRow> SlotMachines => Set<SlotMachineRow>();
 
     internal DbSet<MeterReadingRow> MeterReadings => Set<MeterReadingRow>();
@@ -42,6 +46,7 @@ public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : D
             e.HasKey(s => s.Id);
             e.Property(s => s.Id).ValueGeneratedNever();
             e.HasIndex(s => s.TableId).IsUnique().HasFilter("closed_at IS NULL");
+            e.Property(s => s.OpeningStock).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<RatingRow>(e =>
@@ -56,8 +61,39 @@ public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : D
             e.Property(r => r.AverageBet).HasPrecision(18, 2);
             e.Property(r => r.PlayerResult).HasPrecision(18, 2);
             e.Property(r => r.TheoreticalWin).HasPrecision(18, 2);
+            e.Property(r => r.OpeningChips).HasPrecision(18, 2);
+            e.Property(r => r.ChipsInFront).HasPrecision(18, 2);
+            e.Property(r => r.TotalBet).HasPrecision(18, 2);
+            e.Property(r => r.HandResult).HasPrecision(18, 2);
+            e.HasIndex(r => new { r.TableId, r.Seat }).IsUnique().HasFilter("finished_at IS NULL AND seat IS NOT NULL");
             e.Property(r => r.Version).IsRowVersion();
             e.HasMany(r => r.Corrections).WithOne().HasForeignKey(c => c.RatingId);
+        });
+
+        modelBuilder.Entity<TerminalRow>(e =>
+        {
+            e.ToTable("casino_terminals");
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Id).ValueGeneratedNever();
+            e.HasIndex(t => new { t.TenantId, t.Code }).IsUnique();
+            e.Property(t => t.Code).HasMaxLength(100);
+            e.Property(t => t.Kind).HasMaxLength(20);
+            e.Property(t => t.Version).IsRowVersion();
+        });
+
+        // Chip girişleri append-only (Spec 027); anahtar istemci RequestId'sidir (idempotency).
+        modelBuilder.Entity<ChipEntryRow>(e =>
+        {
+            e.ToTable("chip_entries");
+            e.HasKey(c => new { c.TenantId, c.RequestId });
+            e.HasIndex(c => c.RatingId);
+            e.Property(c => c.Kind).HasMaxLength(20);
+            e.Property(c => c.Bet).HasPrecision(18, 2);
+            e.Property(c => c.ChipDelta).HasPrecision(18, 2);
+            e.Property(c => c.ChipsAfter).HasPrecision(18, 2);
+            e.Property(c => c.TotalBetAfter).HasPrecision(18, 2);
+            e.Property(c => c.Terminal).HasMaxLength(100);
+            e.Property(c => c.ReasonCode).HasMaxLength(50);
         });
 
         modelBuilder.Entity<SlotMachineRow>(e =>
@@ -151,6 +187,8 @@ internal sealed class TableSessionRow
     public DateTimeOffset? ClosedAt { get; set; }
 
     public Guid? ClosedBy { get; set; }
+
+    public decimal OpeningStock { get; set; }
 }
 
 internal sealed class RatingRow
@@ -182,6 +220,20 @@ internal sealed class RatingRow
     public decimal? PlayerResult { get; set; }
 
     public decimal? TheoreticalWin { get; set; }
+
+    public int? Seat { get; set; }
+
+    public decimal OpeningChips { get; set; }
+
+    public decimal ChipsInFront { get; set; }
+
+    public decimal TotalBet { get; set; }
+
+    public int HandCount { get; set; }
+
+    public decimal HandResult { get; set; }
+
+    public DateTimeOffset? LastEntryAt { get; set; }
 
     public uint Version { get; set; }
 
@@ -285,4 +337,54 @@ internal sealed class MeterReadingRow
     public string ReasonCode { get; set; } = string.Empty;
 
     public Guid CorrelationId { get; set; }
+}
+
+internal sealed class TerminalRow
+{
+    public Guid Id { get; set; }
+
+    public Guid TenantId { get; set; }
+
+    public string Code { get; set; } = string.Empty;
+
+    public string Kind { get; set; } = string.Empty;
+
+    public DateTimeOffset RegisteredAt { get; set; }
+
+    public DateTimeOffset? RevokedAt { get; set; }
+
+    public uint Version { get; set; }
+}
+
+internal sealed class ChipEntryRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid RequestId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public Guid RatingId { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    public decimal Bet { get; set; }
+
+    public decimal ChipDelta { get; set; }
+
+    public decimal ChipsAfter { get; set; }
+
+    public decimal TotalBetAfter { get; set; }
+
+    public int HandNumber { get; set; }
+
+    public Guid ActorId { get; set; }
+
+    public string Terminal { get; set; } = string.Empty;
+
+    public string ReasonCode { get; set; } = string.Empty;
+
+    public Guid CorrelationId { get; set; }
+
+    public DateTimeOffset At { get; set; }
 }

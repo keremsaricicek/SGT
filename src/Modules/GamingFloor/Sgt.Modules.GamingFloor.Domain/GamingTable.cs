@@ -3,7 +3,7 @@ using Sgt.BuildingBlocks;
 namespace Sgt.Modules.GamingFloor.Domain;
 
 /// <summary>Bir masa oturumu (açılış–kapanış).</summary>
-public sealed record TableSession(Guid Id, DateTimeOffset OpenedAt, UserId OpenedBy, DateTimeOffset? ClosedAt, UserId? ClosedBy)
+public sealed record TableSession(Guid Id, DateTimeOffset OpenedAt, UserId OpenedBy, DateTimeOffset? ClosedAt, UserId? ClosedBy, decimal OpeningStock = 0m)
 {
     public bool IsOpen => ClosedAt is null;
 }
@@ -51,6 +51,8 @@ public sealed class GamingTable
 
     public bool IsOpen => _sessions.Any(s => s.IsOpen);
 
+    public TableSession? OpenSession => _sessions.SingleOrDefault(s => s.IsOpen);
+
     public IReadOnlyList<FloorChange> PendingChanges => _pending;
 
     public static Result<GamingTable> Define(
@@ -97,16 +99,22 @@ public sealed class GamingTable
         return table;
     }
 
-    public Result Open(AuditContext audit, DateTimeOffset at)
+    /// <summary>Açılış stoğu masa para biriminde ≥ 0, 2 haneli (Spec 028 KK1); otoritatif stok Finance'tedir.</summary>
+    public Result Open(AuditContext audit, DateTimeOffset at, decimal openingStock = 0m)
     {
         ArgumentNullException.ThrowIfNull(audit);
+        if (openingStock < 0 || decimal.Round(openingStock, 2) != openingStock)
+        {
+            return FloorErrors.InvalidOpeningStock;
+        }
+
         if (IsOpen)
         {
             return FloorErrors.TableAlreadyOpen;
         }
 
-        _sessions.Add(new TableSession(Guid.NewGuid(), at, audit.Actor, null, null));
-        Record(FloorChangeKind.TableOpened, Code, audit, at);
+        _sessions.Add(new TableSession(Guid.NewGuid(), at, audit.Actor, null, null, openingStock));
+        Record(FloorChangeKind.TableOpened, openingStock > 0 ? $"{Code} açılış stoğu {openingStock} {Currency}" : Code, audit, at);
         return Result.Success();
     }
 

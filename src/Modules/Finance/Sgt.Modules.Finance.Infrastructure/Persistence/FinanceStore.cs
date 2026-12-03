@@ -25,6 +25,8 @@ internal sealed class TrackedShifts
     public Dictionary<Marker, MarkerRow?> Markers { get; } = [];
 
     public Dictionary<CryptoPurchase, CryptoPurchaseRow?> CryptoPurchases { get; } = [];
+
+    public Dictionary<CashCompPayout, CashCompPayoutRow?> Payouts { get; } = [];
 }
 
 internal static class FinanceMapping
@@ -421,6 +423,19 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
             }
 
             purchase.ClearPendingChanges();
+        }
+
+        foreach (var (payout, existing) in tracked.Payouts.ToList())
+        {
+            var row = existing ?? db.CashCompPayouts.Add(new CashCompPayoutRow()).Entity;
+            tracked.Payouts[payout] = row;
+            CashCompMapping.CopyTo(payout, row);
+            foreach (var change in payout.PendingChanges)
+            {
+                db.Set<OutboxMessage>().Add(serializer.ToOutbox(CashCompMapping.ToEvent(payout, change)));
+            }
+
+            payout.ClearPendingChanges();
         }
 
         foreach (var (account, rows) in tracked.Accounts.Values)

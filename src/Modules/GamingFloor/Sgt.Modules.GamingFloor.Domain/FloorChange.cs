@@ -22,6 +22,8 @@ public enum FloorChangeKind
     SlotMachineDefined,
     SlotReadingEntered,
     SlotReadingsImported,
+    TerminalRegistered,
+    TerminalRevoked,
 }
 
 public sealed record FloorChange(Guid Id, FloorChangeKind Kind, string Detail, AuditContext Audit, DateTimeOffset OccurredAt);

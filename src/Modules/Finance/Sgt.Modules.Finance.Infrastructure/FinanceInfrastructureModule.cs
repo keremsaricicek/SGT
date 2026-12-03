@@ -86,10 +86,17 @@ public static class FinanceInfrastructureModule
         services.AddScoped<ICommandHandler<DecideCryptoPurchaseCommand>, DecideCryptoPurchaseHandler>();
         services.AddScoped<IQueryHandler<ListCryptoPurchasesQuery, CryptoPurchasePage>, ListCryptoPurchasesHandler>();
         services.AddScoped<ICashCompPayoutRepository, CashCompPayoutRepository>();
+        services.AddScoped<ICompPayoutPolicyProvider, DefaultCompPayoutPolicyProvider>();
+        services.AddScoped<ICashCompPayoutQuery, CashCompPayoutQuery>();
+        services.AddScoped<CompPayoutGate>();
+        services.AddScoped<ICommandHandler<PayCashCompCommand, CashCompPayoutResult>, PayCashCompHandler>();
+        services.AddScoped<ICommandHandler<DecideCashCompPayoutCommand>, DecideCashCompPayoutHandler>();
+        services.AddScoped<IQueryHandler<ListCashCompPayoutsQuery, CashCompPayoutPage>, ListCashCompPayoutsHandler>();
         services.AddScoped<IFinanceInbox, FinanceInbox>();
         services.AddScoped<IIntegrationEventHandler<CashCompGrantedV1>, CashCompGrantedHandler>();
         services.AddIntegrationEventType<CashCompGrantedV1>();
         services.AddIntegrationEventType<MarkerChangedV1>();
+        services.AddIntegrationEventType<CashCompPayoutChangedV1>();
         services.AddIntegrationEventType<CryptoPurchaseChangedV1>();
         return services;
     }

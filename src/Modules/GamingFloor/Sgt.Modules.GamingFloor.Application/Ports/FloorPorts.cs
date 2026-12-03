@@ -25,7 +25,29 @@ public interface IRatingRepository
 
     Task<IReadOnlyList<Rating>> Running(TenantId tenantId, Guid? tableId, CancellationToken ct);
 
+    /// <summary>İstemci RequestId'siyle kayıtlı chip girişi (idempotency); yoksa null.</summary>
+    Task<ChipEntry?> FindEntry(TenantId tenantId, Guid requestId, CancellationToken ct);
+
+    Task<bool> SeatTaken(TenantId tenantId, Guid tableId, int seat, CancellationToken ct);
+
+    /// <summary>Masada <paramref name="since"/>'den beri başlayan rating'lerin el değişimleri toplamı (oyuncu açısından).</summary>
+    Task<decimal> HandResultSince(TenantId tenantId, Guid tableId, DateTimeOffset since, CancellationToken ct);
+
     void Add(Rating rating);
+}
+
+public interface ITerminalRepository
+{
+    Task<CasinoTerminal?> Get(TenantId tenantId, Guid terminalId, CancellationToken ct);
+
+    Task<CasinoTerminal?> GetByCode(TenantId tenantId, string normalizedCode, CancellationToken ct);
+
+    /// <summary>Kayıtlı ve iptal edilmemiş cihaz mı (kod normalleştirilmiş aranır).</summary>
+    Task<bool> IsActive(TenantId tenantId, string terminal, CancellationToken ct);
+
+    Task<IReadOnlyList<CasinoTerminal>> List(TenantId tenantId, CancellationToken ct);
+
+    void Add(CasinoTerminal terminal);
 }
 
 public interface ISlotMachineRepository

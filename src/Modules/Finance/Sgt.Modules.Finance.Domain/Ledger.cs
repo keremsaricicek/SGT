@@ -23,6 +23,9 @@ public enum LedgerAccount
 
     /// <summary>Tesis dışı saklayıcı: banka, tedarikçi (Spec 015).</summary>
     External,
+
+    /// <summary>Nakit comp ödeme yükümlülüğünün kapanışı: çekmeceden çıkan nakdin karşı hesabı (Spec 019).</summary>
+    CompPayout,
 }
 
 /// <summary>Bir araç ve para birimindeki tutar (açılış ve sayım için).</summary>
@@ -40,6 +43,9 @@ public enum CageTransactionType
 
     /// <summary>Başka bir işlemin ters kaydı (Spec 010).</summary>
     Reversal,
+
+    /// <summary>Kasiyerin çekmeceden ödediği nakit/cashback comp (Spec 019).</summary>
+    CashCompPayout,
 }
 
 /// <summary>

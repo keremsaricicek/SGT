@@ -15,6 +15,8 @@ internal sealed class TrackedFloor
 
     public Dictionary<Rating, RatingRow?> Ratings { get; } = [];
 
+    public Dictionary<CasinoTerminal, TerminalRow?> Terminals { get; } = [];
+
     public Dictionary<SlotMachine, SlotMachineRow?> Machines { get; } = [];
 
     public List<RecordedReading> Readings { get; } = [];
@@ -26,14 +28,44 @@ internal static class FloorMapping
 {
     public static GamingTable ToDomain(TableRow r) => GamingTable.Restore(
         r.Id, new TenantId(r.TenantId), r.Code, Enum.Parse<GameType>(r.GameType), r.Currency, r.MinBet, r.MaxBet, r.HouseEdgePercent, r.HandsPerHour,
-        r.Sessions.OrderBy(s => s.OpenedAt).Select(s => new TableSession(s.Id, s.OpenedAt, new UserId(s.OpenedBy), s.ClosedAt, s.ClosedBy is { } c ? new UserId(c) : null)));
+        r.Sessions.OrderBy(s => s.OpenedAt).Select(s => new TableSession(s.Id, s.OpenedAt, new UserId(s.OpenedBy), s.ClosedAt, s.ClosedBy is { } c ? new UserId(c) : null, s.OpeningStock)));
 
     public static Rating ToDomain(RatingRow r) => Rating.Restore(
         r.Id, new TenantId(r.TenantId), r.PlayerId, r.TableId, r.TableCode, r.Currency, r.HouseEdgePercent, r.HandsPerHour, r.StartedAt,
         new UserId(r.StartedBy), r.FinishedAt, r.AverageBet, r.PlayerResult, r.TheoreticalWin,
         r.Corrections.OrderBy(c => c.At).Select(c => new RatingCorrection(
             c.Id, c.PreviousAverageBet, c.PreviousPlayerResult, c.AverageBet, c.PlayerResult,
-            new AuditContext(new UserId(c.ActorId), c.Terminal, ReasonCode.Of(c.ReasonCode), c.CorrelationId), c.At)));
+            new AuditContext(new UserId(c.ActorId), c.Terminal, ReasonCode.Of(c.ReasonCode), c.CorrelationId), c.At)),
+        r.Seat, r.OpeningChips, r.ChipsInFront, r.TotalBet, r.HandCount, r.HandResult, r.LastEntryAt);
+
+    public static CasinoTerminal ToDomain(TerminalRow r) =>
+        CasinoTerminal.Restore(r.Id, new TenantId(r.TenantId), r.Code, Enum.Parse<TerminalKind>(r.Kind), r.RegisteredAt, r.RevokedAt);
+
+    public static void CopyTo(CasinoTerminal t, TerminalRow r)
+    {
+        r.Id = t.Id;
+        r.TenantId = t.TenantId.Value;
+        r.Code = t.Code;
+        r.Kind = t.Kind.ToString();
+        r.RegisteredAt = t.RegisteredAt;
+        r.RevokedAt = t.RevokedAt;
+    }
+
+    public static ChipEntryRow ToRow(TenantId tenantId, ChipEntry e) => new()
+    {
+        TenantId = tenantId.Value, RequestId = e.RequestId, Id = e.Id, RatingId = e.RatingId, Kind = e.Kind.ToString(), Bet = e.Bet,
+        ChipDelta = e.ChipDelta, ChipsAfter = e.ChipsAfter, TotalBetAfter = e.TotalBetAfter, HandNumber = e.HandNumber,
+        ActorId = e.Audit.Actor.Value, Terminal = e.Audit.Terminal, ReasonCode = e.Audit.Reason.Value, CorrelationId = e.Audit.CorrelationId, At = e.At,
+    };
+
+    public static ChipEntry ToDomain(ChipEntryRow r) => new(
+        r.Id, r.RatingId, r.RequestId, Enum.Parse<ChipEntryKind>(r.Kind), r.Bet, r.ChipDelta, r.ChipsAfter, r.TotalBetAfter, r.HandNumber,
+        new AuditContext(new UserId(r.ActorId), r.Terminal, ReasonCode.Of(r.ReasonCode), r.CorrelationId), r.At);
+
+    /// <summary>Chip girişi PlayerChipsChangedV1 olarak kayıttan kurulur (zaman eşleşmesi tahmini yok).</summary>
+    public static PlayerChipsChangedV1 ToEvent(Rating x, ChipEntry e) => new(
+        e.Id, e.Audit.CorrelationId, e.At, x.TenantId, e.Audit, e.RequestId, x.Id, x.PlayerId, x.TableId, x.TableCode, x.Currency, x.Seat,
+        e.Kind.ToString(), e.Bet, e.ChipDelta, e.ChipsAfter, e.TotalBetAfter, e.HandNumber);
 
     public static void CopyTo(GamingTable t, TableRow r)
     {
@@ -51,7 +83,11 @@ internal static class FloorMapping
             var row = r.Sessions.SingleOrDefault(x => x.Id == s.Id);
             if (row is null)
             {
-                r.Sessions.Add(new TableSessionRow { Id = s.Id, TableId = t.Id, OpenedAt = s.OpenedAt, OpenedBy = s.OpenedBy.Value, ClosedAt = s.ClosedAt, ClosedBy = s.ClosedBy?.Value });
+                r.Sessions.Add(new TableSessionRow
+                {
+                    Id = s.Id, TableId = t.Id, OpenedAt = s.OpenedAt, OpenedBy = s.OpenedBy.Value, ClosedAt = s.ClosedAt, ClosedBy = s.ClosedBy?.Value,
+                    OpeningStock = s.OpeningStock,
+                });
             }
             else
             {
@@ -77,6 +113,13 @@ internal static class FloorMapping
         r.AverageBet = x.AverageBet;
         r.PlayerResult = x.PlayerResult;
         r.TheoreticalWin = x.TheoreticalWin;
+        r.Seat = x.Seat;
+        r.OpeningChips = x.OpeningChips;
+        r.ChipsInFront = x.ChipsInFront;
+        r.TotalBet = x.TotalBet;
+        r.HandCount = x.HandCount;
+        r.HandResult = x.HandResult;
+        r.LastEntryAt = x.LastEntryAt;
         var persisted = r.Corrections.Select(c => c.Id).ToHashSet();
         r.Corrections.AddRange(x.Corrections.Where(c => !persisted.Contains(c.Id)).Select(c => new RatingCorrectionRow
         {
@@ -138,6 +181,18 @@ internal sealed class RatingRepository(FloorDbContext db, TrackedFloor tracked) 
             .OrderBy(r => r.StartedAt).ToListAsync(ct))
         .Select(FloorMapping.ToDomain).ToList();
 
+    public async Task<ChipEntry?> FindEntry(TenantId tenantId, Guid requestId, CancellationToken ct)
+    {
+        var row = await db.ChipEntries.AsNoTracking().SingleOrDefaultAsync(c => c.TenantId == tenantId.Value && c.RequestId == requestId, ct);
+        return row is null ? null : FloorMapping.ToDomain(row);
+    }
+
+    public Task<bool> SeatTaken(TenantId tenantId, Guid tableId, int seat, CancellationToken ct) =>
+        db.Ratings.AnyAsync(r => r.TenantId == tenantId.Value && r.TableId == tableId && r.Seat == seat && r.FinishedAt == null, ct);
+
+    public async Task<decimal> HandResultSince(TenantId tenantId, Guid tableId, DateTimeOffset since, CancellationToken ct) =>
+        await db.Ratings.Where(r => r.TenantId == tenantId.Value && r.TableId == tableId && r.StartedAt >= since).SumAsync(r => r.HandResult, ct);
+
     public void Add(Rating rating) => tracked.Ratings[rating] = null;
 
     private async Task<Rating?> Load(System.Linq.Expressions.Expression<Func<RatingRow, bool>> filter, CancellationToken ct)
@@ -151,6 +206,39 @@ internal sealed class RatingRepository(FloorDbContext db, TrackedFloor tracked) 
         var rating = FloorMapping.ToDomain(row);
         tracked.Ratings[rating] = row;
         return rating;
+    }
+}
+
+internal sealed class TerminalRepository(FloorDbContext db, TrackedFloor tracked) : ITerminalRepository
+{
+    public Task<CasinoTerminal?> Get(TenantId tenantId, Guid terminalId, CancellationToken ct) =>
+        Load(t => t.TenantId == tenantId.Value && t.Id == terminalId, ct);
+
+    public Task<CasinoTerminal?> GetByCode(TenantId tenantId, string normalizedCode, CancellationToken ct) =>
+        Load(t => t.TenantId == tenantId.Value && t.Code == normalizedCode, ct);
+
+    public Task<bool> IsActive(TenantId tenantId, string terminal, CancellationToken ct)
+    {
+        var code = CasinoTerminal.Normalize(terminal);
+        return db.Terminals.AnyAsync(t => t.TenantId == tenantId.Value && t.Code == code && t.RevokedAt == null, ct);
+    }
+
+    public async Task<IReadOnlyList<CasinoTerminal>> List(TenantId tenantId, CancellationToken ct) =>
+        (await db.Terminals.AsNoTracking().Where(t => t.TenantId == tenantId.Value).ToListAsync(ct)).Select(FloorMapping.ToDomain).ToList();
+
+    public void Add(CasinoTerminal terminal) => tracked.Terminals[terminal] = null;
+
+    private async Task<CasinoTerminal?> Load(System.Linq.Expressions.Expression<Func<TerminalRow, bool>> filter, CancellationToken ct)
+    {
+        var row = await db.Terminals.SingleOrDefaultAsync(filter, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var terminal = FloorMapping.ToDomain(row);
+        tracked.Terminals[terminal] = row;
+        return terminal;
     }
 }
 
@@ -172,6 +260,19 @@ internal sealed class FloorUnitOfWork(FloorDbContext db, TrackedFloor tracked, I
             tracked.Ratings[rating] = row;
             FloorMapping.CopyTo(rating, row);
             Publish(rating.TenantId, rating.PendingChanges, rating);
+            foreach (var entry in rating.PendingEntries)
+            {
+                db.ChipEntries.Add(FloorMapping.ToRow(rating.TenantId, entry));
+                db.Set<OutboxMessage>().Add(serializer.ToOutbox(FloorMapping.ToEvent(rating, entry)));
+            }
+        }
+
+        foreach (var (terminal, existing) in tracked.Terminals.ToList())
+        {
+            var row = existing ?? db.Terminals.Add(new TerminalRow()).Entity;
+            tracked.Terminals[terminal] = row;
+            FloorMapping.CopyTo(terminal, row);
+            Publish(terminal.TenantId, terminal.PendingChanges, null);
         }
 
         foreach (var (machine, existing) in tracked.Machines.ToList())
@@ -218,6 +319,11 @@ internal sealed class FloorUnitOfWork(FloorDbContext db, TrackedFloor tracked, I
         foreach (var rating in tracked.Ratings.Keys)
         {
             rating.ClearPendingChanges();
+        }
+
+        foreach (var terminal in tracked.Terminals.Keys)
+        {
+            terminal.ClearPendingChanges();
         }
     }
 

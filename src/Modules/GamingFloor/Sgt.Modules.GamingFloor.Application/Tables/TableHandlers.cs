@@ -33,7 +33,8 @@ public sealed class DefineTableHandler(ITableRepository tables, IFloorUnitOfWork
     }
 }
 
-public sealed record TableSessionCommand(TenantId TenantId, Guid TableId, AuditContext Audit);
+/// <summary>OpeningStock yalnız açılışta kullanılır (Spec 028 KK1).</summary>
+public sealed record TableSessionCommand(TenantId TenantId, Guid TableId, AuditContext Audit, decimal OpeningStock = 0m);
 
 /// <summary>Masayı açar (Spec 007 KK2).</summary>
 public sealed class OpenTableSessionHandler(ITableRepository tables, IFloorUnitOfWork unitOfWork, IClock clock) : ICommandHandler<TableSessionCommand>
@@ -47,7 +48,7 @@ public sealed class OpenTableSessionHandler(ITableRepository tables, IFloorUnitO
             return FloorErrors.TableNotFound;
         }
 
-        var result = table.Open(command.Audit, clock.UtcNow);
+        var result = table.Open(command.Audit, clock.UtcNow, command.OpeningStock);
         if (result.IsFailure)
         {
             return result;

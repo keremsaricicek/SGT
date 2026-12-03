@@ -152,6 +152,20 @@ public sealed class CashierShift
     }
 
     /// <summary>
+    /// Nakit comp ödemesi (Spec 019): çekmeceden nakit çıkar. Doğrudan ödemede vardiya sahibi yapar; ikinci kişinin onayıyla ödemede
+    /// işlemi onaylayan yetkili (vardiya sahibi değil) kaydeder, vardiya açık ve çekmece yeterli olmalıdır.
+    /// </summary>
+    public Result<CageTransaction> PayCashComp(Guid transactionId, Guid playerId, Money amount, bool ownerPays, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+        ArgumentNullException.ThrowIfNull(audit);
+        return Execute(transactionId, CageTransactionType.CashCompPayout, playerId, amount, audit, at, rate: null, () => Build(
+            Require(Instrument.Cash, amount.Currency, amount.Amount),
+            () => [Drawer(Instrument.Cash, amount.Currency, -amount.Amount), new LedgerEntry(LedgerAccount.CompPayout, Instrument.Cash, amount.Currency, amount.Amount)]),
+            requireOwner: ownerPays);
+    }
+
+    /// <summary>
     /// Ters kayıt (Spec 010): asıl işlemin satırlarını ters işaretle yazar. Onaylayan yetkili yapar; kasiyer şartı yoktur.
     /// Vardiya açık olmalı, işlem bir kez ters çevrilir, çekmece yetmelidir.
     /// </summary>
@@ -193,6 +207,11 @@ public sealed class CashierShift
         if (original is null)
         {
             return FinanceErrors.TransactionNotFound;
+        }
+
+        if (original.Type == CageTransactionType.CashCompPayout)
+        {
+            return FinanceErrors.CannotReversePayout;
         }
 
         if (original.ReversesId is not null)
@@ -281,11 +300,12 @@ public sealed class CashierShift
         AuditContext audit,
         DateTimeOffset at,
         decimal? rate,
-        Func<Result<IReadOnlyList<LedgerEntry>>> buildEntries)
+        Func<Result<IReadOnlyList<LedgerEntry>>> buildEntries,
+        bool requireOwner = true)
     {
         ArgumentNullException.ThrowIfNull(amount);
         ArgumentNullException.ThrowIfNull(audit);
-        var allowed = EnsureOperable(audit);
+        var allowed = EnsureOperable(audit, requireOwner);
         if (allowed.IsFailure)
         {
             return allowed.Error;
@@ -313,14 +333,14 @@ public sealed class CashierShift
         return transaction;
     }
 
-    private Result EnsureOperable(AuditContext audit)
+    private Result EnsureOperable(AuditContext audit, bool requireOwner = true)
     {
         if (!IsOpen)
         {
             return FinanceErrors.ShiftClosed;
         }
 
-        return audit.Actor == CashierId ? Result.Success() : FinanceErrors.NotShiftOwner;
+        return !requireOwner || audit.Actor == CashierId ? Result.Success() : FinanceErrors.NotShiftOwner;
     }
 
     private Error? Require(Instrument instrument, string currency, decimal amount) =>

@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\src\Modules\GamingFloor\Sgt.Modules.GamingFloor.Application\Sgt.Modules.GamingFloor.Application.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\GamingFloor\Sgt.Modules.GamingFloor.Infrastructure\Sgt.Modules.GamingFloor.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\CasinoPlayer\Sgt.Modules.CasinoPlayer.Contracts\Sgt.Modules.CasinoPlayer.Contracts.csproj" />
   </ItemGroup>
 

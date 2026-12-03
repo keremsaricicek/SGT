@@ -6,7 +6,8 @@ using Sgt.Modules.GamingFloor.Domain;
 
 namespace Sgt.Modules.GamingFloor.Application.Ratings;
 
-public sealed record StartRatingCommand(TenantId TenantId, Guid TableId, Guid PlayerId, AuditContext Audit);
+/// <summary>Seat (1-12) ve OpeningChips isteğe bağlıdır (Spec 027 KK7).</summary>
+public sealed record StartRatingCommand(TenantId TenantId, Guid TableId, Guid PlayerId, AuditContext Audit, int? Seat = null, decimal OpeningChips = 0m);
 
 /// <summary>Rating başlatır (Spec 007 KK3).</summary>
 public sealed class StartRatingHandler(
@@ -27,6 +28,16 @@ public sealed class StartRatingHandler(
             return FloorErrors.TableNotOpen;
         }
 
+        if (command.Seat is < 1 or > 12)
+        {
+            return FloorErrors.InvalidSeat;
+        }
+
+        if (command.OpeningChips < 0 || decimal.Round(command.OpeningChips, 2) != command.OpeningChips)
+        {
+            return FloorErrors.InvalidChipAmount;
+        }
+
         var player = await players.GetStatus(command.TenantId, command.PlayerId, ct);
         if (player is null)
         {
@@ -43,7 +54,12 @@ public sealed class StartRatingHandler(
             return FloorErrors.PlayerAlreadyRated;
         }
 
-        var rating = Rating.Start(Guid.NewGuid(), table, command.PlayerId, command.Audit, clock.UtcNow);
+        if (command.Seat is { } seat && await ratings.SeatTaken(command.TenantId, table.Id, seat, ct))
+        {
+            return FloorErrors.SeatTaken;
+        }
+
+        var rating = Rating.Start(Guid.NewGuid(), table, command.PlayerId, command.Audit, clock.UtcNow, command.Seat, command.OpeningChips);
         ratings.Add(rating);
         await unitOfWork.Commit(ct);
         return rating.Id;
