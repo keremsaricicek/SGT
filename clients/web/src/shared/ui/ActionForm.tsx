@@ -20,6 +20,8 @@ interface ActionFormProps {
   readonly submitVariant?: "primary" | "default";
   /** Gönder düğmesinin yanındaki ek düğmeler (ör. Vazgeç). */
   readonly secondary?: ReactNode;
+  /** Sık tekrarlanan işlemlerde (ör. inspector el sonu) önceden dolu gerekçe kodu. */
+  readonly defaultReasonCode?: string;
 }
 
 /** Değişiklik formu: alanlar + zorunlu gerekçe kodu + API hatası gösterimi. */
@@ -33,9 +35,10 @@ export function ActionForm({
   children,
   secondary,
   submitVariant = "primary",
+  defaultReasonCode = "",
 }: ActionFormProps) {
   const t = useT();
-  const [reasonCode, setReasonCode] = useState("");
+  const [reasonCode, setReasonCode] = useState(defaultReasonCode);
   const [missing, setMissing] = useState(false);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {

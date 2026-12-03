@@ -1323,3 +1323,99 @@ fieldset.lines .line {
   cursor: pointer;
   color: var(--link);
 }
+
+/* ---------------------------------------------------------------- Inspector (tablet düzeni) ve canlı chip */
+
+.segmented {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.segmented .btn {
+  flex: 1 1 0;
+}
+
+.seat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--space-5);
+}
+
+.seat-tile {
+  display: flex;
+  flex-direction: column;
+  background: var(--well);
+  border: var(--border-width) solid var(--rule-strong);
+  border-radius: var(--radius-panel);
+}
+
+.seat-main {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "no player"
+    "chips chips"
+    "meta meta";
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  min-height: 6rem;
+  padding: var(--space-5);
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-panel);
+  cursor: pointer;
+}
+
+.seat-main:hover:not(:disabled) {
+  background: var(--panel-head);
+}
+
+.seat-main:disabled {
+  color: var(--ink-disabled);
+  cursor: not-allowed;
+}
+
+.seat-no {
+  grid-area: no;
+  font-size: var(--text-figure);
+  font-weight: var(--weight-semibold);
+}
+
+.seat-player {
+  grid-area: player;
+  font-family: var(--font-mono);
+}
+
+.seat-chips {
+  grid-area: chips;
+  font-size: var(--text-figure);
+  font-weight: var(--weight-semibold);
+}
+
+.seat-meta {
+  grid-area: meta;
+  font-size: var(--text-small);
+  color: var(--ink-muted);
+}
+
+.seat-actions {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border-width) solid var(--rule);
+}
+
+/* Dokunmatik hedefler: tablet formlarında 44px alan yüksekliği. */
+.tablet-form input,
+.tablet-form select,
+.tablet-form .btn {
+  height: 44px;
+  font-size: var(--text-heading);
+}
+
+.tablet-form .field > span {
+  font-size: var(--text-body);
+}

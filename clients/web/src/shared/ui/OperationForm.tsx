@@ -19,10 +19,11 @@ interface OperationFormProps {
   /** Alanlardan API çağrısını kurar; alanlar geçersizse null döner ve uyarı gösterilir. */
   readonly build: (reasonCode: string) => ApiCall | null;
   readonly children?: ReactNode;
+  readonly defaultReasonCode?: string;
 }
 
 /** Tek işlemlik form: alanlar + zorunlu gerekçe kodu + Vazgeç; her gönderim ayrı bir kullanıcı eylemidir (yeni correlation id). */
-export function OperationForm({ submitLabel, onCancel, onDone, build, children }: OperationFormProps) {
+export function OperationForm({ submitLabel, onCancel, onDone, build, children, defaultReasonCode }: OperationFormProps) {
   const t = useT();
   const [invalid, setInvalid] = useState(false);
   const mutation = useApiMutation((api, call: ApiCall) => call(api), (result) => onDone(result));
@@ -30,6 +31,7 @@ export function OperationForm({ submitLabel, onCancel, onDone, build, children }
     <>
       <ActionForm
         submitLabel={submitLabel}
+        defaultReasonCode={defaultReasonCode}
         secondary={<Button onClick={onCancel}>{t("common.cancel")}</Button>}
         pending={mutation.pending}
         error={mutation.error}
