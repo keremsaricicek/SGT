@@ -59,3 +59,14 @@ public sealed record EntrySettingsChangedV1(
 {
     public string Summary => $"Asgari giriş yaşı: {PreviousMinimumAge} -> {MinimumAge}";
 }
+
+/// <summary>
+/// Kart eşleşmesi (Spec 023 KK2). Kart numarası/UID kişisel veri sayılır: sonuç yalnızca oyuncu kimliği, numarası ve durumudur.
+/// </summary>
+public sealed record PlayerCardMatchDto(Guid PlayerId, string PlayerNumber, bool IsRestricted);
+
+public interface IPlayerCardQuery
+{
+    /// <summary>Aktif kartın sahibi; kart yok, iptal veya biçimi geçersizse null. Kart değeri loglanmaz.</summary>
+    Task<PlayerCardMatchDto?> FindByCard(TenantId tenantId, string cardUid, CancellationToken ct);
+}

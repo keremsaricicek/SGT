@@ -19,7 +19,7 @@ namespace Sgt.Modules.GamingFloor.Infrastructure;
 
 public static class GamingFloorInfrastructureModule
 {
-    public static IServiceCollection AddGamingFloorModule(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddGamingFloorModule(this IServiceCollection services, string connectionString, int? deviceMaxFailures = null, int? deviceLockMinutes = null)
     {
         services.AddDbContext<FloorDbContext>(o => o
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", FloorDbContext.Schema))
@@ -39,7 +39,9 @@ public static class GamingFloorInfrastructureModule
         services.TryAddSingleton<UnconfiguredRfidDevice>();
         services.TryAddSingleton<IRfidReader>(p => p.GetRequiredService<UnconfiguredRfidDevice>());
         services.TryAddSingleton<IRfidWriter>(p => p.GetRequiredService<UnconfiguredRfidDevice>());
-        services.TryAddScoped<IPlayerCardResolver, UnconfiguredPlayerCardResolver>();
+        services.TryAddScoped<IPlayerCardResolver, PlayerCardResolver>();
+        services.TryAddSingleton(new DeviceLockoutOptions(deviceMaxFailures ?? 0, deviceLockMinutes is > 0 ? TimeSpan.FromMinutes(deviceLockMinutes.Value) : null));
+        services.TryAddSingleton<DeviceFailureTracker>();
         services.AddScoped<IPlayerLocationQuery, PlayerLocationQuery>();
         services.AddScoped<IDailyFloorQuery, DailyFloorQuery>();
         services.AddScoped<ISlotMachineRepository, SlotMachineRepository>();

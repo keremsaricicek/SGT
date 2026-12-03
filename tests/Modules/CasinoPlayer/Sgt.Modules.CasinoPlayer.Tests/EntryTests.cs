@@ -33,6 +33,26 @@ public sealed class EntryTests
         Assert.Equal(1, _unitOfWork.Commits - 2); // kayıt + kart + giriş
     }
 
+    [Fact]
+    public async Task Card_query_resolves_active_card_tenant_scoped_and_ignores_cancelled_or_malformed()
+    {
+        var id = await Register("E9", new DateOnly(1980, 1, 1), "700009");
+        var query = new PlayerCardQuery(_players, _clock);
+
+        var match = await query.FindByCard(PlayerTests.Tenant, "700009", default);
+        Assert.Equal(id.Value, match!.PlayerId);
+        Assert.Equal("P000001", match.PlayerNumber);
+        Assert.False(match.IsRestricted);
+        Assert.Equal(id.Value, (await query.FindByCard(PlayerTests.Tenant, " 700009 ", default))!.PlayerId);
+
+        Assert.Null(await query.FindByCard(new TenantId(Guid.NewGuid()), "700009", default));
+        Assert.Null(await query.FindByCard(PlayerTests.Tenant, "x", default));
+        Assert.Null(await query.FindByCard(PlayerTests.Tenant, "700999", default));
+
+        await new CancelPlayerCardHandler(_players, _unitOfWork, _clock).Handle(new CancelPlayerCardCommand(PlayerTests.Tenant, id, PlayerTests.Audit()), default);
+        Assert.Null(await query.FindByCard(PlayerTests.Tenant, "700009", default));
+    }
+
     [Theory]
     [InlineData(2005, 10, 26, "Allowed")] // tam 21 yaş bugün
     [InlineData(2005, 10, 27, "Denied")] // 21'e bir gün var

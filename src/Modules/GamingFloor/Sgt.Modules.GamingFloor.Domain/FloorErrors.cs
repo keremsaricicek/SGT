@@ -28,6 +28,7 @@ public static class FloorErrors
     public static readonly Error TerminalNotFound = new("Floor.TerminalNotFound", "Cihaz kaydı bulunamadı.", ErrorKind.NotFound);
     public static readonly Error TerminalAlreadyRevoked = new("Floor.TerminalAlreadyRevoked", "Cihaz kaydı zaten iptal edilmiş.", ErrorKind.Conflict);
     public static readonly Error DeviceNotRegistered = new("Floor.DeviceNotRegistered", "Bu işlem yalnızca casinoya kayıtlı cihazdan yapılabilir.", ErrorKind.Forbidden);
+    public static readonly Error DeviceLocked = new("Floor.DeviceLocked", "Çok sayıda hatalı deneme: cihaz geçici olarak kilitlendi. Daha sonra tekrar deneyin.", ErrorKind.Forbidden);
     public static readonly Error InsufficientChips = new("Floor.InsufficientChips", "Oyuncunun önündeki chip eksiye düşemez.", ErrorKind.Conflict);
     public static readonly Error DuplicateRequestMismatch = new("Floor.DuplicateRequestMismatch", "Bu istek kimliği farklı içerikle zaten kullanılmış.", ErrorKind.Conflict);
     public static readonly Error NoHandsRecorded = new("Floor.NoHandsRecorded", "Rating'de kayıtlı el yok; ortalama bahis hesaplanamaz.", ErrorKind.Conflict);

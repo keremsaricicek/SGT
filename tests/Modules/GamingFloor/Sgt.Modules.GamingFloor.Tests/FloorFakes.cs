@@ -101,3 +101,13 @@ internal static class FloorFakes
         public DateTimeOffset UtcNow { get; set; }
     }
 }
+
+internal sealed class FakeCardQuery : IPlayerCardQuery
+{
+    private readonly Dictionary<string, PlayerCardMatchDto> _cards = [];
+
+    public void Add(string uid, PlayerCardMatchDto match) => _cards[uid] = match;
+
+    public Task<PlayerCardMatchDto?> FindByCard(TenantId tenantId, string cardUid, CancellationToken ct) =>
+        Task.FromResult(_cards.GetValueOrDefault(cardUid));
+}

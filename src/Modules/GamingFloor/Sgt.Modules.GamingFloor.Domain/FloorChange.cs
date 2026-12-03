@@ -26,6 +26,7 @@ public enum FloorChangeKind
     TerminalRevoked,
     TerminalKeyRotated,
     DeviceRejected,
+    DeviceLocked,
 }
 
 public sealed record FloorChange(Guid Id, FloorChangeKind Kind, string Detail, AuditContext Audit, DateTimeOffset OccurredAt);

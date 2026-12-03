@@ -1,4 +1,5 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.CasinoPlayer.Contracts;
 using Sgt.Modules.GamingFloor.Application.Rfid;
 using Sgt.Modules.GamingFloor.Domain;
 
@@ -71,8 +72,15 @@ public sealed class SimulatedRfidDevice : IRfidReader, IRfidWriter
     }
 }
 
-/// <summary>Kart eşlemesi CasinoPlayer sözleşmesi gelene kadar varsayılan: hiçbir kart tanınmaz.</summary>
-internal sealed class UnconfiguredPlayerCardResolver : IPlayerCardResolver
+/// <summary>
+/// Kart UID'sini CasinoPlayer.Contracts üzerinden oyuncuya çözer (Spec 023/029). Tanınmayan, iptal edilmiş veya
+/// kısıtlı (yasak/kendini dışlama) oyuncunun kartı "tanınmadı" döner; kart değeri hiçbir yere yazılmaz.
+/// </summary>
+public sealed class PlayerCardResolver(IPlayerCardQuery cards) : IPlayerCardResolver
 {
-    public Task<Guid?> FindPlayerByCard(TenantId tenantId, string cardUid, CancellationToken ct) => Task.FromResult<Guid?>(null);
+    public async Task<Guid?> FindPlayerByCard(TenantId tenantId, string cardUid, CancellationToken ct)
+    {
+        var match = await cards.FindByCard(tenantId, cardUid, ct);
+        return match is { IsRestricted: false } ? match.PlayerId : null;
+    }
 }

@@ -24,7 +24,8 @@ public sealed class InspectorTests
     private readonly FloorFakes.Terminals _terminals = new();
     private readonly FloorFakes.Events _events = new();
     private readonly Dictionary<string, string> _keys = [];
-    private DeviceGate Gate => new(_terminals, _events, _unitOfWork, _clock);
+    private DeviceGate Gate => new(_terminals, _events, _unitOfWork, _clock, _tracker);
+    private readonly DeviceFailureTracker _tracker = new(new DeviceLockoutOptions(3, TimeSpan.FromMinutes(10)));
     private readonly FloorFakes.Players _players = new();
     private readonly FloorFakes.UnitOfWork _unitOfWork = new();
     private readonly FloorFakes.ManualClock _clock = new() { UtcNow = T0 };
@@ -274,6 +275,78 @@ public sealed class InspectorTests
         Assert.Equal(FloorErrors.RfidNotConfigured, (await SeatByCard(tableId, new UnconfiguredRfidDevice(), 1, 0m)).Error);
         Assert.Equal(FloorErrors.DeviceNotRegistered, (await SeatByCard(tableId, device, 1, 0m, "PHONE")).Error);
         Assert.Empty(_ratings.Items);
+    }
+
+    [Fact]
+    public async Task Lockout_after_n_failures_locks_terminal_even_for_correct_key_audits_once_and_expires()
+    {
+        var (_, ratingId) = await Seated(opening: 1_000m);
+        await Register("TAB-01");
+
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(FloorErrors.DeviceNotRegistered, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad")).Error);
+        }
+
+        Assert.DoesNotContain(_events.Items, c => c.Kind == FloorChangeKind.DeviceLocked);
+        Assert.Equal(FloorErrors.DeviceNotRegistered, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad")).Error);
+        Assert.Single(_events.Items, c => c.Kind == FloorChangeKind.DeviceLocked);
+
+        Assert.Equal(FloorErrors.DeviceLocked, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m)).Error);
+        Assert.Equal(FloorErrors.DeviceLocked, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad")).Error);
+        Assert.Single(_events.Items, c => c.Kind == FloorChangeKind.DeviceLocked);
+        Assert.Equal(3, _events.Items.Count(c => c.Kind == FloorChangeKind.DeviceRejected));
+
+        _clock.UtcNow = T0.AddMinutes(11);
+        Assert.True((await Hand(ratingId, Guid.NewGuid(), 100m, 50m)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Lockout_is_per_terminal_success_resets_counter_and_unknown_names_are_not_tracked()
+    {
+        var (_, ratingId) = await Seated(opening: 1_000m);
+        await Register("TAB-01");
+        await Register("TAB-02");
+
+        await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad");
+        await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad");
+        Assert.True((await Hand(ratingId, Guid.NewGuid(), 100m, 50m)).IsSuccess); // sayaç sıfırlanır
+        await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad");
+        await Hand(ratingId, Guid.NewGuid(), 100m, 50m, key: "bad");
+        Assert.True((await Hand(ratingId, Guid.NewGuid(), 100m, 50m)).IsSuccess);
+
+        for (var i = 0; i < 6; i++)
+        {
+            Assert.Equal(FloorErrors.DeviceNotRegistered, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, "GHOST", key: "x")).Error);
+        }
+
+        Assert.DoesNotContain(_events.Items, c => c.Kind == FloorChangeKind.DeviceLocked);
+        await Hand(ratingId, Guid.NewGuid(), 100m, 50m, "TAB-02", key: "bad");
+        await Hand(ratingId, Guid.NewGuid(), 100m, 50m, "TAB-02", key: "bad");
+        await Hand(ratingId, Guid.NewGuid(), 100m, 50m, "TAB-02", key: "bad");
+        Assert.True((await Hand(ratingId, Guid.NewGuid(), 100m, 50m)).IsSuccess); // TAB-01 etkilenmez
+    }
+
+    [Fact]
+    public void Lockout_options_fall_back_to_safe_defaults()
+    {
+        var o = new DeviceLockoutOptions(0, TimeSpan.Zero);
+
+        Assert.Equal(5, o.MaxFailures);
+        Assert.Equal(TimeSpan.FromMinutes(15), o.LockDuration);
+    }
+
+    [Fact]
+    public async Task Card_resolver_adapter_maps_contract_and_hides_restricted_or_unknown_cards()
+    {
+        var cards = new FakeCardQuery();
+        cards.Add("04A1B2C3", new PlayerCardMatchDto(Player, "P000001", false));
+        cards.Add("BANNED01", new PlayerCardMatchDto(Guid.NewGuid(), "P000002", true));
+        var resolver = new PlayerCardResolver(cards);
+
+        Assert.Equal(Player, await resolver.FindPlayerByCard(Tenant, "04A1B2C3", default));
+        Assert.Null(await resolver.FindPlayerByCard(Tenant, "BANNED01", default));
+        Assert.Null(await resolver.FindPlayerByCard(Tenant, "UNKNOWN1", default));
     }
 
     [Fact]

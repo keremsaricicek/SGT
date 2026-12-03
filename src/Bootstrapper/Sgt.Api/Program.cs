@@ -88,7 +88,11 @@ builder.Services.AddCasinoPlayerModule(
     connectionString, builder.Configuration["CasinoPlayer:DocumentRoot"],
     allowTemporaryDocumentRoot: builder.Environment.IsDevelopment() || args.Contains("--migrate", StringComparer.Ordinal));
 builder.Services.AddFinanceModule(connectionString);
-builder.Services.AddGamingFloorModule(connectionString);
+// Cihaz kilidi: GamingFloor:DeviceLockout:MaxFailures (vars. 5) ve :LockMinutes (vars. 15).
+builder.Services.AddGamingFloorModule(
+    connectionString,
+    builder.Configuration.GetValue<int?>("GamingFloor:DeviceLockout:MaxFailures"),
+    builder.Configuration.GetValue<int?>("GamingFloor:DeviceLockout:LockMinutes"));
 builder.Services.AddLoyaltyModule(connectionString);
 builder.Services.AddReportingModule();
 
