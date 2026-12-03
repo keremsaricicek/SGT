@@ -17,6 +17,10 @@ internal sealed class TrackedShifts
     public Dictionary<TenantId, (Vault Vault, List<VaultBalanceRow> Rows)> Vaults { get; } = [];
 
     public Dictionary<VaultOperation, VaultOperationRow?> Operations { get; } = [];
+
+    public Dictionary<(TenantId Tenant, Guid Player), (PlayerAccount Account, List<PlayerAccountBalanceRow> Rows)> Accounts { get; } = [];
+
+    public Dictionary<PlayerAccountTransaction, PlayerAccountTransactionRow?> AccountTransactions { get; } = [];
 }
 
 internal static class FinanceMapping
@@ -110,6 +114,13 @@ internal sealed class ShiftRepository(FinanceDbContext db, TrackedShifts tracked
             .OrderBy(e => e.Id)
             .Select(e => new CustodyEntry(e.OperationId, Enum.Parse<Instrument>(e.Instrument), e.Currency, e.Amount))
             .ToListAsync(ct);
+
+        // Oyuncu hesabı işlemlerinin (buy-in, cash-out) çekmeceye yansıyan satırları (Spec 017).
+        custody.AddRange(await db.Set<PlayerLedgerEntryRow>().AsNoTracking()
+            .Where(e => e.TenantId == tenantId.Value && e.ShiftId == shiftId && e.Holder == nameof(AccountHolder.Drawer))
+            .OrderBy(e => e.Id)
+            .Select(e => new CustodyEntry(e.TransactionId, Enum.Parse<Instrument>(e.Instrument), e.Currency, e.Amount))
+            .ToListAsync(ct));
         var shift = FinanceMapping.ToDomain(row, custody);
         tracked.Items[shift] = row;
         return shift;
@@ -365,6 +376,38 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
             }
 
             operation.ClearPendingChanges();
+        }
+
+        foreach (var (transaction, existing) in tracked.AccountTransactions.ToList())
+        {
+            var row = existing ?? db.PlayerTransactions.Add(new PlayerAccountTransactionRow()).Entity;
+            tracked.AccountTransactions[transaction] = row;
+            PlayerAccountMapping.CopyTo(transaction, row);
+            foreach (var change in transaction.PendingChanges)
+            {
+                db.Set<OutboxMessage>().Add(serializer.ToOutbox(PlayerAccountMapping.ToEvent(transaction, change)));
+            }
+
+            transaction.ClearPendingChanges();
+        }
+
+        foreach (var (account, rows) in tracked.Accounts.Values)
+        {
+            foreach (var ((instrument, currency), amount) in account.Balances)
+            {
+                var row = rows.SingleOrDefault(r => r.Instrument == instrument.ToString() && r.Currency == currency);
+                if (row is null)
+                {
+                    rows.Add(db.PlayerBalances.Add(new PlayerAccountBalanceRow
+                    {
+                        TenantId = account.TenantId.Value, PlayerId = account.PlayerId, Instrument = instrument.ToString(), Currency = currency, Amount = amount,
+                    }).Entity);
+                }
+                else
+                {
+                    row.Amount = amount;
+                }
+            }
         }
 
         foreach (var (vault, rows) in tracked.Vaults.Values)

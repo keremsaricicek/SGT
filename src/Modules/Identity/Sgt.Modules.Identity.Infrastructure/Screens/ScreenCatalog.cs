@@ -53,6 +53,15 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("vault.transfer", Product.SPlus, ["request", "approve"]),
         new("vault.count", Product.SPlus, ["request", "approve"]),
 
+        // Oyuncu hesabı (Spec 017)
+        new("account.player", Product.SPlus, []),
+        new("account.buyin", Product.SPlus, ["record"]),
+        new("account.plaque", Product.SPlus, ["exchange"]),
+        new("account.hand", Product.SPlus, ["record"]),
+        new("account.cashout", Product.SPlus, ["execute"]),
+        new("account.discount", Product.SPlus, ["request", "approve"]),
+        new("account.reconciliation", Product.SPlus, []),
+
         // Loyalty / Host
         new("loyalty.points", Product.SPlus, ["adjust", "approve"]),
         new("loyalty.comp", Product.SPlus, ["request", "approve"]),

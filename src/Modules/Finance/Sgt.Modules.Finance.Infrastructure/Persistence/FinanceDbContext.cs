@@ -7,7 +7,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence;
 /// Finance modülünün şeması. İşlem, defter, açılış ve sayım satırları append-only'dir; defter satırları
 /// işlem ve para birimi bazında dengeli olmak zorundadır (veritabanı tetikleyicileri, Spec 006 KK7).
 /// </summary>
-public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbContext(options)
+public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> options) : DbContext(options)
 {
     public const string Schema = "finance";
 
@@ -88,6 +88,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
         });
 
         ConfigureVault(modelBuilder);
+        ConfigurePlayerAccounts(modelBuilder);
 
         modelBuilder.Entity<ClosingCountRow>(e =>
         {

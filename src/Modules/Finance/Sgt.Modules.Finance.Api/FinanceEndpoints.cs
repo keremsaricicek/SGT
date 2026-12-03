@@ -111,6 +111,7 @@ public static class FinanceEndpoints
             .ProducesNoContentCommand();
 
         MapVault(app);
+        app.MapPlayerAccountEndpoints();
         return app;
     }
 

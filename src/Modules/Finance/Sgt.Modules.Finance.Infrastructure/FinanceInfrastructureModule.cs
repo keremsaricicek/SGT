@@ -4,6 +4,7 @@ using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.Finance.Application.Cage;
 using Sgt.Modules.Finance.Application.Ports;
+using Sgt.Modules.Finance.Application.PlayerAccounts;
 using Sgt.Modules.Finance.Application.Treasury;
 using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.Finance.Infrastructure.Persistence;
@@ -21,6 +22,7 @@ public static class FinanceInfrastructureModule
         services.AddOutbox<FinanceDbContext>("Finance");
         services.AddIntegrationEventType<CageShiftChangedV1>();
         services.AddIntegrationEventType<VaultOperationChangedV1>();
+        services.AddIntegrationEventType<PlayerAccountChangedV1>();
 
         services.AddScoped<TrackedShifts>();
         services.AddScoped<IShiftRepository, ShiftRepository>();
@@ -47,6 +49,20 @@ public static class FinanceInfrastructureModule
         services.AddScoped<ICommandHandler<DecideVaultOperationCommand>, DecideVaultOperationHandler>();
         services.AddScoped<IQueryHandler<GetVaultStockQuery, VaultStock>, GetVaultStockHandler>();
         services.AddScoped<IQueryHandler<ListVaultOperationsQuery, VaultOperationPage>, ListVaultOperationsHandler>();
+
+        services.AddScoped<IPlayerAccountRepository, PlayerAccountRepository>();
+        services.AddScoped<IPlayerAccountPolicyProvider, DefaultPlayerAccountPolicyProvider>();
+        services.AddScoped<IPlayerAccountQuery, PlayerAccountQuery>();
+        services.AddScoped<PlayerAccountOperation>();
+        services.AddScoped<BuyInHandler>();
+        services.AddScoped<CashOutHandler>();
+        services.AddScoped<ExchangePlaqueHandler>();
+        services.AddScoped<RecordHandHandler>();
+        services.AddScoped<ICommandHandler<RequestDiscountCommand, Guid>, RequestDiscountHandler>();
+        services.AddScoped<ICommandHandler<DecideDiscountCommand>, DecideDiscountHandler>();
+        services.AddScoped<IQueryHandler<GetPlayerAccountQuery, PlayerAccountView>, GetPlayerAccountHandler>();
+        services.AddScoped<IQueryHandler<ListAccountTransactionsQuery, AccountTransactionPage>, ListAccountTransactionsHandler>();
+        services.AddScoped<IQueryHandler<GetReconciliationQuery, AccountReconciliation>, GetReconciliationHandler>();
         return services;
     }
 
