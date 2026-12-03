@@ -52,3 +52,10 @@ public sealed record PlayerBirthdayV1(
     string PlayerNumber,
     DateOnly Date,
     Guid? HostUserId) : IIntegrationEvent;
+
+/// <summary>Asgari giriş yaşı değişti (denetime düşer; Spec 023 KK8).</summary>
+public sealed record EntrySettingsChangedV1(
+    Guid EventId, Guid CorrelationId, DateTimeOffset OccurredAt, TenantId TenantId, AuditContext Audit, int PreviousMinimumAge, int MinimumAge) : IAuditableEvent
+{
+    public string Summary => $"Asgari giriş yaşı: {PreviousMinimumAge} -> {MinimumAge}";
+}

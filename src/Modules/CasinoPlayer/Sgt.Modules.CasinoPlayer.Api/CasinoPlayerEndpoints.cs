@@ -6,6 +6,7 @@ using Sgt.BuildingBlocks.Web;
 using Sgt.Modules.CasinoPlayer.Application.Birthdays;
 using Sgt.Modules.CasinoPlayer.Application.Cards;
 using Sgt.Modules.CasinoPlayer.Application.Documents;
+using Sgt.Modules.CasinoPlayer.Application.Entry;
 using Sgt.Modules.CasinoPlayer.Application.History;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Location;
@@ -36,6 +37,11 @@ public sealed record UpdatePreferencesRequest(string? Drink, string? Table, stri
 
 /// <summary>Date verilmezse bugün (işletme günü).</summary>
 public sealed record PublishBirthdaysRequest(DateOnly? Date, string ReasonCode);
+
+/// <summary>CardNumber verilmezse ReadFromDevice true olmalıdır (okuyucu, X-Terminal terminali).</summary>
+public sealed record CheckEntryRequest(string? CardNumber, bool ReadFromDevice, string ReasonCode);
+
+public sealed record SetEntryAgeRequest(int MinimumAge, string ReasonCode);
 
 /// <summary>HostUserId null ise host kaldırılır.</summary>
 public sealed record AssignHostRequest(Guid? HostUserId, string ReasonCode);
@@ -191,6 +197,25 @@ public static class CasinoPlayerEndpoints
             .RequirePermission("player.birthdays:publish")
             .Produces<BirthdaysPublished>(StatusCodes.Status200OK)
             .ProducesCommandProblems();
+
+        api.MapPost("/entry/check", async (CheckEntryRequest body, IRequestContext request, ICommandHandler<CheckEntryCommand, EntryResult> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new CheckEntryCommand(request.TenantId, body.CardNumber, body.ReadFromDevice, audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("player.entry:check")
+            .Produces<EntryResult>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapGet("/entry/settings", async (IRequestContext request, IQueryHandler<GetEntrySettingsQuery, EntrySettingsView> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new GetEntrySettingsQuery(request.TenantId), ct)))
+            .RequirePermission("player.entry:view")
+            .Produces<EntrySettingsView>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        api.MapPut("/entry/settings", async (SetEntryAgeRequest body, IRequestContext request, ICommandHandler<SetEntryMinimumAgeCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new SetEntryMinimumAgeCommand(request.TenantId, body.MinimumAge, audit), ct)).ToHttp()))
+            .RequirePermission("player.entry:configure")
+            .ProducesNoContentCommand();
 
         return app;
     }

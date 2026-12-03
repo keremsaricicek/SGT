@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.CasinoPlayer.Application.Birthdays;
 using Sgt.Modules.CasinoPlayer.Application.Cards;
 using Sgt.Modules.CasinoPlayer.Application.Documents;
+using Sgt.Modules.CasinoPlayer.Application.Entry;
 using Sgt.Modules.CasinoPlayer.Application.History;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Location;
@@ -14,6 +16,7 @@ using Sgt.Modules.CasinoPlayer.Application.Profile;
 using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 using Sgt.Modules.CasinoPlayer.Application.Search;
 using Sgt.Modules.CasinoPlayer.Contracts;
+using Sgt.Modules.CasinoPlayer.Infrastructure.Devices;
 using Sgt.Modules.CasinoPlayer.Infrastructure.Location;
 using Sgt.Modules.CasinoPlayer.Infrastructure.Persistence;
 
@@ -31,6 +34,7 @@ public static class CasinoPlayerInfrastructureModule
         services.AddOutbox<PlayerDbContext>("CasinoPlayer");
         services.AddIntegrationEventType<PlayerChangedV1>();
         services.AddIntegrationEventType<PlayerBirthdayV1>();
+        services.AddIntegrationEventType<EntrySettingsChangedV1>();
 
         services.AddScoped<PlayerMapping>();
         services.AddScoped<TrackedPlayers>();
@@ -39,6 +43,8 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<IPlayerStatusQuery, PlayerStatusQuery>();
         services.AddSingleton<IPlayerDocumentStore>(new FileSystemPlayerDocumentStore(
             documentRoot ?? Path.Combine(AppContext.BaseDirectory, "data", "player-documents")));
+        services.AddScoped<IEntrySettingsStore, EntrySettingsStore>();
+        services.TryAddScoped<ICardReader, UnconfiguredCardReader>();
         services.AddScoped<IBirthdayJournal, BirthdayJournal>();
         services.AddScoped<IHostPortfolioQuery, HostPortfolioQuery>();
         services.AddScoped<IPlayerHistoryReader, PlayerHistoryReader>();
@@ -66,6 +72,9 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<IQueryHandler<GetPlayerPreferencesQuery, Result<PreferencesView>>, GetPlayerPreferencesHandler>();
         services.AddScoped<ICommandHandler<PublishBirthdaysCommand, BirthdaysPublished>, PublishBirthdaysHandler>();
         services.AddScoped<IQueryHandler<ListUpcomingBirthdaysQuery, Result<IReadOnlyList<UpcomingBirthdayView>>>, ListUpcomingBirthdaysHandler>();
+        services.AddScoped<ICommandHandler<CheckEntryCommand, EntryResult>, CheckEntryHandler>();
+        services.AddScoped<ICommandHandler<SetEntryMinimumAgeCommand>, SetEntryMinimumAgeHandler>();
+        services.AddScoped<IQueryHandler<GetEntrySettingsQuery, EntrySettingsView>, GetEntrySettingsHandler>();
         return services;
     }
 

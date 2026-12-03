@@ -22,6 +22,9 @@ internal sealed class FakePlayers : IPlayerRepository
     public Task<bool> DocumentInUse(TenantId tenantId, DocumentType type, string number, PlayerId? except, CancellationToken ct) =>
         Task.FromResult(_items.Any(p => p.TenantId == tenantId && p.Id != except && p.Details.DocumentType == type && p.Details.DocumentNumber == number));
 
+    public Task<Player?> FindByActiveCard(TenantId tenantId, CardNumber number, CancellationToken ct) =>
+        Task.FromResult(_items.SingleOrDefault(p => p.TenantId == tenantId && p.ActiveCard?.Number == number));
+
     public Task<bool> CardInUse(TenantId tenantId, CardNumber number, CancellationToken ct) =>
         Task.FromResult(_items.Any(p => p.TenantId == tenantId && p.Cards.Any(c => c.Number == number)));
 

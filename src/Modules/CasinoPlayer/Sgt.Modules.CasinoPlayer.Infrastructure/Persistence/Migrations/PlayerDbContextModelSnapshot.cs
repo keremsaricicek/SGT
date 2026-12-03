@@ -132,6 +132,31 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                     b.ToTable("birthday_notices", "casino_player");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.EntrySettingsRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("MinimumAge")
+                        .HasColumnType("integer")
+                        .HasColumnName("minimum_age");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("TenantId")
+                        .HasName("pk_entry_settings");
+
+                    b.ToTable("entry_settings", "casino_player");
+                });
+
             modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerCardRow", b =>
                 {
                     b.Property<Guid>("Id")

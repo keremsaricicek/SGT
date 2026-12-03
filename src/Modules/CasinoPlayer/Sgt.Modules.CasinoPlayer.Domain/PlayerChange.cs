@@ -16,6 +16,9 @@ public enum PlayerChangeKind
     DocumentViewed,
     DocumentArchived,
     PreferencesUpdated,
+    EntryAdmitted,
+    EntryWarned,
+    EntryDenied,
 }
 
 /// <summary>Oyuncu üzerindeki bir işlem; denetime düşer. Detail kişisel veri içermez (KK11).</summary>

@@ -12,6 +12,8 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
 
     internal DbSet<PlayerCardRow> Cards => Set<PlayerCardRow>();
 
+    internal DbSet<EntrySettingsRow> EntrySettings => Set<EntrySettingsRow>();
+
     internal DbSet<BirthdayNoticeRow> BirthdayNotices => Set<BirthdayNoticeRow>();
 
     internal DbSet<PlayerHistoryRow> History => Set<PlayerHistoryRow>();
@@ -75,6 +77,12 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
             e.Property(d => d.ContentType).HasMaxLength(50);
             e.Property(d => d.Sha256).HasMaxLength(64);
             e.Property(d => d.StorageKey).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<EntrySettingsRow>(e =>
+        {
+            e.ToTable("entry_settings");
+            e.HasKey(x => x.TenantId);
         });
 
         modelBuilder.Entity<BirthdayNoticeRow>(e =>
@@ -215,6 +223,17 @@ internal sealed class PlayerDocumentRow
     public Guid? ArchivedBy { get; set; }
 
     public DateTimeOffset? ArchivedAt { get; set; }
+}
+
+internal sealed class EntrySettingsRow
+{
+    public Guid TenantId { get; set; }
+
+    public int MinimumAge { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public Guid UpdatedBy { get; set; }
 }
 
 /// <summary>Yıl başına oyuncu başına tek doğum günü bildirimi (Spec 026 KK5); birleşik anahtar tekrarı engeller.</summary>

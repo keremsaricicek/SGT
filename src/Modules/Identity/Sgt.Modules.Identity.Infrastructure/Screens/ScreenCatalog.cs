@@ -27,6 +27,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("player.history", Product.SPlus, []),
         new("player.restrictions", Product.SPlus, ["add", "remove"]),
         new("player.host", Product.SPlus, ["assign"]),
+        new("player.entry", Product.SPlus, ["check", "configure"]),
         new("player.preferences", Product.SPlus, ["edit"]),
         new("player.birthdays", Product.SPlus, ["publish"]),
         new("player.documents", Product.SPlus, ["upload", "download", "archive"]),
@@ -76,7 +77,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("loyalty.points", Product.SPlus, ["adjust", "approve"]),
         new("loyalty.comp", Product.SPlus, ["request", "approve", "give", "policy_propose", "policy_approve"]),
         new("loyalty.host_portfolio", Product.SPlus, []),
-        new("loyalty.rules", Product.SPlus, ["define"]),
+        new("loyalty.rules", Product.SPlus, ["propose", "approve", "run_expiry"]),
 
         // Raporlar
         new("report.daily", Product.SPlus, []),

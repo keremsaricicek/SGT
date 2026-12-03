@@ -52,6 +52,15 @@ internal sealed class PlayerRepository(PlayerDbContext db, PlayerMapping mapping
             p => p.TenantId == tenantId.Value && p.DocumentType == typeName && p.DocumentIndex == index && p.Id != excluded, ct);
     }
 
+    public async Task<Player?> FindByActiveCard(TenantId tenantId, CardNumber number, CancellationToken ct)
+    {
+        var playerId = await db.Cards
+            .Where(c => c.TenantId == tenantId.Value && c.Number == number.Value && c.CancelledAt == null)
+            .Select(c => (Guid?)c.PlayerId)
+            .SingleOrDefaultAsync(ct);
+        return playerId is { } id ? await Get(tenantId, new PlayerId(id), ct) : null;
+    }
+
     public Task<bool> CardInUse(TenantId tenantId, CardNumber number, CancellationToken ct) =>
         db.Cards.AnyAsync(c => c.TenantId == tenantId.Value && c.Number == number.Value, ct);
 

@@ -15,6 +15,9 @@ public interface IPlayerRepository
 
     Task<bool> DocumentInUse(TenantId tenantId, DocumentType type, string number, PlayerId? except, CancellationToken ct);
 
+    /// <summary>Aktif (iptal edilmemiş) kartın sahibi; yoksa null.</summary>
+    Task<Player?> FindByActiveCard(TenantId tenantId, CardNumber number, CancellationToken ct);
+
     Task<bool> CardInUse(TenantId tenantId, CardNumber number, CancellationToken ct);
 
     /// <summary>Oyuncu no, kart no, belge no (tam) veya ad/soyad başlangıcı (KK5).</summary>

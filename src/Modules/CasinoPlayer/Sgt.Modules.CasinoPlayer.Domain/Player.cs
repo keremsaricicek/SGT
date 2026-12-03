@@ -168,6 +168,20 @@ public sealed class Player
         return Result.Success();
     }
 
+    /// <summary>Giriş kararını geçmişe yazar (Spec 023 KK6); detay yalnızca neden adıdır.</summary>
+    public void RecordEntry(EntryOutcome outcome, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        ArgumentNullException.ThrowIfNull(audit);
+        var (kind, detail) = outcome.Decision switch
+        {
+            EntryDecision.Allowed => (PlayerChangeKind.EntryAdmitted, string.Empty),
+            EntryDecision.AllowedWithWarning => (PlayerChangeKind.EntryWarned, string.Join(',', outcome.Warnings)),
+            _ => (PlayerChangeKind.EntryDenied, outcome.Reason.ToString()!),
+        };
+        Record(kind, detail, audit, at);
+    }
+
     /// <summary>Host atar; null kaldırır. Aynı host'u tekrar atamak hatadır.</summary>
     public Result AssignHost(UserId? host, AuditContext audit, DateTimeOffset at)
     {

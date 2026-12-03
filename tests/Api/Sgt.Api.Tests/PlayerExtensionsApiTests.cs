@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Npgsql;
 using Sgt.Modules.CasinoPlayer.Application.Birthdays;
 using Sgt.Modules.CasinoPlayer.Application.Documents;
+using Sgt.Modules.CasinoPlayer.Application.Entry;
 using Sgt.Modules.CasinoPlayer.Application.History;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Preferences;
@@ -11,7 +12,7 @@ using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 
 namespace Sgt.Api.Tests;
 
-/// <summary>Spec 020, 021, 024, 026: geçmiş, host, belge ve kısıt uçları ile DB korumaları.</summary>
+/// <summary>Spec 020, 021, 023, 024, 026: geçmiş, host, belge ve kısıt uçları ile DB korumaları.</summary>
 public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
     private static readonly byte[] Pdf = [.. "%PDF-1.7 gizli-icerik-123"u8];
@@ -218,6 +219,65 @@ public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal(1L, (long)(await notices.ExecuteScalarAsync())!);
     }
 
+    [Fact]
+    public async Task Entry_allows_adult_warns_blacklist_denies_ban_and_unknown_card_and_records_visit()
+    {
+        var desk = await Desk();
+        var adult = await Register(desk, "ENT-1");
+        var listed = await Register(desk, "ENT-2");
+        var banned = await Register(desk, "ENT-3");
+        var cards = new[] { ("66" + Random.Shared.Next(1000, 9999), adult), ("67" + Random.Shared.Next(1000, 9999), listed), ("68" + Random.Shared.Next(1000, 9999), banned) };
+        foreach (var (card, player) in cards)
+        {
+            await desk.PostAsJsonAsync($"/api/v1/players/{player.PlayerId}/cards", new { cardNumber = card, reasonCode = "NEW_CARD" });
+        }
+
+        await desk.PostAsJsonAsync($"/api/v1/players/{listed.PlayerId}/restrictions", new { type = "Blacklisted", reasonCode = "SECURITY" });
+        await desk.PostAsJsonAsync($"/api/v1/players/{banned.PlayerId}/restrictions", new { type = "Banned", reasonCode = "SECURITY" });
+
+        var ok = await Check(desk, cards[0].Item1);
+        var warn = await Check(desk, cards[1].Item1);
+        var deny = await Check(desk, cards[2].Item1);
+        var unknown = await Check(desk, "ZZ0000");
+
+        Assert.Equal("Allowed", ok.Decision);
+        Assert.Equal(("AllowedWithWarning", "Blacklisted"), (warn.Decision, Assert.Single(warn.Warnings)));
+        Assert.Equal(("Denied", "Restricted"), (deny.Decision, deny.DenyReason));
+        Assert.Equal(("Denied", "UnknownCard"), (unknown.Decision, unknown.DenyReason));
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var history = await desk.GetFromJsonAsync<List<PlayerHistoryEntry>>($"/api/v1/players/{adult.PlayerId}/history?from={today.AddDays(-1):yyyy-MM-dd}&to={today.AddDays(1):yyyy-MM-dd}");
+        Assert.Contains(history!, h => h.Kind == "EntryAdmitted");
+    }
+
+    [Fact]
+    public async Task Entry_reader_without_adapter_is_conflict_and_missing_card_is_bad_request()
+    {
+        var desk = await Desk();
+
+        var reader = await desk.PostAsJsonAsync("/api/v1/players/entry/check", new { readFromDevice = true, reasonCode = "ENTRY" });
+        var neither = await desk.PostAsJsonAsync("/api/v1/players/entry/check", new { readFromDevice = false, reasonCode = "ENTRY" });
+
+        Assert.Equal(HttpStatusCode.Conflict, reader.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, neither.StatusCode);
+    }
+
+    [Fact]
+    public async Task Entry_minimum_age_setting_is_validated_audited_and_read_back()
+    {
+        var desk = await Desk();
+
+        var bad = await desk.PutAsJsonAsync("/api/v1/players/entry/settings", new { minimumAge = 12, reasonCode = "POLICY" });
+        var ok = await desk.PutAsJsonAsync("/api/v1/players/entry/settings", new { minimumAge = 21, reasonCode = "POLICY" });
+        var read = await desk.GetFromJsonAsync<EntrySettingsView>("/api/v1/players/entry/settings");
+
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
+        Assert.Equal(21, read!.MinimumAge);
+    }
+
+    private static async Task<EntryResult> Check(HttpClient desk, string card) =>
+        (await (await desk.PostAsJsonAsync("/api/v1/players/entry/check", new { cardNumber = card, readFromDevice = false, reasonCode = "ENTRY" })).Content.ReadFromJsonAsync<EntryResult>())!;
+
     private async Task<HttpClient> Desk()
     {
         var admin = api.ClientFor(ApiFactory.SuperAdmin);
@@ -231,6 +291,7 @@ public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<Api
             "player.documents:view", "player.documents:upload", "player.documents:download", "player.documents:archive",
             "player.restrictions:view", "player.restrictions:add", "player.restrictions:remove",
             "player.preferences:view", "player.preferences:edit", "player.birthdays:view", "player.birthdays:publish",
+            "player.entry:view", "player.entry:check", "player.entry:configure",
         })
         {
             await admin.PostAsJsonAsync($"/api/v1/identity/roles/{roleId}/permissions", new { permission = p, reasonCode = "TEST" });
