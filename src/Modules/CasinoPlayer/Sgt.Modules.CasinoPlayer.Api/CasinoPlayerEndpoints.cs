@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
 using Sgt.Modules.CasinoPlayer.Application.Cards;
+using Sgt.Modules.CasinoPlayer.Application.History;
+using Sgt.Modules.CasinoPlayer.Application.Hosts;
+using Sgt.Modules.CasinoPlayer.Application.Location;
 using Sgt.Modules.CasinoPlayer.Application.Profile;
 using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 using Sgt.Modules.CasinoPlayer.Application.Search;
@@ -22,6 +25,9 @@ public sealed record IssueCardRequest(string CardNumber, string ReasonCode);
 public sealed record AddRestrictionRequest(RestrictionType Type, string? Note, DateTimeOffset? Until, string ReasonCode);
 
 public sealed record PlayerReasonRequest(string ReasonCode);
+
+/// <summary>HostUserId null ise host kaldırılır.</summary>
+public sealed record AssignHostRequest(Guid? HostUserId, string ReasonCode);
 
 /// <summary>Oyuncu ekranları (Spec 005). Her uç ilgili ekran yetkisini ister.</summary>
 public static class CasinoPlayerEndpoints
@@ -83,6 +89,30 @@ public static class CasinoPlayerEndpoints
                 (await handler.Handle(new RemovePlayerRestrictionCommand(request.TenantId, new PlayerId(playerId), restrictionId, audit), ct)).ToHttp()))
             .RequirePermission("player.restrictions:remove")
             .ProducesNoContentCommand();
+
+        api.MapGet("/{playerId:guid}/history", async (Guid playerId, DateOnly from, DateOnly to, IRequestContext request, IQueryHandler<GetPlayerHistoryQuery, Result<IReadOnlyList<PlayerHistoryEntry>>> handler, CancellationToken ct) =>
+            (await handler.Handle(new GetPlayerHistoryQuery(request.TenantId, new PlayerId(playerId), from, to), ct)).ToHttp(Results.Ok))
+            .RequirePermission("player.history:view")
+            .Produces<IReadOnlyList<PlayerHistoryEntry>>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapGet("/{playerId:guid}/location", async (Guid playerId, IRequestContext request, IQueryHandler<LocatePlayerQuery, Result<IReadOnlyList<PlayerLocationView>>> handler, CancellationToken ct) =>
+            (await handler.Handle(new LocatePlayerQuery(request.TenantId, new PlayerId(playerId)), ct)).ToHttp(Results.Ok))
+            .RequirePermission("player.locator:view")
+            .Produces<IReadOnlyList<PlayerLocationView>>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapPut("/{playerId:guid}/host", async (Guid playerId, AssignHostRequest body, IRequestContext request, ICommandHandler<AssignPlayerHostCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new AssignPlayerHostCommand(request.TenantId, new PlayerId(playerId), body.HostUserId is { } h ? new UserId(h) : null, audit), ct)).ToHttp()))
+            .RequirePermission("player.host:assign")
+            .ProducesNoContentCommand();
+
+        api.MapGet("/hosts/{hostUserId:guid}/players", async (Guid hostUserId, IRequestContext request, IQueryHandler<ListHostPlayersQuery, IReadOnlyList<HostPlayerView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new ListHostPlayersQuery(request.TenantId, new UserId(hostUserId)), ct)))
+            .RequirePermission("player.host:view")
+            .Produces<IReadOnlyList<HostPlayerView>>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
 
         return app;
     }

@@ -31,6 +31,9 @@ public sealed class Player
 
     public IReadOnlyList<PlayerRestriction> Restrictions => _restrictions;
 
+    /// <summary>Sorumlu host (kullanıcı); atanmamışsa null (Spec 020).</summary>
+    public UserId? HostId { get; private set; }
+
     public IReadOnlyList<PlayerChange> PendingChanges => _pending;
 
     public static Result<Player> Register(
@@ -50,11 +53,12 @@ public sealed class Player
 
     public static Player Restore(
         PlayerId id, TenantId tenantId, PlayerNumber number, PlayerDetails details,
-        IEnumerable<PlayerCard> cards, IEnumerable<PlayerRestriction> restrictions)
+        IEnumerable<PlayerCard> cards, IEnumerable<PlayerRestriction> restrictions, UserId? hostId = null)
     {
         var player = new Player(id, tenantId, number, details);
         player._cards.AddRange(cards);
         player._restrictions.AddRange(restrictions);
+        player.HostId = hostId;
         return player;
     }
 
@@ -125,6 +129,20 @@ public sealed class Player
 
         restriction.Remove(audit.Actor, at);
         Record(PlayerChangeKind.RestrictionRemoved, restriction.Type.ToString(), audit, at);
+        return Result.Success();
+    }
+
+    /// <summary>Host atar; null kaldırır. Aynı host'u tekrar atamak hatadır.</summary>
+    public Result AssignHost(UserId? host, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (HostId == host)
+        {
+            return PlayerErrors.HostUnchanged;
+        }
+
+        HostId = host;
+        Record(host is null ? PlayerChangeKind.HostUnassigned : PlayerChangeKind.HostAssigned, string.Empty, audit, at);
         return Result.Success();
     }
 

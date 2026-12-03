@@ -145,6 +145,65 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                     b.ToTable("player_cards", "casino_player");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerHistoryRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("Actor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("detail");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("Id")
+                        .HasName("pk_player_history");
+
+                    b.HasIndex("TenantId", "PlayerId", "OccurredAt")
+                        .HasDatabaseName("ix_player_history_tenant_id_player_id_occurred_at");
+
+                    b.ToTable("player_history", "casino_player");
+                });
+
             modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerRestrictionRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -229,6 +288,10 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("first_name");
 
+                    b.Property<Guid?>("HostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("host_id");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -266,6 +329,9 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "FirstName")
                         .HasDatabaseName("ix_players_tenant_id_first_name");
+
+                    b.HasIndex("TenantId", "HostId")
+                        .HasDatabaseName("ix_players_tenant_id_host_id");
 
                     b.HasIndex("TenantId", "LastName")
                         .HasDatabaseName("ix_players_tenant_id_last_name");

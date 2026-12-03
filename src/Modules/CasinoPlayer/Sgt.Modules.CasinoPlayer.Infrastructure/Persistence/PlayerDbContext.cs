@@ -12,6 +12,8 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
 
     internal DbSet<PlayerCardRow> Cards => Set<PlayerCardRow>();
 
+    internal DbSet<PlayerHistoryRow> History => Set<PlayerHistoryRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -25,6 +27,7 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
             e.HasIndex(p => new { p.TenantId, p.DocumentType, p.DocumentIndex }).IsUnique();
             e.HasIndex(p => new { p.TenantId, p.LastName });
             e.HasIndex(p => new { p.TenantId, p.FirstName });
+            e.HasIndex(p => new { p.TenantId, p.HostId });
             e.Property(p => p.Number).HasMaxLength(10);
             e.Property(p => p.FirstName).HasMaxLength(100);
             e.Property(p => p.LastName).HasMaxLength(100);
@@ -52,6 +55,18 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
             e.Property(r => r.Id).ValueGeneratedNever();
             e.Property(r => r.Type).HasMaxLength(20);
             e.Property(r => r.Note).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<PlayerHistoryRow>(e =>
+        {
+            e.ToTable("player_history");
+            e.HasKey(h => h.Id);
+            e.Property(h => h.Id).ValueGeneratedNever();
+            e.HasIndex(h => new { h.TenantId, h.PlayerId, h.OccurredAt });
+            e.Property(h => h.Kind).HasMaxLength(40);
+            e.Property(h => h.Detail).HasMaxLength(200);
+            e.Property(h => h.Terminal).HasMaxLength(100);
+            e.Property(h => h.ReasonCode).HasMaxLength(50);
         });
 
         modelBuilder.Entity<PlayerSequenceRow>(e =>
@@ -87,6 +102,9 @@ internal sealed class PlayerRow
     public string DocumentIndex { get; set; } = string.Empty;
 
     public string? PhoneCipher { get; set; }
+
+    /// <summary>Sorumlu host (kullanıcı).</summary>
+    public Guid? HostId { get; set; }
 
     public uint Version { get; set; }
 
@@ -129,6 +147,30 @@ internal sealed class PlayerRestrictionRow
     public Guid? RemovedBy { get; set; }
 
     public DateTimeOffset? RemovedAt { get; set; }
+}
+
+/// <summary>Oyuncu geçmişi satırı; yalnızca eklenir (DB tetikleyicisi UPDATE/DELETE'i reddeder).</summary>
+internal sealed class PlayerHistoryRow
+{
+    public Guid Id { get; set; }
+
+    public Guid TenantId { get; set; }
+
+    public Guid PlayerId { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    public string Detail { get; set; } = string.Empty;
+
+    public Guid Actor { get; set; }
+
+    public string Terminal { get; set; } = string.Empty;
+
+    public string ReasonCode { get; set; } = string.Empty;
+
+    public Guid CorrelationId { get; set; }
+
+    public DateTimeOffset OccurredAt { get; set; }
 }
 
 internal sealed class PlayerSequenceRow

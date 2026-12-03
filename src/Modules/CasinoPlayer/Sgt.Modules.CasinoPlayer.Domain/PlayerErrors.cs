@@ -15,5 +15,6 @@ public static class PlayerErrors
     public static readonly Error RestrictionNotFound = new("Player.RestrictionNotFound", "Aktif kısıtlama bulunamadı.", ErrorKind.NotFound);
     public static readonly Error FourEyesRequired = new("Player.FourEyesRequired", "Kısıtlamayı ekleyen kişi kaldıramaz; başka bir yetkili gerekir.", ErrorKind.Forbidden);
     public static readonly Error RestrictionEndInPast = new("Player.RestrictionEndInPast", "Kısıtlama bitişi gelecekte olmalıdır.");
+    public static readonly Error HostUnchanged = new("Player.HostUnchanged", "Oyuncunun host'u zaten bu kullanıcı.", ErrorKind.Conflict);
     public static readonly Error PlayerNotFound = new("Player.NotFound", "Oyuncu bulunamadı.", ErrorKind.NotFound);
 }

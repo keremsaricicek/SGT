@@ -30,6 +30,7 @@ internal sealed class PlayerUnitOfWork(
             mapping.CopyTo(player, row);
             foreach (var change in player.PendingChanges)
             {
+                db.History.Add(PlayerMapping.ToHistory(player, change));
                 db.Set<OutboxMessage>().Add(serializer.ToOutbox(PlayerMapping.ToEvent(player, change)));
             }
         }

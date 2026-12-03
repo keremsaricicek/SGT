@@ -25,7 +25,8 @@ internal sealed class PlayerMapping(IPersonalDataProtector protector)
             row.Cards.Select(c => PlayerCard.Restore(CardNumber.Parse(c.Number).Value, c.IssuedAt, c.CancelledAt)),
             row.Restrictions.Select(r => PlayerRestriction.Restore(
                 r.Id, Enum.Parse<RestrictionType>(r.Type), r.Note, r.Until, new UserId(r.AddedBy), r.AddedAt,
-                r.RemovedBy is { } by ? new UserId(by) : null, r.RemovedAt)));
+                r.RemovedBy is { } by ? new UserId(by) : null, r.RemovedAt)),
+            row.HostId is { } host ? new UserId(host) : null);
 
     public void CopyTo(Player player, PlayerRow row)
     {
@@ -41,6 +42,7 @@ internal sealed class PlayerMapping(IPersonalDataProtector protector)
         row.DocumentIndex = DocumentIndex(d.DocumentType, d.DocumentNumber);
         row.DocumentCipher = protector.Protect(d.DocumentNumber);
         row.PhoneCipher = d.Phone is null ? null : protector.Protect(d.Phone);
+        row.HostId = player.HostId?.Value;
 
         foreach (var card in player.Cards)
         {
@@ -78,6 +80,20 @@ internal sealed class PlayerMapping(IPersonalDataProtector protector)
             }
         }
     }
+
+    public static PlayerHistoryRow ToHistory(Player player, PlayerChange change) => new()
+    {
+        Id = change.Id,
+        TenantId = player.TenantId.Value,
+        PlayerId = player.Id.Value,
+        Kind = change.Kind.ToString(),
+        Detail = change.Detail,
+        Actor = change.Audit.Actor.Value,
+        Terminal = change.Audit.Terminal,
+        ReasonCode = change.Audit.Reason.Value,
+        CorrelationId = change.Audit.CorrelationId,
+        OccurredAt = change.OccurredAt,
+    };
 
     public static PlayerChangedV1 ToEvent(Player player, PlayerChange change) => new(
         change.Id, change.Audit.CorrelationId, change.OccurredAt, player.TenantId, change.Audit,

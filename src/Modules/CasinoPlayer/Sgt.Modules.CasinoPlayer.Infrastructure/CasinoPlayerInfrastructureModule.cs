@@ -3,11 +3,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.CasinoPlayer.Application.Cards;
+using Sgt.Modules.CasinoPlayer.Application.History;
+using Sgt.Modules.CasinoPlayer.Application.Hosts;
+using Sgt.Modules.CasinoPlayer.Application.Location;
 using Sgt.Modules.CasinoPlayer.Application.Ports;
 using Sgt.Modules.CasinoPlayer.Application.Profile;
 using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 using Sgt.Modules.CasinoPlayer.Application.Search;
 using Sgt.Modules.CasinoPlayer.Contracts;
+using Sgt.Modules.CasinoPlayer.Infrastructure.Location;
 using Sgt.Modules.CasinoPlayer.Infrastructure.Persistence;
 
 namespace Sgt.Modules.CasinoPlayer.Infrastructure;
@@ -29,6 +33,9 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<IPlayerRepository, PlayerRepository>();
         services.AddScoped<IPlayerUnitOfWork, PlayerUnitOfWork>();
         services.AddScoped<IPlayerStatusQuery, PlayerStatusQuery>();
+        services.AddScoped<IHostPortfolioQuery, HostPortfolioQuery>();
+        services.AddScoped<IPlayerHistoryReader, PlayerHistoryReader>();
+        services.AddScoped<IPlayerLocationSource, TablePlayerLocationSource>();
 
         services.AddScoped<ICommandHandler<RegisterPlayerCommand, PlayerRegistered>, RegisterPlayerHandler>();
         services.AddScoped<ICommandHandler<UpdatePlayerDetailsCommand>, UpdatePlayerDetailsHandler>();
@@ -38,6 +45,10 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<ICommandHandler<RemovePlayerRestrictionCommand>, RemovePlayerRestrictionHandler>();
         services.AddScoped<IQueryHandler<GetPlayerQuery, PlayerView?>, GetPlayerHandler>();
         services.AddScoped<IQueryHandler<SearchPlayersQuery, IReadOnlyList<PlayerSummary>>, SearchPlayersHandler>();
+        services.AddScoped<ICommandHandler<AssignPlayerHostCommand>, AssignPlayerHostHandler>();
+        services.AddScoped<IQueryHandler<ListHostPlayersQuery, IReadOnlyList<HostPlayerView>>, ListHostPlayersHandler>();
+        services.AddScoped<IQueryHandler<GetPlayerHistoryQuery, Result<IReadOnlyList<PlayerHistoryEntry>>>, GetPlayerHistoryHandler>();
+        services.AddScoped<IQueryHandler<LocatePlayerQuery, Result<IReadOnlyList<PlayerLocationView>>>, LocatePlayerHandler>();
         return services;
     }
 

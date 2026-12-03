@@ -91,42 +91,4 @@ public sealed class PlayerHandlerTests
 
     private Task<Result<PlayerRegistered>> Register(PlayerDetails details) =>
         new RegisterPlayerHandler(_players, _unitOfWork, _clock).Handle(new RegisterPlayerCommand(PlayerTests.Tenant, details, PlayerTests.Audit()), default);
-
-    private sealed class FakePlayers : IPlayerRepository
-    {
-        private readonly List<Player> _items = [];
-
-        public Task<Player?> Get(TenantId tenantId, PlayerId playerId, CancellationToken ct) =>
-            Task.FromResult(_items.SingleOrDefault(p => p.TenantId == tenantId && p.Id == playerId));
-
-        public Task<long> NextSequence(TenantId tenantId, CancellationToken ct) =>
-            Task.FromResult(_items.Count(p => p.TenantId == tenantId) + 1L);
-
-        public Task<bool> DocumentInUse(TenantId tenantId, DocumentType type, string number, PlayerId? except, CancellationToken ct) =>
-            Task.FromResult(_items.Any(p => p.TenantId == tenantId && p.Id != except && p.Details.DocumentType == type && p.Details.DocumentNumber == number));
-
-        public Task<bool> CardInUse(TenantId tenantId, CardNumber number, CancellationToken ct) =>
-            Task.FromResult(_items.Any(p => p.TenantId == tenantId && p.Cards.Any(c => c.Number == number)));
-
-        public Task<IReadOnlyList<PlayerSummary>> Search(TenantId tenantId, string term, int take, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<PlayerSummary>>([]);
-
-        public void Add(Player player) => _items.Add(player);
-    }
-
-    private sealed class FakeUnitOfWork : IPlayerUnitOfWork
-    {
-        public int Commits { get; private set; }
-
-        public Task Commit(CancellationToken ct)
-        {
-            Commits++;
-            return Task.CompletedTask;
-        }
-    }
-
-    private sealed class FakeClock : IClock
-    {
-        public DateTimeOffset UtcNow => PlayerTests.Now;
-    }
 }

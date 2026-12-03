@@ -10,6 +10,8 @@ public enum PlayerChangeKind
     CardCancelled,
     RestrictionAdded,
     RestrictionRemoved,
+    HostAssigned,
+    HostUnassigned,
 }
 
 /// <summary>Oyuncu üzerindeki bir işlem; denetime düşer. Detail kişisel veri içermez (KK11).</summary>

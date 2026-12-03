@@ -1,4 +1,5 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Search;
 using Sgt.Modules.CasinoPlayer.Domain;
 
@@ -17,6 +18,8 @@ public interface IPlayerRepository
 
     /// <summary>Oyuncu no, kart no, belge no (tam) veya ad/soyad başlangıcı (KK5).</summary>
     Task<IReadOnlyList<PlayerSummary>> Search(TenantId tenantId, string term, int take, CancellationToken ct);
+
+    Task<IReadOnlyList<HostPlayerView>> ListByHost(TenantId tenantId, UserId hostId, int take, CancellationToken ct);
 
     void Add(Player player);
 }

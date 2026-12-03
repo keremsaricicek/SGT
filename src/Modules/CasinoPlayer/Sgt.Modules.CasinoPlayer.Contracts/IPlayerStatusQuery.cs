@@ -25,3 +25,11 @@ public sealed record PlayerChangedV1(
 {
     public string Summary => $"Oyuncu {PlayerNumber}: {Kind} {Detail}".TrimEnd();
 }
+
+public sealed record HostPlayerDto(Guid PlayerId, string PlayerNumber);
+
+/// <summary>Host'un oyuncuları (Spec 020 KK4); host portföyü gibi ekranlar kullanır.</summary>
+public interface IHostPortfolioQuery
+{
+    Task<IReadOnlyList<HostPlayerDto>> PlayersOf(TenantId tenantId, Guid hostUserId, CancellationToken ct);
+}

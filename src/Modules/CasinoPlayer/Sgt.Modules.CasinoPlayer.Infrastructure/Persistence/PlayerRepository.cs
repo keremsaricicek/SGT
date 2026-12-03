@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sgt.BuildingBlocks;
+using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Ports;
 using Sgt.Modules.CasinoPlayer.Application.Search;
 using Sgt.Modules.CasinoPlayer.Domain;
@@ -78,6 +79,14 @@ internal sealed class PlayerRepository(PlayerDbContext db, PlayerMapping mapping
                 p.Restrictions.Any(r => r.RemovedAt == null && (r.Until == null || r.Until > now))))
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<HostPlayerView>> ListByHost(TenantId tenantId, UserId hostId, int take, CancellationToken ct) =>
+        await db.Players.AsNoTracking()
+            .Where(p => p.TenantId == tenantId.Value && p.HostId == hostId.Value)
+            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
+            .Take(take)
+            .Select(p => new HostPlayerView(p.Id, p.Number, p.FirstName, p.LastName))
+            .ToListAsync(ct);
 
     public void Add(Player player) => tracked.Items[player] = null;
 }

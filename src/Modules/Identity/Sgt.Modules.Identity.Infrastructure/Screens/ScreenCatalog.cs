@@ -26,6 +26,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("player.profile", Product.SPlus, ["create", "edit", "issue_card", "cancel_card"]),
         new("player.history", Product.SPlus, []),
         new("player.restrictions", Product.SPlus, ["add", "remove"]),
+        new("player.host", Product.SPlus, ["assign"]),
 
         // Canlı oyun
         new("live.tables", Product.SPlus, ["define"]),
