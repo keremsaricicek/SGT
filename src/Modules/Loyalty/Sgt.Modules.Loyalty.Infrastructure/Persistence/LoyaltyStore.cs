@@ -16,6 +16,10 @@ internal sealed class TrackedLoyalty
 
     public Dictionary<PointsAdjustmentRequest, AdjustmentRequestRow?> Adjustments { get; } = [];
 
+    public Dictionary<DirectComp, DirectCompRow?> DirectComps { get; } = [];
+
+    public Dictionary<CompPolicyProposal, CompPolicyProposalRow?> Proposals { get; } = [];
+
     public List<IIntegrationEvent> ExtraEvents { get; } = [];
 }
 
@@ -145,6 +149,24 @@ internal sealed class LoyaltyUnitOfWork(LoyaltyDbContext db, TrackedLoyalty trac
             request.ClearPendingChanges();
         }
 
+        foreach (var (comp, existing) in tracked.DirectComps.ToList())
+        {
+            var row = existing ?? db.DirectComps.Add(new DirectCompRow()).Entity;
+            tracked.DirectComps[comp] = row;
+            CopyComp(row, comp);
+            PublishComp(comp);
+            comp.ClearPendingChanges();
+        }
+
+        foreach (var (proposal, existing) in tracked.Proposals.ToList())
+        {
+            var row = existing ?? db.CompPolicyProposals.Add(new CompPolicyProposalRow()).Entity;
+            tracked.Proposals[proposal] = row;
+            CopyProposal(row, proposal);
+            Publish(proposal.TenantId, proposal.PendingChanges);
+            proposal.ClearPendingChanges();
+        }
+
         foreach (var e in tracked.ExtraEvents)
         {
             db.Set<OutboxMessage>().Add(serializer.ToOutbox(e));
@@ -180,12 +202,84 @@ internal sealed class LoyaltyUnitOfWork(LoyaltyDbContext db, TrackedLoyalty trac
         row.DecidedAt = decision.DecidedAt;
     }
 
+    private static void CopyComp(DirectCompRow row, DirectComp comp)
+    {
+        row.Id = comp.Id;
+        row.TenantId = comp.TenantId.Value;
+        row.PlayerId = comp.PlayerId;
+        row.Kind = comp.Kind.ToString();
+        row.Currency = comp.Amount.Currency;
+        row.Amount = comp.Amount.Amount;
+        row.TryRate = comp.TryRate;
+        row.TryAmount = comp.TryAmount;
+        row.Description = comp.Description;
+        row.RequestedAt = comp.RequestedAt;
+        row.RequestedBy = comp.RequestedBy.Value;
+        row.Status = comp.Status.ToString();
+        row.DecidedBy = comp.Decision?.DecidedBy?.Value;
+        row.DecidedAt = comp.Decision?.DecidedAt;
+        foreach (var c in comp.PendingChanges)
+        {
+            if (c.Kind is DirectCompChangeKind.Granted or DirectCompChangeKind.PendingApproval)
+            {
+                (row.Terminal, row.ReasonCode, row.CorrelationId) = (c.Audit.Terminal, c.Audit.Reason.Value, c.Audit.CorrelationId);
+            }
+            else
+            {
+                (row.DecisionTerminal, row.DecisionReasonCode, row.DecisionCorrelationId) = (c.Audit.Terminal, c.Audit.Reason.Value, c.Audit.CorrelationId);
+            }
+        }
+    }
+
+    private static void CopyProposal(CompPolicyProposalRow row, CompPolicyProposal proposal)
+    {
+        row.Id = proposal.Id;
+        row.TenantId = proposal.TenantId.Value;
+        row.MaxPerComp = proposal.Proposed.MaxPerComp;
+        row.ApprovalThreshold = proposal.Proposed.ApprovalThreshold;
+        row.DailyUserLimit = proposal.Proposed.DailyUserLimit;
+        row.RequestedAt = proposal.RequestedAt;
+        row.RequestedBy = proposal.Decision.RequestedBy.Value;
+        row.Status = proposal.Decision.Status.ToString();
+        row.DecidedBy = proposal.Decision.DecidedBy?.Value;
+        row.DecidedAt = proposal.Decision.DecidedAt;
+        foreach (var c in proposal.PendingChanges)
+        {
+            if (c.Kind == LoyaltyChangeKind.CompPolicyProposed)
+            {
+                (row.Terminal, row.ReasonCode, row.CorrelationId) = (c.Audit.Terminal, c.Audit.Reason.Value, c.Audit.CorrelationId);
+            }
+            else
+            {
+                (row.DecisionTerminal, row.DecisionReasonCode, row.DecisionCorrelationId) = (c.Audit.Terminal, c.Audit.Reason.Value, c.Audit.CorrelationId);
+            }
+        }
+    }
+
+    /// <summary>Olay doğrudan kayıttan kurulur: adım + o anki kur/TRY karşılığı. Nakit comp etkinleşince Finance olayı da üretilir.</summary>
+    private void PublishComp(DirectComp comp)
+    {
+        foreach (var c in comp.PendingChanges)
+        {
+            db.Set<OutboxMessage>().Add(serializer.ToOutbox(new DirectCompChangedV1(
+                c.Id, c.Audit.CorrelationId, c.At, comp.TenantId, c.Audit, comp.Id, comp.PlayerId, c.Kind.ToString(), comp.Kind.ToString(),
+                comp.Amount.Currency, comp.Amount.Amount, comp.TryRate, comp.TryAmount)));
+            if (comp.IsCash && c.Kind is DirectCompChangeKind.Granted or DirectCompChangeKind.Approved)
+            {
+                db.Set<OutboxMessage>().Add(serializer.ToOutbox(new CashCompGrantedV1(
+                    Guid.NewGuid(), c.Audit.CorrelationId, c.At, comp.TenantId, c.Audit, comp.Id, comp.PlayerId, comp.Kind.ToString(),
+                    comp.Amount.Currency, comp.Amount.Amount, comp.TryRate, comp.TryAmount,
+                    c.Kind == DirectCompChangeKind.Approved ? c.Audit.Actor.Value : null)));
+            }
+        }
+    }
+
     private void Publish(TenantId tenantId, IEnumerable<LoyaltyChange> changes)
     {
         foreach (var c in changes)
         {
             db.Set<OutboxMessage>().Add(serializer.ToOutbox(
-                new LoyaltyChangedV1(c.Id, c.Audit.CorrelationId, c.At, tenantId, c.Audit, c.PlayerId, c.Kind.ToString(), c.Detail)));
+                new LoyaltyChangedV1(c.Id, c.Audit.CorrelationId, c.At, tenantId, c.Audit, c.PlayerId == Guid.Empty ? null : c.PlayerId, c.Kind.ToString(), c.Detail)));
         }
     }
 }

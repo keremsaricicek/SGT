@@ -37,3 +37,34 @@ public interface ILoyaltyInbox : IInbox
 public interface ILoyaltyUnitOfWork : IUnitOfWork
 {
 }
+
+public interface IDirectCompRepository
+{
+    Task<DirectComp?> Get(TenantId tenantId, Guid compId, CancellationToken ct);
+
+    void Add(DirectComp comp);
+
+    /// <summary>Verenin o iş günü etkin (Granted/Approved) comp TRY toplamı; filtre SQL'de.</summary>
+    Task<decimal> EffectiveTotalTry(TenantId tenantId, UserId giver, BusinessDay day, CancellationToken ct);
+}
+
+public sealed record DirectCompPageRequest(Guid? PlayerId, DirectCompStatus? Status, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);
+
+public interface IDirectCompReader
+{
+    /// <summary>En yeniden eskiye imleçli liste: (RequestedAt, Id) çiftinden öncekiler; Take+1 satır döner.</summary>
+    Task<IReadOnlyList<DirectComp>> List(TenantId tenantId, DirectCompPageRequest page, CancellationToken ct);
+}
+
+public interface ICompPolicyStore
+{
+    /// <summary>Tanımlı ayar yoksa güvenli varsayılan.</summary>
+    Task<CompPolicy> Current(TenantId tenantId, CancellationToken ct);
+
+    Task<CompPolicyProposal?> GetProposal(TenantId tenantId, Guid proposalId, CancellationToken ct);
+
+    void Add(CompPolicyProposal proposal);
+
+    /// <summary>Onaylanan ayarı geçerli yapar.</summary>
+    void Apply(TenantId tenantId, CompPolicy policy);
+}

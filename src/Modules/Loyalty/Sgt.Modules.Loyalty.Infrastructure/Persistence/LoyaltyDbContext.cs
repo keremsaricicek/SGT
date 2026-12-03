@@ -16,6 +16,12 @@ public sealed class LoyaltyDbContext(DbContextOptions<LoyaltyDbContext> options)
 
     internal DbSet<EarningRuleRow> Rules => Set<EarningRuleRow>();
 
+    internal DbSet<DirectCompRow> DirectComps => Set<DirectCompRow>();
+
+    internal DbSet<CompPolicyRow> CompPolicies => Set<CompPolicyRow>();
+
+    internal DbSet<CompPolicyProposalRow> CompPolicyProposals => Set<CompPolicyProposalRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -58,6 +64,52 @@ public sealed class LoyaltyDbContext(DbContextOptions<LoyaltyDbContext> options)
             e.ToTable("earning_rules");
             e.HasKey(r => r.TenantId);
             e.Property(r => r.TryPerPoint).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<DirectCompRow>(e =>
+        {
+            e.ToTable("direct_comps");
+            e.HasKey(c => new { c.TenantId, c.Id });
+            e.HasIndex(c => new { c.TenantId, c.PlayerId, c.RequestedAt });
+            e.HasIndex(c => new { c.TenantId, c.RequestedBy, c.RequestedAt });
+            e.HasIndex(c => new { c.TenantId, c.Status, c.RequestedAt });
+            e.Property(c => c.Kind).HasMaxLength(20);
+            e.Property(c => c.Currency).HasColumnType("char(3)");
+            e.Property(c => c.Amount).HasPrecision(18, 2);
+            e.Property(c => c.TryRate).HasPrecision(18, 6);
+            e.Property(c => c.TryAmount).HasPrecision(18, 2);
+            e.Property(c => c.Description).HasMaxLength(500);
+            e.Property(c => c.Status).HasMaxLength(20);
+            e.Property(c => c.Terminal).HasMaxLength(100);
+            e.Property(c => c.ReasonCode).HasMaxLength(50);
+            e.Property(c => c.DecisionTerminal).HasMaxLength(100);
+            e.Property(c => c.DecisionReasonCode).HasMaxLength(50);
+            e.Property(c => c.Version).IsRowVersion();
+        });
+
+        modelBuilder.Entity<CompPolicyRow>(e =>
+        {
+            e.ToTable("comp_policies");
+            e.HasKey(p => p.TenantId);
+            e.Property(p => p.MaxPerComp).HasPrecision(18, 2);
+            e.Property(p => p.ApprovalThreshold).HasPrecision(18, 2);
+            e.Property(p => p.DailyUserLimit).HasPrecision(18, 2);
+            e.Property(p => p.Version).IsRowVersion();
+        });
+
+        modelBuilder.Entity<CompPolicyProposalRow>(e =>
+        {
+            e.ToTable("comp_policy_proposals");
+            e.HasKey(p => new { p.TenantId, p.Id });
+            e.Property(p => p.MaxPerComp).HasPrecision(18, 2);
+            e.Property(p => p.ApprovalThreshold).HasPrecision(18, 2);
+            e.Property(p => p.DailyUserLimit).HasPrecision(18, 2);
+            e.Property(p => p.Status).HasMaxLength(20);
+            e.Property(p => p.Terminal).HasMaxLength(100);
+            e.Property(p => p.ReasonCode).HasMaxLength(50);
+            e.Property(p => p.DecisionTerminal).HasMaxLength(100);
+            e.Property(p => p.DecisionReasonCode).HasMaxLength(50);
+            e.Property(p => p.Version).IsRowVersion();
         });
     }
 }
@@ -135,4 +187,100 @@ internal sealed class EarningRuleRow
     public Guid TenantId { get; set; }
 
     public decimal TryPerPoint { get; set; }
+}
+
+internal sealed class DirectCompRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public Guid PlayerId { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    public string Currency { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public decimal TryRate { get; set; }
+
+    public decimal TryAmount { get; set; }
+
+    /// <summary>Serbest metin: kişisel/sağlık verisi yazılmaz.</summary>
+    public string Description { get; set; } = string.Empty;
+
+    public DateTimeOffset RequestedAt { get; set; }
+
+    public Guid RequestedBy { get; set; }
+
+    public string Terminal { get; set; } = string.Empty;
+
+    public string ReasonCode { get; set; } = string.Empty;
+
+    public Guid CorrelationId { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+
+    public Guid? DecidedBy { get; set; }
+
+    public DateTimeOffset? DecidedAt { get; set; }
+
+    public string? DecisionTerminal { get; set; }
+
+    public string? DecisionReasonCode { get; set; }
+
+    public Guid? DecisionCorrelationId { get; set; }
+
+    public uint Version { get; set; }
+}
+
+internal sealed class CompPolicyRow
+{
+    public Guid TenantId { get; set; }
+
+    public decimal MaxPerComp { get; set; }
+
+    public decimal ApprovalThreshold { get; set; }
+
+    public decimal DailyUserLimit { get; set; }
+
+    public uint Version { get; set; }
+}
+
+internal sealed class CompPolicyProposalRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public decimal MaxPerComp { get; set; }
+
+    public decimal ApprovalThreshold { get; set; }
+
+    public decimal DailyUserLimit { get; set; }
+
+    public DateTimeOffset RequestedAt { get; set; }
+
+    public Guid RequestedBy { get; set; }
+
+    public string Terminal { get; set; } = string.Empty;
+
+    public string ReasonCode { get; set; } = string.Empty;
+
+    public Guid CorrelationId { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+
+    public Guid? DecidedBy { get; set; }
+
+    public DateTimeOffset? DecidedAt { get; set; }
+
+    public string? DecisionTerminal { get; set; }
+
+    public string? DecisionReasonCode { get; set; }
+
+    public Guid? DecisionCorrelationId { get; set; }
+
+    public uint Version { get; set; }
 }

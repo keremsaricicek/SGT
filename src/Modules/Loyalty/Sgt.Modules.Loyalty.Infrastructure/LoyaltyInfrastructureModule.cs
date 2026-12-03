@@ -5,6 +5,7 @@ using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.GamingFloor.Contracts;
 using Sgt.Modules.Loyalty.Application.Adjustments;
 using Sgt.Modules.Loyalty.Application.Comps;
+using Sgt.Modules.Loyalty.Application.DirectComps;
 using Sgt.Modules.Loyalty.Application.Earning;
 using Sgt.Modules.Loyalty.Application.Ports;
 using Sgt.Modules.Loyalty.Application.Rules;
@@ -25,11 +26,19 @@ public static class LoyaltyInfrastructureModule
         services.AddOutbox<LoyaltyDbContext>("Loyalty");
         services.AddIntegrationEventType<LoyaltyChangedV1>();
         services.AddIntegrationEventType<PlayerRatedV1>();
+        services.AddIntegrationEventType<DirectCompChangedV1>();
+        services.AddIntegrationEventType<CashCompGrantedV1>();
 
         services.AddScoped<TrackedLoyalty>();
         services.AddScoped<ILoyaltyAccountRepository, LoyaltyAccountRepository>();
         services.AddScoped<IApprovalRequestRepository, ApprovalRequestRepository>();
         services.AddScoped<IEarningRuleStore, EarningRuleStore>();
+        services.AddScoped<DirectCompRepository>();
+        services.AddScoped<IDirectCompRepository>(p => p.GetRequiredService<DirectCompRepository>());
+        services.AddScoped<IDirectCompReader>(p => p.GetRequiredService<DirectCompRepository>());
+        services.AddScoped<ICompPolicyStore, CompPolicyStore>();
+        services.AddScoped<CompContextReader>();
+        services.AddScoped<CompRateProvider>();
         services.AddScoped<ILoyaltyInbox, LoyaltyInbox>();
         services.AddScoped<ILoyaltyUnitOfWork, LoyaltyUnitOfWork>();
         services.AddScoped<IPlayerTierQuery, PlayerTierQuery>();
@@ -41,6 +50,12 @@ public static class LoyaltyInfrastructureModule
         services.AddScoped<ICommandHandler<RequestPointsAdjustmentCommand, Guid>, RequestPointsAdjustmentHandler>();
         services.AddScoped<ICommandHandler<DecidePointsAdjustmentCommand>, DecidePointsAdjustmentHandler>();
         services.AddScoped<ICommandHandler<SetEarningRuleCommand>, SetEarningRuleHandler>();
+        services.AddScoped<ICommandHandler<GiveDirectCompCommand, Guid>, GiveDirectCompHandler>();
+        services.AddScoped<ICommandHandler<DecideDirectCompCommand>, DecideDirectCompHandler>();
+        services.AddScoped<ICommandHandler<ProposeCompPolicyCommand, Guid>, ProposeCompPolicyHandler>();
+        services.AddScoped<ICommandHandler<DecideCompPolicyCommand>, DecideCompPolicyHandler>();
+        services.AddScoped<IQueryHandler<ListDirectCompsQuery, DirectCompPage>, ListDirectCompsHandler>();
+        services.AddScoped<IQueryHandler<GetCompPolicyQuery, CompPolicyView>, GetCompPolicyHandler>();
         services.AddScoped<IQueryHandler<GetLoyaltySummaryQuery, LoyaltySummary>, GetLoyaltySummaryHandler>();
         return services;
     }

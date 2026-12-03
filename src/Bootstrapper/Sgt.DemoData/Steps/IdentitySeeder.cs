@@ -31,7 +31,7 @@ public sealed class IdentitySeeder(DemoCommands commands) : IDemoStep
         [
             "player.search:view", "player.locator:view", "player.history:view",
             "player.profile:view", "player.profile:create", "player.profile:edit", "player.profile:issue_card",
-            "loyalty.points:view", "loyalty.comp:view", "loyalty.comp:request", "loyalty.host_portfolio:view",
+            "loyalty.points:view", "loyalty.comp:view", "loyalty.comp:request", "loyalty.comp:give", "loyalty.host_portfolio:view",
         ],
     };
 

@@ -22,6 +22,9 @@ public enum LoyaltyChangeKind
     RequestApproved,
     RequestRejected,
     RuleChanged,
+    CompPolicyProposed,
+    CompPolicyApproved,
+    CompPolicyRejected,
 }
 
 public sealed record LoyaltyChange(Guid Id, Guid PlayerId, LoyaltyChangeKind Kind, string Detail, AuditContext Audit, DateTimeOffset At);
