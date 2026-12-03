@@ -114,7 +114,7 @@ public static class PlayerAccountEndpoints
         return true;
     }
 
-    private static async Task<IResult> WithReason(string? reasonCode, IRequestContext request, Func<AuditContext, Task<IResult>> run)
+    internal static async Task<IResult> WithReason(string? reasonCode, IRequestContext request, Func<AuditContext, Task<IResult>> run)
     {
         var reason = ReasonCode.Create(reasonCode);
         return reason.IsSuccess ? await run(request.Audit(reason.Value)) : ResultHttpExtensions.Problem(reason.Error);

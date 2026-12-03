@@ -112,6 +112,8 @@ public static class FinanceEndpoints
 
         MapVault(app);
         app.MapPlayerAccountEndpoints();
+        app.MapMarkerEndpoints();
+        app.MapCryptoEndpoints();
         return app;
     }
 

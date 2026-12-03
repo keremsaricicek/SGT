@@ -142,7 +142,8 @@ internal sealed class PlayerAccountQuery(FinanceDbContext db) : IPlayerAccountQu
     {
         var window = db.PlayerTransactions.AsNoTracking()
             .Where(t => t.TenantId == tenantId.Value && t.PlayerId == playerId && t.Currency == currency && t.RequestedAt >= from && t.RequestedAt < to);
-        var buyIns = await window.Where(t => t.Kind == nameof(AccountTransactionKind.BuyIn)).SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
+        // Kripto alımı da oyuncunun kendi parasıyla girişidir (buy-in sayılır); marker kredidir ve sayılmaz.
+        var buyIns = await window.Where(t => t.Kind == nameof(AccountTransactionKind.BuyIn) || t.Kind == nameof(AccountTransactionKind.CryptoPurchase)).SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
         var cashOuts = await window
             .Where(t => t.Kind == nameof(AccountTransactionKind.CashOut) && t.Instrument != nameof(Instrument.Cash))
             .SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;

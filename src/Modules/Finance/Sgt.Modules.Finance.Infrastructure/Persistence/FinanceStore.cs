@@ -21,6 +21,10 @@ internal sealed class TrackedShifts
     public Dictionary<(TenantId Tenant, Guid Player), (PlayerAccount Account, List<PlayerAccountBalanceRow> Rows)> Accounts { get; } = [];
 
     public Dictionary<PlayerAccountTransaction, PlayerAccountTransactionRow?> AccountTransactions { get; } = [];
+
+    public Dictionary<Marker, MarkerRow?> Markers { get; } = [];
+
+    public Dictionary<CryptoPurchase, CryptoPurchaseRow?> CryptoPurchases { get; } = [];
 }
 
 internal static class FinanceMapping
@@ -389,6 +393,32 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
             }
 
             transaction.ClearPendingChanges();
+        }
+
+        foreach (var (marker, existing) in tracked.Markers.ToList())
+        {
+            var row = existing ?? db.Markers.Add(new MarkerRow()).Entity;
+            tracked.Markers[marker] = row;
+            MarkerMapping.CopyTo(marker, row);
+            foreach (var change in marker.PendingChanges)
+            {
+                db.Set<OutboxMessage>().Add(serializer.ToOutbox(MarkerMapping.ToEvent(marker, change)));
+            }
+
+            marker.ClearPendingChanges();
+        }
+
+        foreach (var (purchase, existing) in tracked.CryptoPurchases.ToList())
+        {
+            var row = existing ?? db.CryptoPurchases.Add(new CryptoPurchaseRow()).Entity;
+            tracked.CryptoPurchases[purchase] = row;
+            CryptoMapping.CopyTo(purchase, row);
+            foreach (var change in purchase.PendingChanges)
+            {
+                db.Set<OutboxMessage>().Add(serializer.ToOutbox(CryptoMapping.ToEvent(purchase, change)));
+            }
+
+            purchase.ClearPendingChanges();
         }
 
         foreach (var (account, rows) in tracked.Accounts.Values)

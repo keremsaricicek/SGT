@@ -30,12 +30,12 @@ public sealed partial class FinanceDbContext
         {
             e.ToTable("player_account_transactions", t =>
             {
-                t.HasCheckConstraint("ck_player_account_transactions_kind", "kind IN ('BuyIn','PlaqueExchange','HandResult','CashOut','Discount')");
+                t.HasCheckConstraint("ck_player_account_transactions_kind", "kind IN ('BuyIn','PlaqueExchange','HandResult','CashOut','Discount','MarkerIssue','MarkerRepayment','CryptoPurchase')");
                 t.HasCheckConstraint("ck_player_account_transactions_status", "status IN ('Pending','Approved','Rejected')");
                 t.HasCheckConstraint("ck_player_account_transactions_instrument", $"instrument IN {Instruments}");
                 t.HasCheckConstraint("ck_player_account_transactions_currency", $"currency IN {Currencies}");
                 t.HasCheckConstraint("ck_player_account_transactions_amount", "amount <> 0 AND (kind = 'HandResult' OR amount > 0)");
-                t.HasCheckConstraint("ck_player_account_transactions_shift", "(kind IN ('BuyIn','CashOut')) = (shift_id IS NOT NULL)");
+                t.HasCheckConstraint("ck_player_account_transactions_shift", "(kind IN ('BuyIn','CashOut','MarkerIssue','MarkerRepayment','CryptoPurchase')) = (shift_id IS NOT NULL)");
                 t.HasCheckConstraint("ck_player_account_transactions_table", "(kind IN ('PlaqueExchange','HandResult')) = (table_code IS NOT NULL)");
                 t.HasCheckConstraint("ck_player_account_transactions_discount", "(kind = 'Discount') = (discount_percent IS NOT NULL AND loss_base IS NOT NULL AND second_approval_required)");
                 t.HasCheckConstraint("ck_player_account_transactions_percent", "discount_percent IS NULL OR (discount_percent >= 0 AND discount_percent <= 100)");

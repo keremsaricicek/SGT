@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.Finance.Application.Cage;
+using Sgt.Modules.Finance.Application.Crypto;
+using Sgt.Modules.Finance.Application.Markers;
 using Sgt.Modules.Finance.Application.Ports;
 using Sgt.Modules.Finance.Application.PlayerAccounts;
 using Sgt.Modules.Finance.Application.Treasury;
@@ -63,6 +65,25 @@ public static class FinanceInfrastructureModule
         services.AddScoped<IQueryHandler<GetPlayerAccountQuery, PlayerAccountView>, GetPlayerAccountHandler>();
         services.AddScoped<IQueryHandler<ListAccountTransactionsQuery, AccountTransactionPage>, ListAccountTransactionsHandler>();
         services.AddScoped<IQueryHandler<GetReconciliationQuery, AccountReconciliation>, GetReconciliationHandler>();
+
+        services.AddScoped<AccountSession>();
+        services.AddScoped<IMarkerRepository, MarkerRepository>();
+        services.AddScoped<IMarkerPolicyProvider, DefaultMarkerPolicyProvider>();
+        services.AddScoped<IMarkerQuery, MarkerQuery>();
+        services.AddScoped<ICommandHandler<RequestMarkerCommand, Guid>, RequestMarkerHandler>();
+        services.AddScoped<ICommandHandler<DecideMarkerCommand>, DecideMarkerHandler>();
+        services.AddScoped<ICommandHandler<RepayMarkerCommand, MarkerRepaymentResult>, RepayMarkerHandler>();
+        services.AddScoped<IQueryHandler<ListMarkersQuery, MarkerPage>, ListMarkersHandler>();
+
+        services.AddScoped<TryValuation>();
+        services.AddScoped<ICryptoPurchaseRepository, CryptoPurchaseRepository>();
+        services.AddScoped<ICryptoPolicyProvider, DefaultCryptoPolicyProvider>();
+        services.AddScoped<ICryptoPurchaseQuery, CryptoPurchaseQuery>();
+        services.AddScoped<ICommandHandler<RequestCryptoPurchaseCommand, Guid>, RequestCryptoPurchaseHandler>();
+        services.AddScoped<ICommandHandler<DecideCryptoPurchaseCommand>, DecideCryptoPurchaseHandler>();
+        services.AddScoped<IQueryHandler<ListCryptoPurchasesQuery, CryptoPurchasePage>, ListCryptoPurchasesHandler>();
+        services.AddIntegrationEventType<MarkerChangedV1>();
+        services.AddIntegrationEventType<CryptoPurchaseChangedV1>();
         return services;
     }
 
