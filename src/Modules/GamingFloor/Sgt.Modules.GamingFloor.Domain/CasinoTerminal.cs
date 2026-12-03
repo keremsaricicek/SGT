@@ -16,8 +16,9 @@ public sealed class CasinoTerminal
 {
     private readonly List<FloorChange> _pending = [];
 
-    private CasinoTerminal(Guid id, TenantId tenantId, string code, TerminalKind kind, DateTimeOffset registeredAt)
+    private CasinoTerminal(Guid id, TenantId tenantId, string code, TerminalKind kind, DateTimeOffset registeredAt, string keyHash)
     {
+        KeyHash = keyHash;
         Id = id;
         TenantId = tenantId;
         Code = code;
@@ -35,6 +36,9 @@ public sealed class CasinoTerminal
 
     public DateTimeOffset RegisteredAt { get; }
 
+    /// <summary>Cihaz sırrının SHA-256 özeti; sırrın kendisi saklanmaz.</summary>
+    public string KeyHash { get; private set; }
+
     public DateTimeOffset? RevokedAt { get; private set; }
 
     public bool IsActive => RevokedAt is null;
@@ -43,7 +47,7 @@ public sealed class CasinoTerminal
 
     public static string Normalize(string? code) => (code ?? string.Empty).Trim().ToUpperInvariant();
 
-    public static Result<CasinoTerminal> Register(Guid id, TenantId tenantId, string? code, TerminalKind kind, AuditContext audit, DateTimeOffset at)
+    public static Result<CasinoTerminal> Register(Guid id, TenantId tenantId, string? code, TerminalKind kind, string keyHash, AuditContext audit, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(audit);
         var normalized = Normalize(code);
@@ -53,13 +57,29 @@ public sealed class CasinoTerminal
             return FloorErrors.InvalidTerminalCode;
         }
 
-        var terminal = new CasinoTerminal(id, tenantId, normalized, kind, at);
+        var terminal = new CasinoTerminal(id, tenantId, normalized, kind, at, keyHash);
         terminal.Record(FloorChangeKind.TerminalRegistered, $"{normalized} {kind}", audit, at);
         return terminal;
     }
 
-    public static CasinoTerminal Restore(Guid id, TenantId tenantId, string code, TerminalKind kind, DateTimeOffset registeredAt, DateTimeOffset? revokedAt) =>
-        new(id, tenantId, code, kind, registeredAt) { RevokedAt = revokedAt };
+    public static CasinoTerminal Restore(Guid id, TenantId tenantId, string code, TerminalKind kind, DateTimeOffset registeredAt, DateTimeOffset? revokedAt, string keyHash) =>
+        new(id, tenantId, code, kind, registeredAt, keyHash) { RevokedAt = revokedAt };
+
+    public bool AcceptsKey(string? presented) => IsActive && DeviceKey.Matches(KeyHash, presented);
+
+    /// <summary>Sır döndürme: eski sır hemen geçersiz olur (kayıp/ele geçirilme).</summary>
+    public Result RotateKey(string newKeyHash, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (!IsActive)
+        {
+            return FloorErrors.TerminalAlreadyRevoked;
+        }
+
+        KeyHash = newKeyHash;
+        Record(FloorChangeKind.TerminalKeyRotated, Code, audit, at);
+        return Result.Success();
+    }
 
     public Result Revoke(AuditContext audit, DateTimeOffset at)
     {

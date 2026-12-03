@@ -39,7 +39,7 @@ internal static class FloorMapping
         r.Seat, r.OpeningChips, r.ChipsInFront, r.TotalBet, r.HandCount, r.HandResult, r.LastEntryAt);
 
     public static CasinoTerminal ToDomain(TerminalRow r) =>
-        CasinoTerminal.Restore(r.Id, new TenantId(r.TenantId), r.Code, Enum.Parse<TerminalKind>(r.Kind), r.RegisteredAt, r.RevokedAt);
+        CasinoTerminal.Restore(r.Id, new TenantId(r.TenantId), r.Code, Enum.Parse<TerminalKind>(r.Kind), r.RegisteredAt, r.RevokedAt, r.KeyHash);
 
     public static void CopyTo(CasinoTerminal t, TerminalRow r)
     {
@@ -49,6 +49,7 @@ internal static class FloorMapping
         r.Kind = t.Kind.ToString();
         r.RegisteredAt = t.RegisteredAt;
         r.RevokedAt = t.RevokedAt;
+        r.KeyHash = t.KeyHash;
     }
 
     public static ChipEntryRow ToRow(TenantId tenantId, ChipEntry e) => new()
@@ -217,10 +218,11 @@ internal sealed class TerminalRepository(FloorDbContext db, TrackedFloor tracked
     public Task<CasinoTerminal?> GetByCode(TenantId tenantId, string normalizedCode, CancellationToken ct) =>
         Load(t => t.TenantId == tenantId.Value && t.Code == normalizedCode, ct);
 
-    public Task<bool> IsActive(TenantId tenantId, string terminal, CancellationToken ct)
+    public async Task<CasinoTerminal?> FindActive(TenantId tenantId, string terminal, CancellationToken ct)
     {
         var code = CasinoTerminal.Normalize(terminal);
-        return db.Terminals.AnyAsync(t => t.TenantId == tenantId.Value && t.Code == code && t.RevokedAt == null, ct);
+        var row = await db.Terminals.AsNoTracking().SingleOrDefaultAsync(t => t.TenantId == tenantId.Value && t.Code == code && t.RevokedAt == null, ct);
+        return row is null ? null : FloorMapping.ToDomain(row);
     }
 
     public async Task<IReadOnlyList<CasinoTerminal>> List(TenantId tenantId, CancellationToken ct) =>

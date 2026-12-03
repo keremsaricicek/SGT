@@ -38,7 +38,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("live.rating", Product.SPlus, ["start", "finish", "correct"]),
         new("live.hands", Product.SPlus, ["record"]),
         new("live.chip_tracking", Product.SPlus, []),
-        new("live.devices", Product.SPlus, ["register", "revoke"]),
+        new("live.devices", Product.SPlus, ["register", "rotate", "revoke"]),
         new("live.chips", Product.SPlus, ["request", "approve"]),
         new("live.drop", Product.SPlus, ["enter", "approve"]),
 
@@ -57,6 +57,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("cage.adjustment", Product.SPlus, ["request", "approve"]),
         new("cage.summary", Product.SPlus, []),
         new("cage.comp_payout", Product.SPlus, ["pay", "approve"]),
+        new("settings.finance", Product.SPlus, ["propose", "approve"]),
         new("vault.stock", Product.SPlus, []),
         new("vault.external", Product.SPlus, ["request", "approve"]),
         new("vault.transfer", Product.SPlus, ["request", "approve"]),

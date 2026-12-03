@@ -62,13 +62,20 @@ internal static class FloorFakes
         public Task<CasinoTerminal?> GetByCode(TenantId tenantId, string normalizedCode, CancellationToken ct) =>
             Task.FromResult(Items.SingleOrDefault(t => t.TenantId == tenantId && t.Code == normalizedCode));
 
-        public Task<bool> IsActive(TenantId tenantId, string terminal, CancellationToken ct) =>
-            Task.FromResult(Items.Any(t => t.TenantId == tenantId && t.Code == CasinoTerminal.Normalize(terminal) && t.IsActive));
+        public Task<CasinoTerminal?> FindActive(TenantId tenantId, string terminal, CancellationToken ct) =>
+            Task.FromResult(Items.SingleOrDefault(t => t.TenantId == tenantId && t.Code == CasinoTerminal.Normalize(terminal) && t.IsActive));
 
         public Task<IReadOnlyList<CasinoTerminal>> List(TenantId tenantId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<CasinoTerminal>>(Items.Where(t => t.TenantId == tenantId).ToList());
 
         public void Add(CasinoTerminal terminal) => Items.Add(terminal);
+    }
+
+    public sealed class Events : IFloorEvents
+    {
+        public List<FloorChange> Items { get; } = [];
+
+        public void Publish(TenantId tenantId, FloorChange change) => Items.Add(change);
     }
 
     public sealed class Players : IPlayerStatusQuery, IPlayerCardResolver

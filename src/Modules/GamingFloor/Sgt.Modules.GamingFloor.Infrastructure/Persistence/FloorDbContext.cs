@@ -78,6 +78,7 @@ public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : D
             e.HasIndex(t => new { t.TenantId, t.Code }).IsUnique();
             e.Property(t => t.Code).HasMaxLength(100);
             e.Property(t => t.Kind).HasMaxLength(20);
+            e.Property(t => t.KeyHash).HasMaxLength(64);
             e.Property(t => t.Version).IsRowVersion();
         });
 
@@ -352,6 +353,8 @@ internal sealed class TerminalRow
     public DateTimeOffset RegisteredAt { get; set; }
 
     public DateTimeOffset? RevokedAt { get; set; }
+
+    public string KeyHash { get; set; } = string.Empty;
 
     public uint Version { get; set; }
 }

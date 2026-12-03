@@ -3799,6 +3799,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vault/consistency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VaultConsistency"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vault/operations": {
         parameters: {
             query?: never;
@@ -6034,7 +6078,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "X-Terminal-Key"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -6109,7 +6155,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "X-Terminal-Key"?: string;
+                };
                 path: {
                     ratingId: string;
                 };
@@ -6186,7 +6234,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "X-Terminal-Key"?: string;
+                };
                 path: {
                     ratingId: string;
                 };
@@ -6437,7 +6487,84 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["CreatedId"];
+                        "application/json": components["schemas"]["TerminalRegistration"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/floor/terminals/{terminalId}/rotate-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    terminalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FloorReasonRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TerminalRegistration"];
                     };
                 };
                 /** @description Bad Request */
@@ -8425,6 +8552,23 @@ export interface components {
             /** Format: double */
             closingVariance: number | string;
         };
+        CageFlowTotals: {
+            currency: string;
+            /** Format: double */
+            accountBuyIns: number | string;
+            /** Format: double */
+            accountCashOuts: number | string;
+            /** Format: double */
+            accountDiscounts: number | string;
+            /** Format: double */
+            markersIssued: number | string;
+            /** Format: double */
+            markerRepayments: number | string;
+            /** Format: double */
+            cryptoPurchases: number | string;
+            /** Format: double */
+            cashCompPayouts: number | string;
+        };
         CageRequest: {
             /** Format: uuid */
             transactionId: string;
@@ -8607,6 +8751,7 @@ export interface components {
             /** Format: int32 */
             reversals: number | string;
             currencies: components["schemas"]["CageCurrencyTotals"][];
+            flows?: null | components["schemas"]["CageFlowTotals"][];
         };
         DailyFloorSummary: {
             /** Format: int32 */
@@ -9427,6 +9572,11 @@ export interface components {
         };
         /** @enum {unknown} */
         TerminalKind: "Tablet" | "TablePc";
+        TerminalRegistration: {
+            /** Format: uuid */
+            terminalId: string;
+            deviceKey: string;
+        };
         TerminalView: {
             /** Format: uuid */
             terminalId: string;
@@ -9480,6 +9630,22 @@ export interface components {
             employeeCode: string;
             isActive: boolean;
             isSuperAdmin: boolean;
+        };
+        VaultConsistency: {
+            consistent: boolean;
+            /** Format: date-time */
+            checkedAt: string;
+            lines: components["schemas"]["VaultConsistencyLine"][];
+        };
+        VaultConsistencyLine: {
+            instrument: string;
+            currency: string;
+            /** Format: double */
+            balance: number | string;
+            /** Format: double */
+            ledgerTotal: number | string;
+            /** Format: double */
+            difference?: number | string;
         };
         VaultCountView: {
             instrument: string;

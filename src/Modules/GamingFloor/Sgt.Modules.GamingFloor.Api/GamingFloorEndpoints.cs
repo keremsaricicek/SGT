@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
@@ -49,6 +50,9 @@ public sealed record ImportRequest(string Csv, string ReasonCode);
 /// <summary>Canlı oyun ekranları (Spec 007).</summary>
 public static class GamingFloorEndpoints
 {
+    /// <summary>Cihaz sırrı başlığı (Spec 027 KK2); terminal adı X-Terminal başlığıdır.</summary>
+    public const string DeviceKeyHeader = "X-Terminal-Key";
+
     public static IEndpointRouteBuilder MapGamingFloorEndpoints(this IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api/v1/floor").RequireAuthorization(SgtClaims.Policy).WithTags("GamingFloor");
@@ -85,23 +89,23 @@ public static class GamingFloorEndpoints
             .RequirePermission("live.rating:start")
             .ProducesCreatedCommand();
 
-        api.MapPost("/ratings/seat-by-card", async (SeatByCardRequest body, IRequestContext request, ICommandHandler<SeatPlayerByCardCommand, Guid> handler, CancellationToken ct) =>
+        api.MapPost("/ratings/seat-by-card", async (SeatByCardRequest body, [FromHeader(Name = DeviceKeyHeader)] string? deviceKey, IRequestContext request, ICommandHandler<SeatPlayerByCardCommand, Guid> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new SeatPlayerByCardCommand(request.TenantId, body.TableId, body.Seat, body.OpeningChips ?? 0m, audit), ct))
+                (await handler.Handle(new SeatPlayerByCardCommand(request.TenantId, body.TableId, body.Seat, body.OpeningChips ?? 0m, audit, deviceKey), ct))
                 .ToHttp(id => Results.Created($"/api/v1/floor/ratings/{id}", new CreatedId(id)))))
             .RequirePermission("live.rating:start")
             .ProducesCreatedCommand();
 
-        api.MapPost("/ratings/{ratingId:guid}/hands", async (Guid ratingId, RecordHandRequest body, IRequestContext request, ICommandHandler<RecordHandCommand, HandRecordedView> handler, CancellationToken ct) =>
+        api.MapPost("/ratings/{ratingId:guid}/hands", async (Guid ratingId, RecordHandRequest body, [FromHeader(Name = DeviceKeyHeader)] string? deviceKey, IRequestContext request, ICommandHandler<RecordHandCommand, HandRecordedView> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new RecordHandCommand(request.TenantId, ratingId, body.RequestId, body.Bet, body.ChipDelta, audit), ct)).ToHttp(Results.Ok)))
+                (await handler.Handle(new RecordHandCommand(request.TenantId, ratingId, body.RequestId, body.Bet, body.ChipDelta, audit, deviceKey), ct)).ToHttp(Results.Ok)))
             .RequirePermission("live.hands:record")
             .Produces<HandRecordedView>(StatusCodes.Status200OK)
             .ProducesCommandProblems();
 
-        api.MapPost("/ratings/{ratingId:guid}/chips", async (Guid ratingId, ChipAdjustmentRequest body, IRequestContext request, ICommandHandler<RecordChipAdjustmentCommand, HandRecordedView> handler, CancellationToken ct) =>
+        api.MapPost("/ratings/{ratingId:guid}/chips", async (Guid ratingId, ChipAdjustmentRequest body, [FromHeader(Name = DeviceKeyHeader)] string? deviceKey, IRequestContext request, ICommandHandler<RecordChipAdjustmentCommand, HandRecordedView> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new RecordChipAdjustmentCommand(request.TenantId, ratingId, body.RequestId, body.ChipDelta, audit), ct)).ToHttp(Results.Ok)))
+                (await handler.Handle(new RecordChipAdjustmentCommand(request.TenantId, ratingId, body.RequestId, body.ChipDelta, audit, deviceKey), ct)).ToHttp(Results.Ok)))
             .RequirePermission("live.hands:record")
             .Produces<HandRecordedView>(StatusCodes.Status200OK)
             .ProducesCommandProblems();
@@ -125,12 +129,20 @@ public static class GamingFloorEndpoints
             .Produces<IReadOnlyList<TerminalView>>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
-        api.MapPost("/terminals", async (RegisterTerminalRequest body, IRequestContext request, ICommandHandler<RegisterTerminalCommand, Guid> handler, CancellationToken ct) =>
+        api.MapPost("/terminals", async (RegisterTerminalRequest body, IRequestContext request, ICommandHandler<RegisterTerminalCommand, TerminalRegistration> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new RegisterTerminalCommand(request.TenantId, body.Code, body.Kind, audit), ct))
-                .ToHttp(id => Results.Created($"/api/v1/floor/terminals/{id}", new CreatedId(id)))))
+                .ToHttp(r => Results.Created($"/api/v1/floor/terminals/{r.TerminalId}", r))))
             .RequirePermission("live.devices:register")
-            .ProducesCreatedCommand();
+            .Produces<TerminalRegistration>(StatusCodes.Status201Created)
+            .ProducesCommandProblems();
+
+        api.MapPost("/terminals/{terminalId:guid}/rotate-key", async (Guid terminalId, FloorReasonRequest body, IRequestContext request, ICommandHandler<RotateTerminalKeyCommand, TerminalRegistration> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RotateTerminalKeyCommand(request.TenantId, terminalId, audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("live.devices:rotate")
+            .Produces<TerminalRegistration>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
 
         api.MapPost("/terminals/{terminalId:guid}/revoke", async (Guid terminalId, FloorReasonRequest body, IRequestContext request, ICommandHandler<RevokeTerminalCommand> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>

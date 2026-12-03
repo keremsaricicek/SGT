@@ -6,14 +6,18 @@ namespace Sgt.Modules.GamingFloor.Application.Terminals;
 
 public sealed record RegisterTerminalCommand(TenantId TenantId, string Code, TerminalKind Kind, AuditContext Audit);
 
+/// <summary>DeviceKey yalnız bu yanıtta, bir kez döner; sunucuda yalnız özeti vardır. Cihaz bunu X-Terminal-Key başlığıyla gönderir.</summary>
+public sealed record TerminalRegistration(Guid TerminalId, string DeviceKey);
+
 /// <summary>Casino cihazı kaydı (Spec 027 KK1).</summary>
 public sealed class RegisterTerminalHandler(ITerminalRepository terminals, IFloorUnitOfWork unitOfWork, IClock clock)
-    : ICommandHandler<RegisterTerminalCommand, Guid>
+    : ICommandHandler<RegisterTerminalCommand, TerminalRegistration>
 {
-    public async Task<Result<Guid>> Handle(RegisterTerminalCommand command, CancellationToken ct)
+    public async Task<Result<TerminalRegistration>> Handle(RegisterTerminalCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var terminal = CasinoTerminal.Register(Guid.NewGuid(), command.TenantId, command.Code, command.Kind, command.Audit, clock.UtcNow);
+        var key = DeviceKey.Generate();
+        var terminal = CasinoTerminal.Register(Guid.NewGuid(), command.TenantId, command.Code, command.Kind, DeviceKey.Hash(key), command.Audit, clock.UtcNow);
         if (terminal.IsFailure)
         {
             return terminal.Error;
@@ -26,7 +30,7 @@ public sealed class RegisterTerminalHandler(ITerminalRepository terminals, IFloo
 
         terminals.Add(terminal.Value);
         await unitOfWork.Commit(ct);
-        return terminal.Value.Id;
+        return new TerminalRegistration(terminal.Value.Id, key);
     }
 }
 
@@ -54,6 +58,33 @@ public sealed class RevokeTerminalHandler(ITerminalRepository terminals, IFloorU
     }
 }
 
+public sealed record RotateTerminalKeyCommand(TenantId TenantId, Guid TerminalId, AuditContext Audit);
+
+/// <summary>Cihaz sırrını yeniler (yetki live.devices:rotate); yeni sır yalnız bu yanıtta döner.</summary>
+public sealed class RotateTerminalKeyHandler(ITerminalRepository terminals, IFloorUnitOfWork unitOfWork, IClock clock)
+    : ICommandHandler<RotateTerminalKeyCommand, TerminalRegistration>
+{
+    public async Task<Result<TerminalRegistration>> Handle(RotateTerminalKeyCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var terminal = await terminals.Get(command.TenantId, command.TerminalId, ct);
+        if (terminal is null)
+        {
+            return FloorErrors.TerminalNotFound;
+        }
+
+        var key = DeviceKey.Generate();
+        var result = terminal.RotateKey(DeviceKey.Hash(key), command.Audit, clock.UtcNow);
+        if (result.IsFailure)
+        {
+            return result.Error;
+        }
+
+        await unitOfWork.Commit(ct);
+        return new TerminalRegistration(terminal.Id, key);
+    }
+}
+
 public sealed record ListTerminalsQuery(TenantId TenantId);
 
 public sealed record TerminalView(Guid TerminalId, string Code, string Kind, bool IsActive, DateTimeOffset RegisteredAt, DateTimeOffset? RevokedAt);
@@ -68,11 +99,4 @@ public sealed class ListTerminalsHandler(ITerminalRepository terminals) : IQuery
             .Select(t => new TerminalView(t.Id, t.Code, t.Kind.ToString(), t.IsActive, t.RegisteredAt, t.RevokedAt))
             .ToList();
     }
-}
-
-/// <summary>Kişisel cihaz kuralı (kararlar 9b): işlem yalnız kayıtlı ve etkin casino cihazından yapılır (Spec 027 KK2).</summary>
-internal static class DeviceRule
-{
-    public static async Task<Result> Ensure(ITerminalRepository terminals, TenantId tenantId, AuditContext audit, CancellationToken ct) =>
-        await terminals.IsActive(tenantId, audit.Terminal, ct) ? Result.Success() : FloorErrors.DeviceNotRegistered;
 }

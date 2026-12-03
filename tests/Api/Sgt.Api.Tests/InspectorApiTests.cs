@@ -8,6 +8,7 @@ using Npgsql;
 using Sgt.Modules.Audit.Application.Search;
 using Sgt.Modules.CasinoPlayer.Application.Profile;
 using Sgt.Modules.GamingFloor.Application.Hands;
+using Sgt.Modules.GamingFloor.Application.Terminals;
 using Sgt.Modules.GamingFloor.Contracts;
 using Sgt.Modules.GamingFloor.Infrastructure.Persistence;
 
@@ -21,13 +22,15 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
     {
         var admin = api.ClientFor(ApiFactory.SuperAdmin);
         await TestRoles.Grant(admin, "player.profile:create", "live.tables:define", "live.table_session:open", "live.rating:start", "live.rating:finish",
-            "live.hands:record", "live.chip_tracking:view", "live.devices:register", "live.devices:revoke");
+            "live.hands:record", "live.chip_tracking:view", "live.devices:register", "live.devices:rotate", "live.devices:revoke");
         var correlation = Guid.NewGuid();
         admin.DefaultRequestHeaders.Add("X-Correlation-Id", correlation.ToString());
         var terminal = $"TAB-{Guid.NewGuid():N}"[..12].ToUpperInvariant();
 
         var invalid = await admin.PostAsJsonAsync("/api/v1/floor/terminals", new { code = "IP:10.0.0.1", kind = "Tablet", reasonCode = "SETUP" });
         var register = await admin.PostAsJsonAsync("/api/v1/floor/terminals", new { code = terminal, kind = "Tablet", reasonCode = "SETUP" });
+        var registration = (await register.Content.ReadFromJsonAsync<TerminalRegistration>())!;
+        var key = registration.DeviceKey;
         var player = (await (await admin.PostAsJsonAsync("/api/v1/players", new
         {
             firstName = "El", lastName = "Sonu", birthDate = "1981-03-03", nationality = "GB", documentType = "Passport",
@@ -44,16 +47,20 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
         var ratingId = (await rating.Content.ReadFromJsonAsync<IdResponse>())!.Id;
         var requestId = Guid.NewGuid();
 
-        var fromPersonal = await Hand(admin, ratingId, requestId, "MY-PHONE", 500m, 750m);
-        var ok = await Hand(admin, ratingId, requestId, terminal, 500m, 750m);
-        var again = await Hand(admin, ratingId, requestId, terminal, 500m, 750m);
-        var mismatch = await Hand(admin, ratingId, requestId, terminal, 500m, 800m);
-        var second = await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, -250m);
-        var tooMuch = await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, -90_000m);
+        var fromPersonal = await Hand(admin, ratingId, requestId, "MY-PHONE", 500m, 750m, key);
+        var spoofed = await Hand(admin, ratingId, Guid.NewGuid(), terminal, 500m, 750m, null);
+        var wrongKey = await Hand(admin, ratingId, Guid.NewGuid(), terminal, 500m, 750m, "wrong-secret");
+        var ok = await Hand(admin, ratingId, requestId, terminal, 500m, 750m, key);
+        var again = await Hand(admin, ratingId, requestId, terminal, 500m, 750m, key);
+        var mismatch = await Hand(admin, ratingId, requestId, terminal, 500m, 800m, key);
+        var second = await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, -250m, key);
+        var tooMuch = await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, -90_000m, key);
 
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Equal(HttpStatusCode.Created, register.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, fromPersonal.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, spoofed.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, wrongKey.StatusCode);
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         Assert.Equal(await ok.Content.ReadAsStringAsync(), await again.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.Conflict, mismatch.StatusCode);
@@ -70,7 +77,7 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
         Assert.Equal(2, seat.HandCount);
 
         var finish = await admin.PostAsJsonAsync($"/api/v1/floor/ratings/{ratingId}/finish-from-hands", new { reasonCode = "RATE" });
-        var afterFinish = await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, 10m);
+        var afterFinish = await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, 10m, key);
         Assert.Equal(HttpStatusCode.NoContent, finish.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, afterFinish.StatusCode);
 
@@ -85,10 +92,15 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
 
         Assert.Equal(2, entries!.Count(e => e.EventType == typeof(PlayerChipsChangedV1).FullName));
         Assert.Contains(entries!, e => e.EventType == typeof(PlayerRatedV1).FullName);
+        Assert.Contains(entries!, e => e.EventType == typeof(FloorChangedV1).FullName && e.Summary.Contains("DeviceRejected", StringComparison.Ordinal));
+        Assert.DoesNotContain(entries!, e => e.Summary.Contains(key, StringComparison.Ordinal) || e.Summary.Contains("wrong-secret", StringComparison.Ordinal));
 
-        var terminalId = (await register.Content.ReadFromJsonAsync<IdResponse>())!.Id;
+        var terminalId = registration.TerminalId;
+        var rotated = (await (await admin.PostAsJsonAsync($"/api/v1/floor/terminals/{terminalId}/rotate-key", new { reasonCode = "ROTATE" })).Content.ReadFromJsonAsync<TerminalRegistration>())!;
+        Assert.Equal(HttpStatusCode.Forbidden, (await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, 10m, key)).StatusCode);
+        Assert.NotEqual(key, rotated.DeviceKey);
         await admin.PostAsJsonAsync($"/api/v1/floor/terminals/{terminalId}/revoke", new { reasonCode = "LOST" });
-        Assert.Equal(HttpStatusCode.Forbidden, (await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, 10m)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, 10m, rotated.DeviceKey)).StatusCode);
     }
 
     [Fact]
@@ -107,13 +119,18 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
         await Assert.ThrowsAnyAsync<Exception>(() => migrator.MigrateAsync("20261026102244_OutboxTenantScope"));
     }
 
-    private static Task<HttpResponseMessage> Hand(HttpClient client, Guid ratingId, Guid requestId, string terminal, decimal bet, decimal delta)
+    private static Task<HttpResponseMessage> Hand(HttpClient client, Guid ratingId, Guid requestId, string terminal, decimal bet, decimal delta, string? key)
     {
         var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/floor/ratings/{ratingId}/hands")
         {
             Content = JsonContent.Create(new { requestId, bet, chipDelta = delta, reasonCode = "HAND" }),
         };
         message.Headers.Add("X-Terminal", terminal);
+        if (key is not null)
+        {
+            message.Headers.Add("X-Terminal-Key", key);
+        }
+
         return client.SendAsync(message);
     }
 

@@ -1,6 +1,6 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.GamingFloor.Application.Devices;
 using Sgt.Modules.GamingFloor.Application.Ports;
-using Sgt.Modules.GamingFloor.Application.Terminals;
 using Sgt.Modules.GamingFloor.Domain;
 
 namespace Sgt.Modules.GamingFloor.Application.Hands;
@@ -8,33 +8,33 @@ namespace Sgt.Modules.GamingFloor.Application.Hands;
 /// <summary>Kayıt sonucu; tekrar istekte saklanan değerler döner (idempotency).</summary>
 public sealed record HandRecordedView(Guid EntryId, int HandCount, decimal ChipsInFront, decimal TotalBet);
 
-public sealed record RecordHandCommand(TenantId TenantId, Guid RatingId, Guid RequestId, decimal Bet, decimal ChipDelta, AuditContext Audit);
+public sealed record RecordHandCommand(TenantId TenantId, Guid RatingId, Guid RequestId, decimal Bet, decimal ChipDelta, AuditContext Audit, string? DeviceKey = null);
 
 /// <summary>Inspector el sonu: koltuk (rating) seç, chip değişimi gir, kaydet (Spec 027 KK2–KK5).</summary>
-public sealed class RecordHandHandler(ITerminalRepository terminals, ITableRepository tables, IRatingRepository ratings, IFloorUnitOfWork unitOfWork, IClock clock)
+public sealed class RecordHandHandler(DeviceGate gate, ITableRepository tables, IRatingRepository ratings, IFloorUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<RecordHandCommand, HandRecordedView>
 {
     public Task<Result<HandRecordedView>> Handle(RecordHandCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
         return ChipEntries.Record(
-            terminals, tables, ratings, unitOfWork, clock, command.TenantId, command.RatingId, command.RequestId, ChipEntryKind.Hand,
-            command.Bet, command.ChipDelta, command.Audit, (rating, table, at) => rating.RecordHand(table, command.RequestId, command.Bet, command.ChipDelta, command.Audit, at), ct);
+            gate, tables, ratings, unitOfWork, clock, command.TenantId, command.RatingId, command.RequestId, ChipEntryKind.Hand,
+            command.Bet, command.ChipDelta, command.Audit, command.DeviceKey, (rating, table, at) => rating.RecordHand(table, command.RequestId, command.Bet, command.ChipDelta, command.Audit, at), ct);
     }
 }
 
-public sealed record RecordChipAdjustmentCommand(TenantId TenantId, Guid RatingId, Guid RequestId, decimal ChipDelta, AuditContext Audit);
+public sealed record RecordChipAdjustmentCommand(TenantId TenantId, Guid RatingId, Guid RequestId, decimal ChipDelta, AuditContext Audit, string? DeviceKey = null);
 
 /// <summary>Oyuncu masaya chip getirdi/çekti (Spec 027 KK4).</summary>
-public sealed class RecordChipAdjustmentHandler(ITerminalRepository terminals, ITableRepository tables, IRatingRepository ratings, IFloorUnitOfWork unitOfWork, IClock clock)
+public sealed class RecordChipAdjustmentHandler(DeviceGate gate, ITableRepository tables, IRatingRepository ratings, IFloorUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<RecordChipAdjustmentCommand, HandRecordedView>
 {
     public Task<Result<HandRecordedView>> Handle(RecordChipAdjustmentCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
         return ChipEntries.Record(
-            terminals, tables, ratings, unitOfWork, clock, command.TenantId, command.RatingId, command.RequestId, ChipEntryKind.Adjustment,
-            0m, command.ChipDelta, command.Audit, (rating, _, at) => rating.AdjustChips(command.RequestId, command.ChipDelta, command.Audit, at), ct);
+            gate, tables, ratings, unitOfWork, clock, command.TenantId, command.RatingId, command.RequestId, ChipEntryKind.Adjustment,
+            0m, command.ChipDelta, command.Audit, command.DeviceKey, (rating, _, at) => rating.AdjustChips(command.RequestId, command.ChipDelta, command.Audit, at), ct);
     }
 }
 
@@ -69,11 +69,11 @@ public sealed class FinishRatingFromHandsHandler(ITableRepository tables, IRatin
 internal static class ChipEntries
 {
     public static async Task<Result<HandRecordedView>> Record(
-        ITerminalRepository terminals, ITableRepository tables, IRatingRepository ratings, IFloorUnitOfWork unitOfWork, IClock clock,
-        TenantId tenantId, Guid ratingId, Guid requestId, ChipEntryKind kind, decimal bet, decimal chipDelta, AuditContext audit,
+        DeviceGate gate, ITableRepository tables, IRatingRepository ratings, IFloorUnitOfWork unitOfWork, IClock clock,
+        TenantId tenantId, Guid ratingId, Guid requestId, ChipEntryKind kind, decimal bet, decimal chipDelta, AuditContext audit, string? deviceKey,
         Func<Rating, GamingTable, DateTimeOffset, Result<ChipEntry>> apply, CancellationToken ct)
     {
-        var device = await DeviceRule.Ensure(terminals, tenantId, audit, ct);
+        var device = await gate.Ensure(tenantId, audit, deviceKey, ct);
         if (device.IsFailure)
         {
             return device.Error;

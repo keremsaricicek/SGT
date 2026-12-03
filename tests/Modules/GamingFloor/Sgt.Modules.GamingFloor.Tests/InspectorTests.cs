@@ -1,6 +1,7 @@
 using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Contracts;
 using Sgt.Modules.GamingFloor.Application.Hands;
+using Sgt.Modules.GamingFloor.Application.Devices;
 using Sgt.Modules.GamingFloor.Application.Ports;
 using Sgt.Modules.GamingFloor.Application.Ratings;
 using Sgt.Modules.GamingFloor.Application.Rfid;
@@ -21,6 +22,9 @@ public sealed class InspectorTests
     private readonly FloorFakes.Tables _tables = new();
     private readonly FloorFakes.Ratings _ratings = new();
     private readonly FloorFakes.Terminals _terminals = new();
+    private readonly FloorFakes.Events _events = new();
+    private readonly Dictionary<string, string> _keys = [];
+    private DeviceGate Gate => new(_terminals, _events, _unitOfWork, _clock);
     private readonly FloorFakes.Players _players = new();
     private readonly FloorFakes.UnitOfWork _unitOfWork = new();
     private readonly FloorFakes.ManualClock _clock = new() { UtcNow = T0 };
@@ -43,11 +47,11 @@ public sealed class InspectorTests
     {
         var id = (await Register("tab-01")).Value;
         Assert.Equal(FloorErrors.TerminalAlreadyRegistered, (await Register("TAB-01")).Error);
-        Assert.True(await _terminals.IsActive(Tenant, "TAB-01", default));
+        Assert.NotNull(await _terminals.FindActive(Tenant, "TAB-01", default));
 
         Assert.True((await new RevokeTerminalHandler(_terminals, _unitOfWork, _clock).Handle(new RevokeTerminalCommand(Tenant, id, Audit()), default)).IsSuccess);
 
-        Assert.False(await _terminals.IsActive(Tenant, "TAB-01", default));
+        Assert.Null(await _terminals.FindActive(Tenant, "TAB-01", default));
         Assert.Equal(FloorErrors.TerminalAlreadyRevoked,
             (await new RevokeTerminalHandler(_terminals, _unitOfWork, _clock).Handle(new RevokeTerminalCommand(Tenant, id, Audit()), default)).Error);
     }
@@ -61,6 +65,41 @@ public sealed class InspectorTests
         Assert.Equal(FloorErrors.DeviceNotRegistered, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, "MY-PHONE")).Error);
         Assert.Equal(FloorErrors.DeviceNotRegistered, (await Hand(ratingId, Guid.NewGuid(), 100m, 50m, "IP:10.1.1.1")).Error);
         Assert.True((await Hand(ratingId, Guid.NewGuid(), 100m, 50m, "tab-01")).IsSuccess);
+    }
+
+    [Fact]
+    public async Task KK2_spoofed_terminal_name_without_or_with_wrong_key_is_rejected_and_audited()
+    {
+        var (_, ratingId) = await Seated(opening: 1_000m);
+        await Register("TAB-01");
+
+        var missing = await Hand(ratingId, Guid.NewGuid(), 100m, 50m, "TAB-01", key: "");
+        var wrong = await Hand(ratingId, Guid.NewGuid(), 100m, 50m, "TAB-01", key: "not-the-secret");
+        var good = await Hand(ratingId, Guid.NewGuid(), 100m, 50m);
+
+        Assert.Equal(FloorErrors.DeviceNotRegistered, missing.Error);
+        Assert.Equal(FloorErrors.DeviceNotRegistered, wrong.Error);
+        Assert.True(good.IsSuccess);
+        Assert.Equal(2, _events.Items.Count(c => c.Kind == FloorChangeKind.DeviceRejected));
+        Assert.DoesNotContain(_events.Items, c => c.Detail.Contains("not-the-secret", StringComparison.Ordinal) || c.Detail.Contains(KeyOf("TAB-01")!, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task KK2_key_is_stored_only_as_hash_and_rotation_invalidates_the_old_key()
+    {
+        var id = (await Register("TAB-01")).Value;
+        var oldKey = KeyOf("TAB-01")!;
+        var terminal = _terminals.Items.Single();
+        Assert.DoesNotContain(oldKey, terminal.KeyHash, StringComparison.Ordinal);
+        Assert.True(terminal.AcceptsKey(oldKey));
+
+        var rotated = await new RotateTerminalKeyHandler(_terminals, _unitOfWork, _clock).Handle(new RotateTerminalKeyCommand(Tenant, id, Audit()), default);
+
+        Assert.True(rotated.IsSuccess);
+        Assert.NotEqual(oldKey, rotated.Value.DeviceKey);
+        Assert.False(terminal.AcceptsKey(oldKey));
+        Assert.True(terminal.AcceptsKey(rotated.Value.DeviceKey));
+        Assert.Contains(terminal.PendingChanges, c => c.Kind == FloorChangeKind.TerminalKeyRotated);
     }
 
     [Fact]
@@ -89,8 +128,8 @@ public sealed class InspectorTests
         await Register("TAB-01");
         await Hand(ratingId, Guid.NewGuid(), 100m, 100m);
 
-        var adjust = await new RecordChipAdjustmentHandler(_terminals, _tables, _ratings, _unitOfWork, _clock)
-            .Handle(new RecordChipAdjustmentCommand(Tenant, ratingId, Guid.NewGuid(), 400m, Audit()), default);
+        var adjust = await new RecordChipAdjustmentHandler(Gate, _tables, _ratings, _unitOfWork, _clock)
+            .Handle(new RecordChipAdjustmentCommand(Tenant, ratingId, Guid.NewGuid(), 400m, Audit(), KeyOf("TAB-01")), default);
 
         Assert.Equal(1_000m, adjust.Value.ChipsInFront);
         Assert.Equal(1, adjust.Value.HandCount);
@@ -248,8 +287,19 @@ public sealed class InspectorTests
         Assert.Equal("04A1B2C3", Assert.Single(device.Written).Value.CardUid);
     }
 
-    private Task<Result<Guid>> Register(string code) =>
-        new RegisterTerminalHandler(_terminals, _unitOfWork, _clock).Handle(new RegisterTerminalCommand(Tenant, code, TerminalKind.Tablet, Audit()), default);
+    private async Task<Result<Guid>> Register(string code)
+    {
+        var result = await new RegisterTerminalHandler(_terminals, _unitOfWork, _clock).Handle(new RegisterTerminalCommand(Tenant, code, TerminalKind.Tablet, Audit()), default);
+        if (result.IsFailure)
+        {
+            return result.Error;
+        }
+
+        _keys[CasinoTerminal.Normalize(code)] = result.Value.DeviceKey;
+        return result.Value.TerminalId;
+    }
+
+    private string? KeyOf(string terminal) => _keys.GetValueOrDefault(CasinoTerminal.Normalize(terminal));
 
     private async Task<Guid> OpenTable(string code, decimal openingStock = 0m)
     {
@@ -269,11 +319,11 @@ public sealed class InspectorTests
         return (tableId, (await Start(tableId, Player, 1, opening)).Value);
     }
 
-    private Task<Result<HandRecordedView>> Hand(Guid ratingId, Guid requestId, decimal bet, decimal delta, string terminal = "TAB-01") =>
-        new RecordHandHandler(_terminals, _tables, _ratings, _unitOfWork, _clock).Handle(
-            new RecordHandCommand(Tenant, ratingId, requestId, bet, delta, Audit(terminal)), default);
+    private Task<Result<HandRecordedView>> Hand(Guid ratingId, Guid requestId, decimal bet, decimal delta, string terminal = "TAB-01", string? key = null) =>
+        new RecordHandHandler(Gate, _tables, _ratings, _unitOfWork, _clock).Handle(
+            new RecordHandCommand(Tenant, ratingId, requestId, bet, delta, Audit(terminal), key ?? KeyOf(terminal)), default);
 
     private Task<Result<Guid>> SeatByCard(Guid tableId, IRfidReader reader, int seat, decimal opening, string terminal = "TAB-01") =>
-        new SeatPlayerByCardHandler(_terminals, reader, _players, new StartRatingHandler(_tables, _ratings, _players, _unitOfWork, _clock)).Handle(
-            new SeatPlayerByCardCommand(Tenant, tableId, seat, opening, Audit(terminal)), default);
+        new SeatPlayerByCardHandler(Gate, reader, _players, new StartRatingHandler(_tables, _ratings, _players, _unitOfWork, _clock)).Handle(
+            new SeatPlayerByCardCommand(Tenant, tableId, seat, opening, Audit(terminal), KeyOf(terminal)), default);
 }

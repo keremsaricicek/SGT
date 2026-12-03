@@ -12,6 +12,13 @@ süre sistem tarafından hesaplanır; inspector bunları elle girmez. Yalnızca 
   `IP:` ile başlayamaz), tür (Tablet, TablePc). `live.devices:revoke` kaydı iptal eder (cihaz artık işlem yapamaz). Kayıt ve iptal denetime düşer.
 - KK2: El sonu ve chip düzeltme işlemleri yalnızca kayıtlı ve etkin cihazdan yapılır; aksi halde `Floor.DeviceNotRegistered` (403).
   Kişisel cihaz (kayıtsız terminal, IP tabanlı terminal) reddedilir.
+  Terminal adı (`X-Terminal`) serbest metindir ve taklit edilebilir; bu yüzden kimlik kanıtı cihaz sırrıdır: kayıtta sunucu rastgele sır
+  (256 bit) üretir, yalnız SHA-256 özeti saklanır, sır kayıt yanıtında TEK SEFER gösterilir. İstemci sırrı `X-Terminal-Key` başlığıyla gönderir;
+  sunucu terminal adını ve sırrı sabit zamanlı karşılaştırır. Eksik/yanlış sır reddedilir. `live.devices:rotate` sırrı yeniler (eski sır hemen
+  geçersiz; yanıtta yeni sır tek seferlik), `revoke` cihazı kapatır. Başarısız deneme (terminal adı + neden, sırsız) `DeviceRejected` olarak
+  denetime yazılır. Sır log, olay ve denetime girmez.
+  Kural (sonraki işler): masa/slot dışı tüm komutlar cihaz doğrulamasında `DeviceGate`'i kullanır; terminal adına tek başına güvenilmez.
+  Bilinen sınır: başarısız deneme hız sınırı (rate limit) henüz yoktur; sır 256 bit olduğundan tahmin pratik değildir.
 - KK3: `live.hands:record` ile süren bir rating'e el sonu girilir: bahis (masa limitleri içinde, 2 hane) ve chip değişimi (+ kazanç / − kayıp, 2 hane).
   Oyuncunun önündeki chip eksiye düşemez (`Floor.InsufficientChips`).
 - KK4: Oyuncu masaya chip getirir/çekerse `live.hands:record` ile chip düzeltmesi (+/−, bahissiz) girilir; el sayısına ve oynanan miktara girmez.

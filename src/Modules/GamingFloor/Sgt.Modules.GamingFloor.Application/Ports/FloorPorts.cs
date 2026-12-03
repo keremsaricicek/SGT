@@ -42,8 +42,8 @@ public interface ITerminalRepository
 
     Task<CasinoTerminal?> GetByCode(TenantId tenantId, string normalizedCode, CancellationToken ct);
 
-    /// <summary>Kayıtlı ve iptal edilmemiş cihaz mı (kod normalleştirilmiş aranır).</summary>
-    Task<bool> IsActive(TenantId tenantId, string terminal, CancellationToken ct);
+    /// <summary>Kayıtlı ve iptal edilmemiş cihaz (kod normalleştirilmiş aranır); yoksa null.</summary>
+    Task<CasinoTerminal?> FindActive(TenantId tenantId, string terminal, CancellationToken ct);
 
     Task<IReadOnlyList<CasinoTerminal>> List(TenantId tenantId, CancellationToken ct);
 
