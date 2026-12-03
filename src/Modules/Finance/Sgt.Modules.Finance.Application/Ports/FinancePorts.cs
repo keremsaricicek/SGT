@@ -51,6 +51,15 @@ public interface IVaultQuery
     Task<IReadOnlyList<DrawerAmount>> Stock(TenantId tenantId, CancellationToken ct);
 
     Task<IReadOnlyList<VaultOperationView>> List(TenantId tenantId, VaultOperationFilter filter, CancellationToken ct);
+
+    /// <summary>Ana kasa bakiye satırlarını defter toplamıyla (tüm zamanlar, tutarlı okuma) karşılaştırır (Spec 019 KK3).</summary>
+    Task<IReadOnlyList<VaultConsistencyLine>> Consistency(TenantId tenantId, CancellationToken ct);
+}
+
+/// <summary>Bir araç/para biriminde saklanan bakiye ile defter toplamı; fark sıfır değilse tutarsızdır.</summary>
+public sealed record VaultConsistencyLine(string Instrument, string Currency, decimal Balance, decimal LedgerTotal)
+{
+    public decimal Difference => Balance - LedgerTotal;
 }
 
 public sealed record VaultOperationFilter(DecisionStatus? Status, VaultOperationKind? Kind, DateTimeOffset? BeforeRequestedAt, Guid? BeforeId, int Take);

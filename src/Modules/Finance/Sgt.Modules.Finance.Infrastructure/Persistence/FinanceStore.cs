@@ -290,6 +290,30 @@ internal sealed class VaultQuery(FinanceDbContext db) : IVaultQuery
         return rows.Select(b => new DrawerAmount(Enum.Parse<Instrument>(b.Instrument), b.Currency, b.Amount)).ToList();
     }
 
+    public async Task<IReadOnlyList<VaultConsistencyLine>> Consistency(TenantId tenantId, CancellationToken ct)
+    {
+        await using var consistent = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        var balances = await db.VaultBalances.AsNoTracking()
+            .Where(b => b.TenantId == tenantId.Value)
+            .Select(b => new { b.Instrument, b.Currency, b.Amount })
+            .ToListAsync(ct);
+        var ledger = await db.Set<VaultLedgerEntryRow>().AsNoTracking()
+            .Where(e => e.TenantId == tenantId.Value && e.Account == nameof(LedgerAccount.Vault))
+            .GroupBy(e => new { e.Instrument, e.Currency })
+            .Select(g => new { g.Key.Instrument, g.Key.Currency, Total = g.Sum(e => e.Amount) })
+            .ToListAsync(ct);
+        await consistent.CommitAsync(ct);
+
+        return balances.Select(b => (b.Instrument, b.Currency))
+            .Union(ledger.Select(l => (l.Instrument, l.Currency)))
+            .OrderBy(k => k.Instrument, StringComparer.Ordinal).ThenBy(k => k.Currency, StringComparer.Ordinal)
+            .Select(k => new VaultConsistencyLine(
+                k.Instrument, k.Currency,
+                balances.Where(b => b.Instrument == k.Instrument && b.Currency == k.Currency).Sum(b => b.Amount),
+                ledger.Where(l => l.Instrument == k.Instrument && l.Currency == k.Currency).Sum(l => l.Total)))
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<VaultOperationView>> List(TenantId tenantId, VaultOperationFilter filter, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(filter);

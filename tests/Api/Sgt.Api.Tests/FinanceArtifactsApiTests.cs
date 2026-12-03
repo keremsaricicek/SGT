@@ -94,6 +94,40 @@ public sealed class FinanceArtifactsApiTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal(2_000m, after.CashCompPayouts - before.CashCompPayouts);
     }
 
+    [Fact]
+    public async Task Vault_consistency_detects_a_balance_that_differs_from_the_ledger()
+    {
+        var admin = api.ClientFor(ApiFactory.SuperAdmin);
+        var maker = UserId.New();
+        var checker = UserId.New();
+        await api.AddUser(maker);
+        await api.AddUser(checker);
+        await TestRoles.GrantTo(admin, maker, "vault.external:request", "vault.stock:view");
+        await TestRoles.GrantTo(admin, checker, "vault.external:approve");
+        var makerClient = Terminal(api.ClientFor(maker));
+        var checkerClient = Terminal(api.ClientFor(checker));
+
+        var created = await makerClient.PostAsJsonAsync("/api/v1/vault/external-in", new
+        {
+            requestId = Guid.NewGuid(), lines = new[] { new { instrument = "Plaque", currency = "GBP", amount = 700m } }, note = "Tedarik", reasonCode = "VAULT",
+        });
+        var id = (await created.Content.ReadFromJsonAsync<IdResponse>())!.Id;
+        await checkerClient.PostAsJsonAsync($"/api/v1/vault/external/{id}/decision", new { approve = true, reasonCode = "VAULT" });
+
+        var ok = await makerClient.GetFromJsonAsync<Sgt.Modules.Finance.Application.Treasury.VaultConsistency>("/api/v1/vault/consistency");
+        Assert.True(ok!.Consistent);
+        Assert.Contains(ok.Lines, l => l is { Instrument: "Plaque", Currency: "GBP", Balance: 700m, LedgerTotal: 700m });
+
+        await using var connection = await Open();
+        await new NpgsqlCommand($"UPDATE finance.vault_balances SET amount = amount + 5 WHERE tenant_id = '{ApiFactory.Tenant.Value}' AND instrument = 'Plaque' AND currency = 'GBP'", connection).ExecuteNonQueryAsync();
+        var broken = await makerClient.GetFromJsonAsync<Sgt.Modules.Finance.Application.Treasury.VaultConsistency>("/api/v1/vault/consistency");
+        await new NpgsqlCommand($"UPDATE finance.vault_balances SET amount = amount - 5 WHERE tenant_id = '{ApiFactory.Tenant.Value}' AND instrument = 'Plaque' AND currency = 'GBP'", connection).ExecuteNonQueryAsync();
+
+        Assert.False(broken!.Consistent);
+        Assert.Equal(5m, broken.Lines.Single(l => l is { Instrument: "Plaque", Currency: "GBP" }).Difference);
+        Assert.True((await makerClient.GetFromJsonAsync<Sgt.Modules.Finance.Application.Treasury.VaultConsistency>("/api/v1/vault/consistency"))!.Consistent);
+    }
+
     private async Task<Sgt.Modules.Finance.Contracts.CageFlowTotals> TodayFlows()
     {
         await using var scope = api.Services.CreateAsyncScope();

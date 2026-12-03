@@ -18,6 +18,21 @@ public sealed class GetVaultStockHandler(IVaultQuery query) : IQueryHandler<GetV
     }
 }
 
+public sealed record GetVaultConsistencyQuery(TenantId TenantId);
+
+/// <summary>Ana kasa bakiye = defter tutarlılık sonucu (Spec 019 KK3); Consistent yalnız tüm satırların farkı sıfırsa.</summary>
+public sealed record VaultConsistency(bool Consistent, DateTimeOffset CheckedAt, IReadOnlyList<VaultConsistencyLine> Lines);
+
+public sealed class GetVaultConsistencyHandler(IVaultQuery query, IClock clock) : IQueryHandler<GetVaultConsistencyQuery, VaultConsistency>
+{
+    public async Task<VaultConsistency> Handle(GetVaultConsistencyQuery request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var lines = await query.Consistency(request.TenantId, ct);
+        return new VaultConsistency(lines.All(l => l.Difference == 0m), clock.UtcNow, lines);
+    }
+}
+
 /// <summary>İmleç: (RequestedAt, Id) çiftinden önceki kayıtlar. İstemciye "ticks.guid" olarak döner.</summary>
 public sealed record ListVaultOperationsQuery(TenantId TenantId, DecisionStatus? Status, VaultOperationKind? Kind, string? Cursor, int Limit);
 

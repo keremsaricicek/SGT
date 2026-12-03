@@ -133,6 +133,12 @@ public static class FinanceEndpoints
             .Produces<VaultStock>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
+        vault.MapGet("/consistency", async (IRequestContext request, IQueryHandler<GetVaultConsistencyQuery, VaultConsistency> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new GetVaultConsistencyQuery(request.TenantId), ct)))
+            .RequirePermission("vault.stock:view")
+            .Produces<VaultConsistency>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
         vault.MapGet("/operations", async (string? status, string? kind, string? cursor, int? limit, IRequestContext request, IQueryHandler<ListVaultOperationsQuery, VaultOperationPage> handler, CancellationToken ct) =>
             ParseFilter(status, kind, out var st, out var k)
                 ? Results.Ok(await handler.Handle(new ListVaultOperationsQuery(request.TenantId, st, k, cursor, limit ?? 50), ct))

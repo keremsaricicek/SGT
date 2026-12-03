@@ -184,6 +184,7 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
             e.Property(l => l.Amount).HasPrecision(18, 2);
             e.HasIndex(l => new { l.TenantId, l.ShiftId }).HasFilter("shift_id IS NOT NULL");
             e.HasIndex(l => new { l.TenantId, l.OperationId });
+            e.HasIndex(l => new { l.TenantId, l.Instrument, l.Currency }).HasFilter("account = 'Vault'"); // bakiye = defter tutarlılık kontrolü (Spec 019)
         });
 
         modelBuilder.Entity<VaultCountResultRow>(e =>

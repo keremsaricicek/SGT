@@ -115,6 +115,20 @@ public sealed class VaultHandlerTests
         public void Add(CashierShift shift) => Items.Add(shift);
     }
 
+    [Fact]
+    public async Task Spec019_consistency_is_true_only_when_every_balance_equals_the_ledger_total()
+    {
+        var query = new Query();
+        var handler = new GetVaultConsistencyHandler(query, new Clock());
+
+        Assert.True((await handler.Handle(new GetVaultConsistencyQuery(Tenant), default)).Consistent);
+        query.LedgerTotal = 9.99m;
+        var broken = await handler.Handle(new GetVaultConsistencyQuery(Tenant), default);
+
+        Assert.False(broken.Consistent);
+        Assert.Equal(0.01m, Assert.Single(broken.Lines).Difference);
+    }
+
     private sealed class Policy : IVaultPolicyProvider
     {
         public Task<VaultPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(VaultPolicy.Default);
@@ -123,6 +137,11 @@ public sealed class VaultHandlerTests
     private sealed class Query : IVaultQuery
     {
         public VaultOperationFilter? LastFilter { get; private set; }
+
+        public decimal LedgerTotal { get; set; } = 10m;
+
+        public Task<IReadOnlyList<VaultConsistencyLine>> Consistency(TenantId tenantId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<VaultConsistencyLine>>([new VaultConsistencyLine("Plaque", "EUR", 10m, LedgerTotal)]);
 
         public Task<IReadOnlyList<DrawerAmount>> Stock(TenantId tenantId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DrawerAmount>>([new DrawerAmount(Instrument.Plaque, "EUR", 10m)]);

@@ -1403,6 +1403,10 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_vault_ledger_entries_tenant_id_shift_id")
                         .HasFilter("shift_id IS NOT NULL");
 
+                    b.HasIndex("TenantId", "Instrument", "Currency")
+                        .HasDatabaseName("ix_vault_ledger_entries_tenant_id_instrument_currency")
+                        .HasFilter("account = 'Vault'");
+
                     b.ToTable("vault_ledger_entries", "finance", t =>
                         {
                             t.HasCheckConstraint("ck_vault_ledger_entries_account", "account IN ('Vault','Drawer','External')");

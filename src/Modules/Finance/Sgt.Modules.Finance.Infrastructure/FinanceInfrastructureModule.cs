@@ -52,6 +52,7 @@ public static class FinanceInfrastructureModule
         services.AddScoped<ICommandHandler<RequestVaultOperationCommand, Guid>, RequestVaultOperationHandler>();
         services.AddScoped<ICommandHandler<DecideVaultOperationCommand>, DecideVaultOperationHandler>();
         services.AddScoped<IQueryHandler<GetVaultStockQuery, VaultStock>, GetVaultStockHandler>();
+        services.AddScoped<IQueryHandler<GetVaultConsistencyQuery, VaultConsistency>, GetVaultConsistencyHandler>();
         services.AddScoped<IQueryHandler<ListVaultOperationsQuery, VaultOperationPage>, ListVaultOperationsHandler>();
 
         services.AddScoped<IPlayerAccountRepository, PlayerAccountRepository>();
