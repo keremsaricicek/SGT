@@ -4635,6 +4635,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/player-accounts/rejected-hands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    cursor?: string;
+                    limit?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RejectedHandPage"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/player-accounts/rejected-hands/{requestId}/reapply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReapplyHandRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/player-accounts/{playerId}/buy-ins": {
         parameters: {
             query?: never;
@@ -5041,6 +5164,81 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["DiscountDecisionRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/player-accounts/chip-adjustments/{transactionId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    transactionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChipAdjustmentDecisionRequest"];
                 };
             };
             responses: {
@@ -6230,7 +6428,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "X-Terminal-Key"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -6540,7 +6740,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "X-Terminal-Key"?: string;
+                };
                 path: {
                     ratingId: string;
                 };
@@ -8656,6 +8858,7 @@ export interface components {
             lines: components["schemas"]["ReconciliationLine"][];
             playerBalances: components["schemas"]["AccountBalanceView"][];
             balanced: boolean;
+            unappliedHands?: null | components["schemas"]["UnappliedHandLine"][];
         };
         AccountTransactionPage: {
             items: components["schemas"]["AccountTransactionView"][];
@@ -8865,6 +9068,10 @@ export interface components {
             readFromDevice: boolean;
             reasonCode: string;
         };
+        ChipAdjustmentDecisionRequest: {
+            approve: boolean;
+            reasonCode: string;
+        };
         ChipAdjustmentRequest: {
             /** Format: uuid */
             requestId: string;
@@ -8979,6 +9186,11 @@ export interface components {
             reversals: number | string;
             currencies: components["schemas"]["CageCurrencyTotals"][];
             flows?: null | components["schemas"]["CageFlowTotals"][];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            retryableHandResults: number | string;
         };
         DailyFloorSummary: {
             /** Format: int32 */
@@ -9566,6 +9778,9 @@ export interface components {
             isReset: boolean;
             note: null | string;
         };
+        ReapplyHandRequest: {
+            reasonCode: string;
+        };
         ReasonRequest: {
             reasonCode: string;
         };
@@ -9605,6 +9820,30 @@ export interface components {
             displayName: string;
             employeeCode: string;
             reasonCode: string;
+        };
+        RejectedHandPage: {
+            items: components["schemas"]["RejectedHandView"][];
+            nextCursor: null | string;
+        };
+        RejectedHandView: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            playerId: string;
+            tableCode: string;
+            currency: string;
+            /** Format: double */
+            chipDelta: number | string;
+            errorCode: string;
+            status: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            rejectedAt: string;
+            /** Format: date-time */
+            resolvedAt: null | string;
+            /** Format: uuid */
+            resolvedBy: null | string;
         };
         ReprocessRequest: {
             reasonCode: string;
@@ -9865,6 +10104,13 @@ export interface components {
             registeredAt: string;
             /** Format: date-time */
             revokedAt: null | string;
+        };
+        UnappliedHandLine: {
+            currency: string;
+            /** Format: int32 */
+            count: number | string;
+            /** Format: double */
+            chipDelta: number | string;
         };
         UpcomingBirthdayView: {
             /** Format: date */

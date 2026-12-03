@@ -9,7 +9,7 @@ const SUMMARY: DailySummary = {
   date: "2026-10-25",
   from: "2026-10-25T06:00:00+03:00",
   to: "2026-10-26T06:00:00+03:00",
-  cage: { shiftsOpen: 1, shiftsClosed: 2, reversals: 0, currencies: [] },
+  cage: { shiftsOpen: 1, shiftsClosed: 2, reversals: 0, currencies: [], retryableHandResults: 0 },
   floor: { ratingsFinished: 3, live: [], slots: [] },
   loyalty: { pointsEarned: 100, pointsRedeemed: 10 },
 };
