@@ -162,10 +162,11 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 filter: "shift_id IS NOT NULL");
 
             migrationBuilder.CreateIndex(
-                name: "ix_vault_operations_shift_id",
+                name: "ix_vault_operations_tenant_id_shift_id",
                 schema: "finance",
                 table: "vault_operations",
-                column: "shift_id");
+                columns: new[] { "tenant_id", "shift_id" },
+                filter: "shift_id IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "ix_vault_operations_tenant_id_requested_at_id",
@@ -179,6 +180,8 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 table: "vault_operations",
                 columns: new[] { "tenant_id", "status", "requested_at" });
 
+            // Vardiya-tesis denetimi cashier_shifts FK'si yerine tetikleyiciyle yapılır (vardiya tablosu tesis anahtarlı bileşik PK taşımaz) ve yalnız INSERT'te
+            // çalışır: vardiya satırı silinmez/başka tesise taşınmaz (silme yolu yok, tenant_id değişmez). Bu varsayım bozulursa tetikleyici UPDATE'e de genişletilmelidir.
             // Ana kasa değer kayıtları değiştirilemez; defter para birimi/araç bazında dengelidir; onaylı işlemin satırı vardır;
             // başlıkta onaydan sonra hiçbir alan değişmez (Spec 015 KK7).
             migrationBuilder.Sql(@"
@@ -277,15 +280,8 @@ FOR EACH ROW EXECUTE FUNCTION finance.check_vault_operation_has_entries();");
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-
-            migrationBuilder.Sql(@"
-DROP TRIGGER IF EXISTS vault_operations_has_entries ON finance.vault_operations;
-DROP TRIGGER IF EXISTS vault_ledger_entries_balanced ON finance.vault_ledger_entries;
-DROP FUNCTION IF EXISTS finance.check_vault_operation_has_entries();
-DROP FUNCTION IF EXISTS finance.check_vault_ledger_balanced();
-DROP FUNCTION IF EXISTS finance.check_vault_operation_shift();
-DROP FUNCTION IF EXISTS finance.check_vault_entry_shift();
-DROP FUNCTION IF EXISTS finance.guard_vault_operation_update();");
+            // Önce tablolar (tetikleyicileri onlarla düşer), sonra tetikleyici işlevleri; genel reddetme işlevi en son
+            // (AddPlayerAccounts/AddMarkersAndCrypto'nun tetikleyicileri bu işlevi kullanır; onların Down'ı bu Down'dan önce çalışır).
             migrationBuilder.DropTable(
                 name: "vault_balances",
                 schema: "finance");
@@ -305,6 +301,14 @@ DROP FUNCTION IF EXISTS finance.guard_vault_operation_update();");
             migrationBuilder.DropTable(
                 name: "vault_operations",
                 schema: "finance");
+
+            migrationBuilder.Sql(@"
+DROP FUNCTION IF EXISTS finance.check_vault_operation_has_entries();
+DROP FUNCTION IF EXISTS finance.check_vault_ledger_balanced();
+DROP FUNCTION IF EXISTS finance.check_vault_operation_shift();
+DROP FUNCTION IF EXISTS finance.check_vault_entry_shift();
+DROP FUNCTION IF EXISTS finance.guard_vault_operation_update();
+DROP FUNCTION IF EXISTS finance.reject_vault_record_mutation();");
         }
     }
 }

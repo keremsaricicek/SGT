@@ -32,6 +32,9 @@ public static class FinanceErrors
     public static readonly Error ShiftRequired = new("Finance.ShiftRequired", "Çekmece devri için vardiya gerekir.");
     public static readonly Error ShiftNotAllowed = new("Finance.ShiftNotAllowed", "Bu işlem türü vardiyaya bağlanamaz.");
 
+    public static readonly Error TableInsufficient = new("Finance.TableInsufficient", "Masada bu kazanç için yeterli chip stoğu yok.", ErrorKind.Conflict);
+    public static readonly Error MarkerChipsLocked = new("Finance.MarkerChipsLocked", "Açık marker borcu kadar chip/plak borç kapanmadan nakde çevrilemez.", ErrorKind.Conflict);
+    public static readonly Error DrawerReturnNeedsOwner = new("Finance.DrawerReturnNeedsOwner", "Çekmece iadesinde vardiya sahibi isteyen veya onaylayan olmalıdır.", ErrorKind.Forbidden);
     public static readonly Error AccountInsufficient = new("Finance.AccountInsufficient", "Oyuncu hesabında bu işlem için yeterli bakiye yok.", ErrorKind.Conflict);
     public static readonly Error TableRequired = new("Finance.TableRequired", "Masa kodu zorunludur (en çok 20 karakter, kişisel veri yazmayın).");
     public static readonly Error InvalidInstrument = new("Finance.InvalidInstrument", "Bu işlem için araç geçersiz.");
@@ -46,5 +49,6 @@ public static class FinanceErrors
     public static readonly Error UnsupportedNetwork = new("Finance.UnsupportedNetwork", "Bu kripto ağı tesiste tanımlı değil.");
     public static readonly Error InvalidCryptoAmount = new("Finance.InvalidCryptoAmount", "Kripto miktarı ve kur sıfırdan büyük, en çok 8 ondalıklı olmalıdır.");
     public static readonly Error TxReferenceRequired = new("Finance.TxReferenceRequired", "İşlem (tx) referansı zorunludur (en çok 100 karakter).");
+    public static readonly Error RateDeviation = new("Finance.RateDeviation", "İstenen kur piyasa (referans) kurundan izin verilen sapmayı aşıyor.", ErrorKind.Conflict);
     public static readonly Error DuplicateCryptoReference = new("Finance.DuplicateCryptoReference", "Bu ağ ve tx referansı daha önce kaydedilmiş.", ErrorKind.Conflict);
 }

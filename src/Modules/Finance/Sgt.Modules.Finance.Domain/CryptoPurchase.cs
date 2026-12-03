@@ -94,7 +94,7 @@ public sealed class CryptoPurchase
 
     public static Result<CryptoPurchase> Request(
         Guid id, PlayerAccount account, CashierShift shift, Instrument target, string network, string? txReference, decimal cryptoAmount, decimal rate,
-        string currency, decimal tryEquivalent, CryptoPolicy policy, AuditContext audit, DateTimeOffset at)
+        string currency, decimal tryEquivalent, decimal referenceRate, CryptoPolicy policy, AuditContext audit, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(shift);
@@ -106,7 +106,7 @@ public sealed class CryptoPurchase
             return FinanceErrors.UnsupportedNetwork;
         }
 
-        var reference = txReference?.Trim();
+        var reference = NormalizeReference(txReference);
         if (string.IsNullOrEmpty(reference) || reference.Length > MaxReferenceLength)
         {
             return FinanceErrors.TxReferenceRequired;
@@ -126,6 +126,16 @@ public sealed class CryptoPurchase
         if (target is not (Instrument.Chips or Instrument.Plaque))
         {
             return FinanceErrors.InvalidInstrument;
+        }
+
+        if (referenceRate <= 0m)
+        {
+            return FinanceErrors.RateUnavailable;
+        }
+
+        if (!policy.IsRateWithinTolerance(rate, referenceRate))
+        {
+            return FinanceErrors.RateDeviation;
         }
 
         var amount = Convert(cryptoAmount, rate);
@@ -163,6 +173,9 @@ public sealed class CryptoPurchase
         return purchase;
     }
 
+    /// <summary>Tx referansı normalize edilir (kırp + büyük harf): hex hash'in iki yazımı aynı işlemdir; tek kayıt kuralı buna göre işler.</summary>
+    public static string? NormalizeReference(string? txReference) => txReference?.Trim().ToUpperInvariant();
+
     /// <summary>Karşılık tutarı: miktar × kur, 2 hane, aşağı yuvarlama. Geçersiz girdide 0.</summary>
     public static decimal Convert(decimal cryptoAmount, decimal rate) =>
         IsValidCrypto(cryptoAmount) && IsValidCrypto(rate) ? decimal.Round(cryptoAmount * rate, 2, MidpointRounding.ToZero) : 0m;
@@ -176,15 +189,15 @@ public sealed class CryptoPurchase
 
     public bool IsSameRequest(Guid playerId, Guid shiftId, Instrument target, string network, string? txReference, decimal cryptoAmount, decimal rate, string currency) =>
         PlayerId == playerId && ShiftId == shiftId && Target == target && string.Equals(Network, network?.Trim(), StringComparison.OrdinalIgnoreCase)
-        && string.Equals(TxReference, txReference?.Trim(), StringComparison.Ordinal) && CryptoAmount == cryptoAmount && Rate == rate
+        && string.Equals(TxReference, NormalizeReference(txReference), StringComparison.Ordinal) && CryptoAmount == cryptoAmount && Rate == rate
         && string.Equals(Currency, currency?.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Müdür kararı. Onayda tavan, çekmece ve TRY karşılığı (güncel kur) yeniden okunur; oyuncu kısıtı çağıran tarafından onaydan önce okunur.
+    /// Müdür kararı. Onayda tavan, çekmece, TRY karşılığı (güncel kur) ve istenen kurun referans (piyasa) kurundan sapması yeniden okunur; oyuncu kısıtı çağıran tarafından onaydan önce okunur.
     /// Onaylanırsa chip/plak defteri döner (reddedilirse null).
     /// </summary>
     public Result<PlayerAccountTransaction?> Decide(
-        PlayerAccount account, CashierShift? shift, bool approve, decimal currentTryEquivalent, CryptoPolicy policy, AuditContext audit, DateTimeOffset at)
+        PlayerAccount account, CashierShift? shift, bool approve, decimal currentTryEquivalent, decimal referenceRate, CryptoPolicy policy, AuditContext audit, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(policy);
@@ -211,6 +224,16 @@ public sealed class CryptoPurchase
             if (currentTryEquivalent <= 0m)
             {
                 return FinanceErrors.RateUnavailable;
+            }
+
+            if (referenceRate <= 0m)
+            {
+                return FinanceErrors.RateUnavailable;
+            }
+
+            if (!policy.IsRateWithinTolerance(Rate, referenceRate))
+            {
+                return FinanceErrors.RateDeviation;
             }
 
             if (shift is null || shift.Id != ShiftId || shift.TenantId != TenantId)

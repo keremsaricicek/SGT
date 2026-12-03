@@ -1,4 +1,4 @@
-using Sgt.BuildingBlocks;
+﻿using Sgt.BuildingBlocks;
 using Sgt.Modules.Finance.Domain;
 
 namespace Sgt.Modules.Finance.Tests;
@@ -182,10 +182,27 @@ public sealed class VaultOperationTests
         var give = VaultOperation.Request(Guid.NewGuid(), vault, shift, VaultOperationKind.DrawerReturn, [Line(Instrument.Cash, "TRY", 4_000m)], "İade", Policy, By(Maker), Now).Value;
         var competing = VaultOperation.Request(Guid.NewGuid(), vault, shift, VaultOperationKind.DrawerReturn, [Line(Instrument.Cash, "TRY", 7_000m)], "İade", Policy, By(Maker), Now).Value;
 
-        Assert.True(give.Decide(vault, shift, true, Policy, By(Checker), Now).IsSuccess);
+        // Çekmece sahibi (vardiya kasiyeri) onaylayan olarak bilgisi dahilindedir.
+        Assert.True(give.Decide(vault, shift, true, Policy, CashierShiftTests.Audit(), Now).IsSuccess);
         Assert.Equal(6_000m, shift.Balance(Instrument.Cash, "TRY"));
         Assert.Equal(4_000m, vault.Balance(Instrument.Cash, "TRY"));
-        Assert.Equal(FinanceErrors.InsufficientDrawer, competing.Decide(vault, shift, true, Policy, By(Checker), Now).Error);
+        Assert.Equal(FinanceErrors.InsufficientDrawer, competing.Decide(vault, shift, true, Policy, CashierShiftTests.Audit(), Now).Error);
+    }
+
+    [Fact]
+    public void Drawer_return_needs_the_shift_owner_as_requester_or_approver()
+    {
+        var vault = Vault.Empty(Tenant);
+        var shift = CashierShiftTests.OpenShift();
+        var byOthers = VaultOperation.Request(Guid.NewGuid(), vault, shift, VaultOperationKind.DrawerReturn, [Line(Instrument.Cash, "TRY", 1_000m)], "İade", Policy, By(Maker), Now).Value;
+        var byOwner = VaultOperation.Request(Guid.NewGuid(), vault, shift, VaultOperationKind.DrawerReturn, [Line(Instrument.Cash, "TRY", 1_000m)], "İade", Policy, CashierShiftTests.Audit(), Now).Value;
+
+        // İki yetkili kişi yeterli değil: çekmece sahibi bilgisi dışında değer çıkamaz (veri sağlığı/finans denetimi).
+        Assert.Equal(FinanceErrors.DrawerReturnNeedsOwner, byOthers.Decide(vault, shift, true, Policy, By(Checker), Now).Error);
+        Assert.True(byOthers.Decision.IsPending);
+        Assert.Equal(10_000m, shift.Balance(Instrument.Cash, "TRY"));
+        Assert.True(byOthers.Decide(vault, shift, false, Policy, By(Checker), Now).IsSuccess); // red serbest
+        Assert.True(byOwner.Decide(vault, shift, true, Policy, By(Checker), Now).IsSuccess); // sahip isteyen
     }
 
     [Fact]

@@ -15,7 +15,7 @@ public sealed record DecideMarkerCommand(TenantId TenantId, Guid MarkerId, bool 
 public sealed record RepayMarkerCommand(
     TenantId TenantId, Guid MarkerId, Guid RepaymentId, Guid ShiftId, Instrument Instrument, decimal Amount, AuditContext Audit);
 
-/// <summary>Saklanan geri ödeme kaydından kurulur; tekrar istekte yeniden hesaplama yoktur.</summary>
+/// <summary>Saklanan geri ödeme kaydından kurulur (Outstanding/Status ödeme anındaki değerdir); tekrar istekte yeniden hesaplama yoktur.</summary>
 public sealed record MarkerRepaymentResult(Guid MarkerId, Guid RepaymentId, Guid TransactionId, string Instrument, decimal Amount, decimal Outstanding, string Status);
 
 public sealed class RequestMarkerHandler(AccountSession session, IMarkerRepository markers, IShiftRepository shifts, IMarkerPolicyProvider policies, IClock clock)
@@ -112,7 +112,7 @@ public sealed class RepayMarkerHandler(AccountSession session, IMarkerRepository
         var existing = marker.FindRepayment(command.RepaymentId);
         if (existing is not null)
         {
-            return Marker.IsSameRepayment(existing, command.Instrument, command.Amount) ? Result(marker, existing) : FinanceErrors.DuplicateKeyMismatch;
+            return Marker.IsSameRepayment(existing, command.Instrument, command.Amount, command.ShiftId) ? Result(marker, existing) : FinanceErrors.DuplicateKeyMismatch;
         }
 
         if (await markers.RepaymentKeyUsed(command.TenantId, command.RepaymentId, ct))
@@ -144,5 +144,7 @@ public sealed class RepayMarkerHandler(AccountSession session, IMarkerRepository
     }
 
     private static MarkerRepaymentResult Result(Marker marker, MarkerRepayment repayment) =>
-        new(marker.Id, repayment.Id, repayment.TransactionId, repayment.Instrument.ToString(), repayment.Amount, marker.Outstanding, marker.Status.ToString());
+        new(
+            marker.Id, repayment.Id, repayment.TransactionId, repayment.Instrument.ToString(), repayment.Amount, repayment.OutstandingAfter,
+            repayment.OutstandingAfter == 0m ? nameof(MarkerStatus.Settled) : nameof(MarkerStatus.Open));
 }

@@ -184,6 +184,12 @@ public sealed class VaultOperation
                 return FinanceErrors.ShiftNotFound;
             }
 
+            // Çekmeceden değer çıkaran iade, çekmece sahibinin (vardiya kasiyeri) bilgisi dışında yapılamaz: sahip isteyen veya onaylayan olmalıdır.
+            if (Kind == VaultOperationKind.DrawerReturn && shift!.CashierId != RequestAudit.Actor && shift.CashierId != audit.Actor)
+            {
+                return FinanceErrors.DrawerReturnNeedsOwner;
+            }
+
             var plan = Plan(vault, shift, Kind, _lines);
             if (plan.IsFailure)
             {

@@ -39,6 +39,7 @@ public sealed partial class FinanceDbContext
             e.Property(m => m.Version).IsRowVersion();
             e.HasIndex(m => new { m.TenantId, m.RequestedAt, m.Id });
             e.HasIndex(m => new { m.TenantId, m.PlayerId, m.RequestedAt });
+            e.HasIndex(m => new { m.TenantId, m.ShiftId });
             e.HasIndex(m => new { m.TenantId, m.DueDate }).HasFilter("status = 'Approved' AND repaid_amount < amount");
             e.HasMany(m => m.Repayments).WithOne().HasForeignKey(r => new { r.TenantId, r.MarkerId });
         });
@@ -49,6 +50,7 @@ public sealed partial class FinanceDbContext
             {
                 t.HasCheckConstraint("ck_marker_repayments_amount", "amount > 0");
                 t.HasCheckConstraint("ck_marker_repayments_instrument", "instrument IN ('Cash','Chips')");
+                t.HasCheckConstraint("ck_marker_repayments_outstanding", "outstanding_after >= 0");
             });
             e.HasKey(r => new { r.TenantId, r.Id });
             e.Property(r => r.Id).ValueGeneratedNever();
@@ -56,7 +58,12 @@ public sealed partial class FinanceDbContext
             e.Property(r => r.Amount).HasPrecision(18, 2);
             e.Property(r => r.Terminal).HasMaxLength(100);
             e.Property(r => r.ReasonCode).HasMaxLength(50);
+            e.Property(r => r.OutstandingAfter).HasPrecision(18, 2);
             e.HasIndex(r => new { r.TenantId, r.MarkerId });
+            e.HasIndex(r => new { r.TenantId, r.ShiftId });
+            // Geri ödeme tek bir defter işlemine bağlıdır (UNIQUE) ve o işlem vardır (FK); tür/oyuncu/tutar eşleşmesini tetikleyici denetler.
+            e.HasIndex(r => new { r.TenantId, r.TransactionId }).IsUnique();
+            e.HasOne<PlayerAccountTransactionRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.TransactionId }).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<CryptoPurchaseRow>(e =>
@@ -70,7 +77,7 @@ public sealed partial class FinanceDbContext
                 t.HasCheckConstraint("ck_crypto_purchases_pending", "(status = 'Pending') = (decided_by IS NULL)");
                 t.HasCheckConstraint("ck_crypto_purchases_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
                 t.HasCheckConstraint("ck_crypto_purchases_transaction", "(status = 'Approved') = (transaction_id IS NOT NULL AND approved_try_equivalent IS NOT NULL)");
-                t.HasCheckConstraint("ck_crypto_purchases_reference", "tx_reference IS NULL OR length(tx_reference) BETWEEN 1 AND 100");
+                t.HasCheckConstraint("ck_crypto_purchases_reference", "tx_reference IS NULL OR (length(tx_reference) BETWEEN 1 AND 100 AND tx_reference = upper(btrim(tx_reference)))");
             });
             e.HasKey(p => new { p.TenantId, p.Id });
             e.Property(p => p.Id).ValueGeneratedNever();
@@ -92,6 +99,7 @@ public sealed partial class FinanceDbContext
             e.HasIndex(p => new { p.TenantId, p.Network, p.TxReference }).IsUnique().HasFilter("tx_reference IS NOT NULL");
             e.HasIndex(p => new { p.TenantId, p.RequestedAt, p.Id });
             e.HasIndex(p => new { p.TenantId, p.PlayerId, p.RequestedAt });
+            e.HasIndex(p => new { p.TenantId, p.ShiftId });
         });
     }
 }
@@ -163,6 +171,9 @@ internal sealed class MarkerRepaymentRow
 
     public decimal Amount { get; set; }
 
+    /// <summary>Ödeme anındaki kalan borç; tekrar istekte bu saklanan değer döner.</summary>
+    public decimal OutstandingAfter { get; set; }
+
     public Guid ShiftId { get; set; }
 
     public DateTimeOffset OccurredAt { get; set; }
@@ -190,7 +201,7 @@ internal sealed class CryptoPurchaseRow
 
     public string Network { get; set; } = string.Empty;
 
-    /// <summary>İşlem referansı; (tenant, ağ, referans) kısmi UNIQUE.</summary>
+    /// <summary>İşlem referansı: kırpılmış ve BÜYÜK HARF (kolon CHECK'i); (tenant, ağ, referans) kısmi UNIQUE.</summary>
     public string? TxReference { get; set; }
 
     public decimal CryptoAmount { get; set; }

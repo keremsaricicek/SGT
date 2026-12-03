@@ -1,4 +1,4 @@
-using Sgt.BuildingBlocks;
+﻿using Sgt.BuildingBlocks;
 using Sgt.Modules.Finance.Domain;
 
 namespace Sgt.Modules.Finance.Tests;
@@ -124,7 +124,7 @@ public sealed class MarkerTests
         Assert.Equal(FinanceErrors.MarkerNotOpen, pending.Repay(Guid.NewGuid(), account, shift, Instrument.Cash, 1m, Cashier(), Now).Error);
 
         var marker = Open(account, shift);
-        account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", -9_500m, PlayerAccountPolicy.Default, By(Manager), Now);
+        account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", -9_500m, PlayerAccountTests.Ample, PlayerAccountPolicy.Default, By(Manager), Now);
         Assert.Equal(FinanceErrors.AccountInsufficient, marker.Repay(Guid.NewGuid(), account, shift, Instrument.Chips, 600m, Cashier(), Now).Error);
         Assert.Equal(FinanceErrors.NotShiftOwner, marker.Repay(Guid.NewGuid(), account, shift, Instrument.Cash, 1m, By(Manager), Now).Error);
         Assert.Equal(10_000m, marker.Outstanding);

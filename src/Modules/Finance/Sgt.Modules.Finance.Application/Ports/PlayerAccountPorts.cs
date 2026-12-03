@@ -69,5 +69,15 @@ public interface IPlayerAccountQuery
     /// </summary>
     Task<AccountFlow> Flow(TenantId tenantId, Guid playerId, string currency, DateTimeOffset from, DateTimeOffset to, Guid? excludeId, CancellationToken ct);
 
+    /// <summary>
+    /// Mutabakat: [from, to) aralığında saklayıcı toplamları (her hareket dengeli olmalı) ve oyuncu bakiye satırlarının TÜM ZAMANLAR defter toplamıyla
+    /// eşitliği (bakiye tüm geçmişin türevidir; yalnız pencereyle karşılaştırmak yanlış fark üretir). Balanced ikisini de içerir.
+    /// </summary>
     Task<AccountReconciliation> Reconcile(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
+
+    /// <summary>Masanın para birimindeki chip stoğu: masa saklayıcısı defter satırlarının toplamı (masa eksiye düşemez kuralı için).</summary>
+    Task<decimal> TableChips(TenantId tenantId, string tableCode, string currency, CancellationToken ct);
+
+    /// <summary>Kullanıcının aralıkta girdiği el sonu kazançlarının toplamı (günlük işaretleme eşiği için).</summary>
+    Task<decimal> HandWinsBy(TenantId tenantId, UserId actor, string currency, DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
 }

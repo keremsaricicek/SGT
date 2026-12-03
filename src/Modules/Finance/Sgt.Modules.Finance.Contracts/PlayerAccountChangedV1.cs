@@ -6,7 +6,7 @@ public sealed record AccountLineDto(string Holder, string Instrument, string Cur
 
 /// <summary>
 /// Oyuncu hesabında istek, onay veya red oldu (Spec 017 KK12). Denetime düşer.
-/// Kind: BuyIn, PlaqueExchange, HandResult, CashOut, Discount. Change: Requested, Approved, Rejected.
+/// Kind: BuyIn, PlaqueExchange, HandResult, CashOut, Discount. Change: Requested, Approved, Rejected, Flagged (tamamlanmış işlem eşik aştığı için incelemeye işaretlendi; ör. el sonu günlük kazanç toplamı).
 /// Amount: HandResult'ta işaretli. DiscountPercent ve LossBase yalnız Discount'ta dolu (kullanılan oran ve net kayıp).
 /// Lines: onaylanınca yazılan defter satırları (istekte boş). Oyuncu kimliği vardır; ad ve kart bilgisi yoktur.
 /// </summary>

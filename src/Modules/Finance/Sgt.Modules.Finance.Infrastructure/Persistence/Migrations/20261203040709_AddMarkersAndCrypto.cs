@@ -60,7 +60,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     table.CheckConstraint("ck_crypto_purchases_currency", "currency IN ('TRY','EUR','GBP','USD')");
                     table.CheckConstraint("ck_crypto_purchases_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
                     table.CheckConstraint("ck_crypto_purchases_pending", "(status = 'Pending') = (decided_by IS NULL)");
-                    table.CheckConstraint("ck_crypto_purchases_reference", "tx_reference IS NULL OR length(tx_reference) BETWEEN 1 AND 100");
+                    table.CheckConstraint("ck_crypto_purchases_reference", "tx_reference IS NULL OR (length(tx_reference) BETWEEN 1 AND 100 AND tx_reference = upper(btrim(tx_reference)))");
                     table.CheckConstraint("ck_crypto_purchases_status", "status IN ('Pending','Approved','Rejected')");
                     table.CheckConstraint("ck_crypto_purchases_target", "target IN ('Chips','Plaque')");
                     table.CheckConstraint("ck_crypto_purchases_transaction", "(status = 'Approved') = (transaction_id IS NOT NULL AND approved_try_equivalent IS NOT NULL)");
@@ -119,6 +119,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     transaction_id = table.Column<Guid>(type: "uuid", nullable: false),
                     instrument = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
                     amount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    outstanding_after = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
                     shift_id = table.Column<Guid>(type: "uuid", nullable: false),
                     occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     actor = table.Column<Guid>(type: "uuid", nullable: false),
@@ -131,6 +132,14 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     table.PrimaryKey("pk_marker_repayments", x => new { x.tenant_id, x.id });
                     table.CheckConstraint("ck_marker_repayments_amount", "amount > 0");
                     table.CheckConstraint("ck_marker_repayments_instrument", "instrument IN ('Cash','Chips')");
+                    table.CheckConstraint("ck_marker_repayments_outstanding", "outstanding_after >= 0");
+                    table.ForeignKey(
+                        name: "fk_marker_repayments_player_account_transactions_tenant_id_tra",
+                        columns: x => new { x.tenant_id, x.transaction_id },
+                        principalSchema: "finance",
+                        principalTable: "player_account_transactions",
+                        principalColumns: new[] { "tenant_id", "id" },
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_marker_repayments_markers_tenant_id_marker_id",
                         columns: x => new { x.tenant_id, x.marker_id },
@@ -171,6 +180,32 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 schema: "finance",
                 table: "crypto_purchases",
                 columns: new[] { "tenant_id", "requested_at", "id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_crypto_purchases_tenant_id_shift_id",
+                schema: "finance",
+                table: "crypto_purchases",
+                columns: new[] { "tenant_id", "shift_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_marker_repayments_tenant_id_shift_id",
+                schema: "finance",
+                table: "marker_repayments",
+                columns: new[] { "tenant_id", "shift_id" });
+
+            // Bir defter işlemi en çok bir geri ödemeye bağlanır.
+            migrationBuilder.CreateIndex(
+                name: "ix_marker_repayments_tenant_id_transaction_id",
+                schema: "finance",
+                table: "marker_repayments",
+                columns: new[] { "tenant_id", "transaction_id" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_markers_tenant_id_shift_id",
+                schema: "finance",
+                table: "markers",
+                columns: new[] { "tenant_id", "shift_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_marker_repayments_tenant_id_marker_id",
@@ -291,7 +326,15 @@ BEGIN
           AND (m.status <> 'Approved' OR EXISTS (
                 SELECT 1 FROM finance.player_account_transactions t
                 WHERE t.tenant_id = v_tenant AND t.id = m.issue_transaction_id AND t.kind = 'MarkerIssue' AND t.player_id = m.player_id AND t.amount = m.amount))
-          AND (NOT EXISTS (SELECT 1 FROM finance.marker_repayments r WHERE r.tenant_id = v_tenant AND r.marker_id = v_marker) OR m.status = 'Approved')) THEN
+          AND (NOT EXISTS (SELECT 1 FROM finance.marker_repayments r WHERE r.tenant_id = v_tenant AND r.marker_id = v_marker) OR m.status = 'Approved')
+          -- Her geri ödeme, aynı oyuncunun MarkerRepayment defter işlemine (tür, tutar, araç, para birimi, vardiya) eşleşmelidir.
+          AND NOT EXISTS (
+                SELECT 1 FROM finance.marker_repayments r
+                WHERE r.tenant_id = v_tenant AND r.marker_id = v_marker
+                  AND NOT EXISTS (
+                        SELECT 1 FROM finance.player_account_transactions t
+                        WHERE t.tenant_id = r.tenant_id AND t.id = r.transaction_id AND t.kind = 'MarkerRepayment' AND t.player_id = m.player_id
+                          AND t.amount = r.amount AND t.instrument = r.instrument AND t.currency = m.currency AND t.shift_id = r.shift_id))) THEN
         RAISE EXCEPTION 'Marker tutarsız: geri ödeme toplamı, sayaç veya defter işlemi uyuşmuyor: %', v_marker;
     END IF;
     RETURN NULL;
@@ -325,15 +368,17 @@ FOR EACH ROW EXECUTE FUNCTION finance.check_crypto_purchase_transaction();");
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Geri alınamaz durum: marker/kripto kaydı veya bunların defter işlemleri varsa Down veri kaybettirir veya kind CHECK'ini ihlal eder (ADR-0007: değer kaydı silinmez).
             migrationBuilder.Sql(@"
-DROP TRIGGER IF EXISTS crypto_purchases_has_transaction ON finance.crypto_purchases;
-DROP TRIGGER IF EXISTS marker_repayments_consistency ON finance.marker_repayments;
-DROP TRIGGER IF EXISTS markers_consistency ON finance.markers;
-DROP FUNCTION IF EXISTS finance.check_crypto_purchase_transaction();
-DROP FUNCTION IF EXISTS finance.check_marker_consistency();
-DROP FUNCTION IF EXISTS finance.guard_crypto_purchase_update();
-DROP FUNCTION IF EXISTS finance.guard_marker_update();");
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM finance.markers) OR EXISTS (SELECT 1 FROM finance.crypto_purchases)
+       OR EXISTS (SELECT 1 FROM finance.player_account_transactions WHERE kind IN ('MarkerIssue','MarkerRepayment','CryptoPurchase')) THEN
+        RAISE EXCEPTION 'AddMarkersAndCrypto geri alınamaz: marker/kripto kayıtları veya defter işlemleri var (değer kaydı silinmez).';
+    END IF;
+END $$;");
 
+            // Önce tablolar (tetikleyicileri onlarla düşer), sonra işlevler.
             migrationBuilder.DropTable(
                 name: "crypto_purchases",
                 schema: "finance");
@@ -345,6 +390,12 @@ DROP FUNCTION IF EXISTS finance.guard_marker_update();");
             migrationBuilder.DropTable(
                 name: "markers",
                 schema: "finance");
+
+            migrationBuilder.Sql(@"
+DROP FUNCTION IF EXISTS finance.check_crypto_purchase_transaction();
+DROP FUNCTION IF EXISTS finance.check_marker_consistency();
+DROP FUNCTION IF EXISTS finance.guard_crypto_purchase_update();
+DROP FUNCTION IF EXISTS finance.guard_marker_update();");
 
             migrationBuilder.DropCheckConstraint(
                 name: "ck_player_account_transactions_kind",

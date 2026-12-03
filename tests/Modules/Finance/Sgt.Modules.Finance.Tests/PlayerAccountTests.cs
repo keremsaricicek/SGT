@@ -1,4 +1,4 @@
-using Sgt.BuildingBlocks;
+﻿using Sgt.BuildingBlocks;
 using Sgt.Modules.Finance.Domain;
 
 namespace Sgt.Modules.Finance.Tests;
@@ -6,6 +6,9 @@ namespace Sgt.Modules.Finance.Tests;
 /// <summary>Spec 017 (oyuncu hesabı) alan kuralları.</summary>
 public sealed class PlayerAccountTests
 {
+    /// <summary>Masada bol stok, günlük kazanç yok: el sonu testlerinin varsayılan bağlamı.</summary>
+    internal static readonly HandContext Ample = new(1_000_000m, 0m);
+
     private static readonly TenantId Tenant = CashierShiftTests.Tenant;
     private static readonly DateTimeOffset Now = CashierShiftTests.Now;
     private static readonly PlayerAccountPolicy Policy = PlayerAccountPolicy.Default;
@@ -94,13 +97,13 @@ public sealed class PlayerAccountTests
         account.BuyIn(Guid.NewGuid(), CashierShiftTests.OpenShift(), Instrument.Chips, "TRY", 1_000m, Policy, Cashier(), Now);
         var inspector = By(Maker);
 
-        var win = account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 250.50m, Policy, inspector, Now).Value;
-        var loss = account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", -300m, Policy, inspector, Now).Value;
+        var win = account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 250.50m, PlayerAccountTests.Ample, Policy, inspector, Now).Value;
+        var loss = account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", -300m, PlayerAccountTests.Ample, Policy, inspector, Now).Value;
 
         Assert.Equal(950.50m, account.Balance(Instrument.Chips, "TRY"));
-        Assert.Equal(FinanceErrors.AccountInsufficient, account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", -950.51m, Policy, inspector, Now).Error);
-        Assert.Equal(FinanceErrors.InvalidAmount, account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 0m, Policy, inspector, Now).Error);
-        Assert.Equal(FinanceErrors.TableRequired, account.RecordHand(Guid.NewGuid(), null, "TRY", 1m, Policy, inspector, Now).Error);
+        Assert.Equal(FinanceErrors.AccountInsufficient, account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", -950.51m, PlayerAccountTests.Ample, Policy, inspector, Now).Error);
+        Assert.Equal(FinanceErrors.InvalidAmount, account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 0m, PlayerAccountTests.Ample, Policy, inspector, Now).Error);
+        Assert.Equal(FinanceErrors.TableRequired, account.RecordHand(Guid.NewGuid(), null, "TRY", 1m, PlayerAccountTests.Ample, Policy, inspector, Now).Error);
         AssertBalanced(win);
         AssertBalanced(loss);
         Assert.DoesNotContain(win.Entries, e => e.Holder == AccountHolder.Drawer);
@@ -112,9 +115,9 @@ public sealed class PlayerAccountTests
         var shift = CashierShiftTests.OpenShift();
         var account = Account();
         account.BuyIn(Guid.NewGuid(), shift, Instrument.Chips, "TRY", 3_000m, Policy, Cashier(), Now);
-        account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 2_000m, Policy, By(Maker), Now);
+        account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 2_000m, PlayerAccountTests.Ample, Policy, By(Maker), Now);
 
-        var tx = account.CashOut(Guid.NewGuid(), shift, Instrument.Chips, "TRY", 5_000m, Policy, Cashier(), Now).Value;
+        var tx = account.CashOut(Guid.NewGuid(), shift, Instrument.Chips, "TRY", 5_000m, 0m, Policy, Cashier(), Now).Value;
 
         Assert.Equal(0m, account.Balance(Instrument.Chips, "TRY"));
         Assert.Equal(8_000m, shift.Balance(Instrument.Cash, "TRY")); // 10.000 + 3.000 − 5.000
@@ -127,11 +130,11 @@ public sealed class PlayerAccountTests
     {
         var shift = CashierShiftTests.OpenShift();
         var account = Account();
-        account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 20_000m, Policy, By(Maker), Now);
+        account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 20_000m, PlayerAccountTests.Ample, Policy, By(Maker), Now);
 
-        Assert.Equal(FinanceErrors.InsufficientDrawer, account.CashOut(Guid.NewGuid(), shift, Instrument.Chips, "TRY", 20_000m, Policy, Cashier(), Now).Error);
-        Assert.Equal(FinanceErrors.AccountInsufficient, account.CashOut(Guid.NewGuid(), shift, Instrument.Chips, "TRY", 20_000.01m, Policy, Cashier(), Now).Error);
-        Assert.Equal(FinanceErrors.AccountInsufficient, account.CashOut(Guid.NewGuid(), shift, Instrument.Plaque, "TRY", 1m, Policy, Cashier(), Now).Error);
+        Assert.Equal(FinanceErrors.InsufficientDrawer, account.CashOut(Guid.NewGuid(), shift, Instrument.Chips, "TRY", 20_000m, 0m, Policy, Cashier(), Now).Error);
+        Assert.Equal(FinanceErrors.AccountInsufficient, account.CashOut(Guid.NewGuid(), shift, Instrument.Chips, "TRY", 20_000.01m, 0m, Policy, Cashier(), Now).Error);
+        Assert.Equal(FinanceErrors.AccountInsufficient, account.CashOut(Guid.NewGuid(), shift, Instrument.Plaque, "TRY", 1m, 0m, Policy, Cashier(), Now).Error);
         Assert.Equal(20_000m, account.Balance(Instrument.Chips, "TRY"));
         Assert.Equal(10_000m, shift.Balance(Instrument.Cash, "TRY"));
     }
@@ -153,7 +156,7 @@ public sealed class PlayerAccountTests
         Assert.Equal(30m, request.DiscountPercent);
         Assert.Equal(FourEyesDecision.AlreadyDecided, account.DecideDiscount(request, true, loss, 0m, Policy, By(Checker), Now).Error);
 
-        var cashOut = account.CashOut(Guid.NewGuid(), shift, Instrument.Cash, "TRY", 3_000m, Policy, Cashier(), Now).Value;
+        var cashOut = account.CashOut(Guid.NewGuid(), shift, Instrument.Cash, "TRY", 3_000m, 0m, Policy, Cashier(), Now).Value;
         Assert.Equal(0m, account.Balance(Instrument.Cash, "TRY"));
         Assert.Equal(7_000m, shift.Balance(Instrument.Cash, "TRY"));
         AssertBalanced(cashOut);
@@ -200,7 +203,7 @@ public sealed class PlayerAccountTests
     public void Net_loss_subtracts_what_is_still_on_the_table_and_is_never_negative()
     {
         var account = Account();
-        account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 4_000m, Policy, By(Maker), Now);
+        account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", 4_000m, PlayerAccountTests.Ample, Policy, By(Maker), Now);
 
         Assert.Equal(6_000m, account.NetLoss(10_000m, "TRY"));
         Assert.Equal(0m, account.NetLoss(3_000m, "TRY"));
@@ -213,7 +216,7 @@ public sealed class PlayerAccountTests
         var tight = Policy with { SingleOperationCeiling = new Dictionary<string, decimal> { ["TRY"] = 1_000m } };
 
         Assert.Equal(FinanceErrors.AmountAboveCeiling, account.BuyIn(Guid.NewGuid(), CashierShiftTests.OpenShift(), Instrument.Chips, "TRY", 1_000.01m, tight, Cashier(), Now).Error);
-        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", -1_000.01m, tight, By(Maker), Now).Error);
+        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", -1_000.01m, PlayerAccountTests.Ample, tight, By(Maker), Now).Error);
         Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RequestDiscount(Guid.NewGuid(), "TRY", 1_001m, "x", 100_000m, 0m, tight, By(Maker), Now).Error);
         Assert.Equal(FinanceErrors.AmountAboveCeiling, account.BuyIn(Guid.NewGuid(), CashierShiftTests.OpenShift(), Instrument.Chips, "EUR", 1m, tight, Cashier(), Now).Error);
     }
@@ -243,9 +246,9 @@ public sealed class PlayerAccountTests
             var result = (i % 4) switch
             {
                 0 => account.BuyIn(Guid.NewGuid(), shift, Instrument.Chips, "TRY", amount, Policy, Cashier(), Now),
-                1 => account.RecordHand(Guid.NewGuid(), "T1", "TRY", rng.Next(0, 2) == 0 ? amount : -amount, Policy, By(Maker), Now),
-                2 => account.CashOut(Guid.NewGuid(), shift, Instrument.Chips, "TRY", amount, Policy, Cashier(), Now),
-                _ => account.RecordHand(Guid.NewGuid(), "T2", "TRY", amount, Policy, By(Maker), Now),
+                1 => account.RecordHand(Guid.NewGuid(), "T1", "TRY", rng.Next(0, 2) == 0 ? amount : -amount, PlayerAccountTests.Ample, Policy, By(Maker), Now),
+                2 => account.CashOut(Guid.NewGuid(), shift, Instrument.Chips, "TRY", amount, 0m, Policy, Cashier(), Now),
+                _ => account.RecordHand(Guid.NewGuid(), "T2", "TRY", amount, PlayerAccountTests.Ample, Policy, By(Maker), Now),
             };
             if (result.IsSuccess)
             {

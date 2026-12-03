@@ -34,6 +34,29 @@ public sealed class TryValuation(IExchangeRateQuery rates, IClock clock)
         var rate = await rates.RateAt(tenantId, c, Now, ct);
         return rate is null || rate.Buy <= 0m ? FinanceErrors.RateUnavailable : decimal.Round(amount * rate.Buy, 2, MidpointRounding.ToZero);
     }
+
+    /// <summary>
+    /// Ağın referans (piyasa) kuru, <paramref name="currency"/> cinsinden: tesis ayarındaki TRY referansı, TRY dışı para biriminde kur tablosunun alış kuruyla çevrilir.
+    /// Referans veya kur yoksa 0 döner (çağıran reddeder; güvenli varsayılan).
+    /// </summary>
+    public async Task<decimal> ReferenceRate(TenantId tenantId, CryptoPolicy policy, string network, string currency, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        var reference = policy.ReferenceRateTry(network?.Trim().ToUpperInvariant() ?? string.Empty);
+        var c = currency?.Trim().ToUpperInvariant() ?? string.Empty;
+        if (reference is null || !SupportedCurrencies.IsSupported(c))
+        {
+            return 0m;
+        }
+
+        if (c == SupportedCurrencies.Base)
+        {
+            return reference.Value;
+        }
+
+        var rate = await rates.RateAt(tenantId, c, Now, ct);
+        return rate is null || rate.Buy <= 0m ? 0m : decimal.Round(reference.Value / rate.Buy, CryptoPurchase.CryptoDecimals, MidpointRounding.ToZero);
+    }
 }
 
 public sealed class RequestCryptoPurchaseHandler(
@@ -64,7 +87,7 @@ public sealed class RequestCryptoPurchaseHandler(
         }
 
         var network = command.Network?.Trim().ToUpperInvariant() ?? string.Empty;
-        var reference = command.TxReference?.Trim() ?? string.Empty;
+        var reference = CryptoPurchase.NormalizeReference(command.TxReference) ?? string.Empty;
         if (reference.Length > 0 && reference.Length <= CryptoPurchase.MaxReferenceLength && await purchases.ReferenceExists(command.TenantId, network, reference, ct))
         {
             return FinanceErrors.DuplicateCryptoReference;
@@ -77,9 +100,11 @@ public sealed class RequestCryptoPurchaseHandler(
             return tryEquivalent.Error;
         }
 
+        var policy = await policies.Get(command.TenantId, ct);
+        var referenceRate = await valuation.ReferenceRate(command.TenantId, policy, network, command.Currency, ct);
         var purchase = CryptoPurchase.Request(
             command.RequestId, account.Value, shift, command.Target, command.Network!, command.TxReference, command.CryptoAmount, command.Rate, command.Currency,
-            tryEquivalent.Value, await policies.Get(command.TenantId, ct), command.Audit, valuation.Now);
+            tryEquivalent.Value, referenceRate, policy, command.Audit, valuation.Now);
         if (purchase.IsFailure)
         {
             return purchase.Error;
@@ -91,7 +116,7 @@ public sealed class RequestCryptoPurchaseHandler(
     }
 }
 
-/// <summary>Müdür kararı (KK6). Onayda oyuncu kısıtı, tavan, çekmece ve güncel TRY karşılığı yeniden okunur; red serbesttir.</summary>
+/// <summary>Müdür kararı (KK6). Onayda oyuncu kısıtı, tavan, çekmece, güncel TRY karşılığı ve kurun referans kurdan sapması yeniden okunur; red serbesttir.</summary>
 public sealed class DecideCryptoPurchaseHandler(
     AccountSession session, ICryptoPurchaseRepository purchases, IShiftRepository shifts, ICryptoPolicyProvider policies, TryValuation valuation)
     : ICommandHandler<DecideCryptoPurchaseCommand>
@@ -118,7 +143,9 @@ public sealed class DecideCryptoPurchaseHandler(
             return current.Error;
         }
 
-        var decided = purchase.Decide(account.Value, shift, command.Approve, current.Value, await policies.Get(command.TenantId, ct), command.Audit, valuation.Now);
+        var policy = await policies.Get(command.TenantId, ct);
+        var referenceRate = command.Approve ? await valuation.ReferenceRate(command.TenantId, policy, purchase.Network, purchase.Currency, ct) : 0m;
+        var decided = purchase.Decide(account.Value, shift, command.Approve, current.Value, referenceRate, policy, command.Audit, valuation.Now);
         if (decided.IsFailure)
         {
             return decided;

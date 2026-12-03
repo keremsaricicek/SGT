@@ -70,6 +70,7 @@ public static class FinanceInfrastructureModule
         services.AddScoped<IMarkerRepository, MarkerRepository>();
         services.AddScoped<IMarkerPolicyProvider, DefaultMarkerPolicyProvider>();
         services.AddScoped<IMarkerQuery, MarkerQuery>();
+        services.AddScoped<IMarkerExposureQuery, MarkerExposureQuery>();
         services.AddScoped<ICommandHandler<RequestMarkerCommand, Guid>, RequestMarkerHandler>();
         services.AddScoped<ICommandHandler<DecideMarkerCommand>, DecideMarkerHandler>();
         services.AddScoped<ICommandHandler<RepayMarkerCommand, MarkerRepaymentResult>, RepayMarkerHandler>();

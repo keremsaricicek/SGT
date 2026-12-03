@@ -96,10 +96,14 @@ public sealed class PlayerAccount
         ]);
     }
 
-    /// <summary>El sonucu (inspector): işaretli tutar; kazanç hesabı artırır, kayıp azaltır (KK3).</summary>
+    /// <summary>
+    /// El sonucu (inspector): işaretli tutar; kazanç hesabı artırır, kayıp azaltır (KK3). Kazanç masa stoğunu aşamaz (masa eksiye düşmez);
+    /// kullanıcının günlük kazanç toplamı eşiğe ulaşırsa işlem engellenmez, "Flagged" olayıyla işaretlenir.
+    /// </summary>
     public Result<PlayerAccountTransaction> RecordHand(
-        Guid id, string? tableCode, string currency, decimal delta, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
+        Guid id, string? tableCode, string currency, decimal delta, HandContext context, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
     {
+        ArgumentNullException.ThrowIfNull(context);
         var table = NormalizeTable(tableCode);
         var valid = Validate(currency, Math.Abs(delta), policy);
         if (table is null)
@@ -113,16 +117,32 @@ public sealed class PlayerAccount
         }
 
         var c = valid.Value;
-        return Post(id, AccountTransactionKind.HandResult, Instrument.Chips, c, delta, null, table, audit, at,
+        if (delta > 0m && context.TableChips < delta)
+        {
+            return FinanceErrors.TableInsufficient;
+        }
+
+        var posted = Post(id, AccountTransactionKind.HandResult, Instrument.Chips, c, delta, null, table, audit, at,
         [
             new(AccountHolder.Player, null, null, Instrument.Chips, c, delta),
             new(AccountHolder.Table, null, table, Instrument.Chips, c, -delta),
         ]);
+        if (posted.IsSuccess && delta > 0m && policy.IsHandWinFlagged(c, context.ActorWinsToday + delta))
+        {
+            posted.Value.Flag($"HandResult günlük kazanç toplamı eşiğe ulaştı: {context.ActorWinsToday + delta} {c}", audit, at);
+        }
+
+        return posted;
     }
 
-    /// <summary>Oyuncu hesabındaki değeri nakde çevirir (KK4). Chip/plak çekmeceye döner; nakit çekmeceden çıkar.</summary>
+    /// <summary>
+    /// Oyuncu hesabındaki değeri nakde çevirir (KK4). Chip/plak çekmeceye döner; nakit çekmeceden çıkar.
+    /// openMarkerDebt: oyuncunun bu para birimindeki açık marker borcu. Marker chip'i borç kapanmadan nakde çevrilemez:
+    /// chip/plak çıkışından sonra kalan chip+plak, açık borçtan az olamaz (borç chip/plak geri ödemesiyle düşer, o zaman kilit de küçülür).
+    /// </summary>
     public Result<PlayerAccountTransaction> CashOut(
-        Guid id, CashierShift shift, Instrument source, string currency, decimal amount, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
+        Guid id, CashierShift shift, Instrument source, string currency, decimal amount, decimal openMarkerDebt, PlayerAccountPolicy policy, AuditContext audit,
+        DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(shift);
         if (!Enum.IsDefined(source))
@@ -137,6 +157,11 @@ public sealed class PlayerAccount
         }
 
         var c = valid.Value;
+        if (source != Instrument.Cash && openMarkerDebt > 0m && Balance(Instrument.Chips, c) + Balance(Instrument.Plaque, c) - amount < openMarkerDebt)
+        {
+            return FinanceErrors.MarkerChipsLocked;
+        }
+
         var entries = new List<AccountLedgerEntry> { new(AccountHolder.Player, null, null, source, c, -amount) };
         entries.Add(source == Instrument.Cash
             ? new(AccountHolder.House, null, null, Instrument.Cash, c, amount)

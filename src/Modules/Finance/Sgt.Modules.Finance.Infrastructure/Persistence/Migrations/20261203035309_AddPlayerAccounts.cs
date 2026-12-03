@@ -143,6 +143,29 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 table: "player_ledger_entries",
                 columns: new[] { "tenant_id", "transaction_id" });
 
+            migrationBuilder.CreateIndex(
+                name: "ix_player_account_transactions_tenant_id_shift_id",
+                schema: "finance",
+                table: "player_account_transactions",
+                columns: new[] { "tenant_id", "shift_id" },
+                filter: "shift_id IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_player_account_transactions_tenant_id_requested_by_requeste",
+                schema: "finance",
+                table: "player_account_transactions",
+                columns: new[] { "tenant_id", "requested_by", "requested_at" },
+                filter: "kind = 'HandResult'");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_player_ledger_entries_tenant_id_table_code_currency",
+                schema: "finance",
+                table: "player_ledger_entries",
+                columns: new[] { "tenant_id", "table_code", "currency" },
+                filter: "holder = 'Table'");
+
+            // Vardiya-tesis denetimi FK yerine tetikleyiciyle yapılır (cashier_shifts tesis anahtarlı bileşik PK taşımaz) ve yalnız INSERT'te çalışır:
+            // vardiya satırı silinmez/başka tesise taşınmaz varsayımına dayanır; bozulursa tetikleyici UPDATE'e de genişletilmelidir.
             // Oyuncu hesabı değer kayıtları değiştirilemez; defter araç/para birimi bazında dengelidir; onaylı işlemin satırı vardır;
             // başlıkta karardan sonra hiçbir alan değişmez (Spec 017 KK9). Genel reddetme işlevi AddVault'tan gelir.
             migrationBuilder.Sql(@"
@@ -216,19 +239,33 @@ $$ LANGUAGE plpgsql;
 
 CREATE CONSTRAINT TRIGGER player_account_transactions_has_entries AFTER INSERT OR UPDATE ON finance.player_account_transactions
 DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION finance.check_player_account_transaction_has_entries();");
+FOR EACH ROW EXECUTE FUNCTION finance.check_player_account_transaction_has_entries();
+
+-- Masa eksiye düşemez (el sonu kazancı): kazanç satırı yazan işlemde masanın chip stoğu commit'te eksi olamaz. Aynı masaya eşzamanlı iki kazanç
+-- birbirini görsün diye masa başına danışma kilidi alınır (kilit commit'e kadar tutulur; ikinci işlem birincinin satırlarını görerek kontrol eder).
+CREATE FUNCTION finance.check_table_stock() RETURNS trigger AS $$
+BEGIN
+    IF NEW.kind = 'HandResult' AND NEW.amount > 0 THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended(NEW.tenant_id::text || ':' || NEW.table_code || ':' || NEW.currency, 0));
+        IF (SELECT COALESCE(SUM(e.amount), 0) FROM finance.player_ledger_entries e
+            WHERE e.tenant_id = NEW.tenant_id AND e.holder = 'Table' AND e.table_code = NEW.table_code
+              AND e.instrument = 'Chips' AND e.currency = NEW.currency) < 0 THEN
+            RAISE EXCEPTION 'Masa % eksiye düşemez: el sonu kazancı masa stoğunu aşıyor (%)', NEW.table_code, NEW.id;
+        END IF;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE CONSTRAINT TRIGGER player_account_transactions_table_stock AFTER INSERT ON finance.player_account_transactions
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION finance.check_table_stock();");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql(@"
-DROP TRIGGER IF EXISTS player_account_transactions_has_entries ON finance.player_account_transactions;
-DROP TRIGGER IF EXISTS player_ledger_entries_balanced ON finance.player_ledger_entries;
-DROP FUNCTION IF EXISTS finance.check_player_account_transaction_has_entries();
-DROP FUNCTION IF EXISTS finance.check_player_ledger_balanced();
-DROP FUNCTION IF EXISTS finance.check_player_account_shift();
-DROP FUNCTION IF EXISTS finance.guard_player_account_transaction_update();");
+            // Önce tablolar (tetikleyicileri onlarla düşer), sonra işlevler.
             migrationBuilder.DropTable(
                 name: "player_account_balances",
                 schema: "finance");
@@ -240,6 +277,13 @@ DROP FUNCTION IF EXISTS finance.guard_player_account_transaction_update();");
             migrationBuilder.DropTable(
                 name: "player_account_transactions",
                 schema: "finance");
+
+            migrationBuilder.Sql(@"
+DROP FUNCTION IF EXISTS finance.check_table_stock();
+DROP FUNCTION IF EXISTS finance.check_player_account_transaction_has_entries();
+DROP FUNCTION IF EXISTS finance.check_player_ledger_balanced();
+DROP FUNCTION IF EXISTS finance.check_player_account_shift();
+DROP FUNCTION IF EXISTS finance.guard_player_account_transaction_update();");
         }
     }
 }

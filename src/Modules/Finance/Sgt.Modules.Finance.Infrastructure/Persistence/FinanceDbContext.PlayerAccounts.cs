@@ -60,6 +60,8 @@ public sealed partial class FinanceDbContext
             e.Property(o => o.Version).IsRowVersion();
             e.HasIndex(o => new { o.TenantId, o.PlayerId, o.RequestedAt, o.Id });
             e.HasIndex(o => new { o.TenantId, o.PlayerId, o.Currency, o.RequestedAt });
+            e.HasIndex(o => new { o.TenantId, o.ShiftId }).HasFilter("shift_id IS NOT NULL");
+            e.HasIndex(o => new { o.TenantId, o.RequestedBy, o.RequestedAt }).HasFilter("kind = 'HandResult'");
             e.HasMany(o => o.Entries).WithOne().HasForeignKey(l => new { l.TenantId, l.TransactionId });
         });
 
@@ -84,6 +86,7 @@ public sealed partial class FinanceDbContext
             e.HasIndex(l => new { l.TenantId, l.ShiftId }).HasFilter("shift_id IS NOT NULL");
             e.HasIndex(l => new { l.TenantId, l.OccurredAt });
             e.HasIndex(l => new { l.TenantId, l.TransactionId });
+            e.HasIndex(l => new { l.TenantId, l.TableCode, l.Currency }).HasFilter("holder = 'Table'");
         });
     }
 }

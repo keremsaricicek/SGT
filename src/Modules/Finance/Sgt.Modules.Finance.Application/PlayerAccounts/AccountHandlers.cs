@@ -36,9 +36,9 @@ public sealed class BuyInHandler(PlayerAccountOperation operation, IShiftReposit
 
 /// <summary>
 /// Hesaptaki değeri nakde çevirir (Spec 017 KK4). Kısıtlı oyuncu için istisnadır: mevcut bakiye nakde çevrilebilir,
-/// yeni değer verilmez.
+/// yeni değer verilmez. Açık marker borcu kadar chip/plak, borç kapanmadan nakde çevrilemez (marker chip'i kilidi).
 /// </summary>
-public sealed class CashOutHandler(PlayerAccountOperation operation, IShiftRepository shifts, IClock clock)
+public sealed class CashOutHandler(PlayerAccountOperation operation, IShiftRepository shifts, IMarkerExposureQuery markers, IClock clock)
     : ICommandHandler<CageAccountCommand, AccountTransactionResult>
 {
     public Task<Result<AccountTransactionResult>> Handle(CageAccountCommand command, CancellationToken ct)
@@ -48,9 +48,13 @@ public sealed class CashOutHandler(PlayerAccountOperation operation, IShiftRepos
         return operation.Run(command.TenantId, command.RequestId, command.PlayerId, shape, valueGiving: false, async (account, policy) =>
         {
             var shift = await shifts.Get(command.TenantId, command.ShiftId, ct);
-            return shift is null
-                ? FinanceErrors.ShiftNotFound
-                : account.CashOut(command.RequestId, shift, command.Instrument, command.Currency, command.Amount, policy, command.Audit, clock.UtcNow);
+            if (shift is null)
+            {
+                return FinanceErrors.ShiftNotFound;
+            }
+
+            var debt = command.Instrument == Instrument.Cash ? 0m : await markers.OpenDebt(command.TenantId, command.PlayerId, command.Currency.Trim().ToUpperInvariant(), ct);
+            return account.CashOut(command.RequestId, shift, command.Instrument, command.Currency, command.Amount, debt, policy, command.Audit, clock.UtcNow);
         }, ct);
     }
 }
@@ -70,16 +74,30 @@ public sealed class ExchangePlaqueHandler(PlayerAccountOperation operation, IClo
 
 /// <summary>
 /// Inspector el sonu girişi (Spec 017 KK3). Kazanç değer verir (kısıtlı oyuncuda engelli); kayıp, olmuş bir oyunun
-/// hesaba işlenmesidir ve serbesttir.
+/// hesaba işlenmesidir ve serbesttir. Dört göz YOKTUR (sahip kararı: inspector el sonu tek dokunuş; sahibe sorulacak, bkz. docs/kararlar.md);
+/// kazançta masa stoğu okunur (masa eksiye düşemez) ve kullanıcının iş günü kazanç toplamı eşiğe ulaşırsa işlem "Flagged" olayıyla işaretlenir.
 /// </summary>
-public sealed class RecordHandHandler(PlayerAccountOperation operation, IClock clock)
+public sealed class RecordHandHandler(PlayerAccountOperation operation, IPlayerAccountQuery query, IClock clock)
     : ICommandHandler<RecordHandCommand, AccountTransactionResult>
 {
     public Task<Result<AccountTransactionResult>> Handle(RecordHandCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
         var shape = new AccountRequestShape(AccountTransactionKind.HandResult, Instrument.Chips, command.Currency, command.Delta, null, command.TableCode);
-        return operation.Run(command.TenantId, command.RequestId, command.PlayerId, shape, valueGiving: command.Delta > 0m, (account, policy) =>
-            Task.FromResult(account.RecordHand(command.RequestId, command.TableCode, command.Currency, command.Delta, policy, command.Audit, clock.UtcNow)), ct);
+        return operation.Run(command.TenantId, command.RequestId, command.PlayerId, shape, valueGiving: command.Delta > 0m, async (account, policy) =>
+        {
+            var table = command.TableCode?.Trim().ToUpperInvariant() ?? string.Empty;
+            var currency = (command.Currency ?? string.Empty).Trim().ToUpperInvariant();
+            var context = new HandContext(0m, 0m);
+            if (command.Delta > 0m && table.Length > 0)
+            {
+                var day = BusinessDay.For(clock.LocalToday());
+                context = new HandContext(
+                    await query.TableChips(command.TenantId, table, currency, ct),
+                    await query.HandWinsBy(command.TenantId, command.Audit.Actor, currency, day.Start, day.End, ct));
+            }
+
+            return account.RecordHand(command.RequestId, command.TableCode, currency, command.Delta, context, policy, command.Audit, clock.UtcNow);
+        }, ct);
     }
 }

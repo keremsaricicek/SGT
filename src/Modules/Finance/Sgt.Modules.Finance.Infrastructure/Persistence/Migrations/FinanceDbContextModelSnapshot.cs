@@ -420,6 +420,9 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_crypto_purchases");
 
+                    b.HasIndex("TenantId", "ShiftId")
+                        .HasDatabaseName("ix_crypto_purchases_tenant_id_shift_id");
+
                     b.HasIndex("TenantId", "Network", "TxReference")
                         .IsUnique()
                         .HasDatabaseName("ix_crypto_purchases_tenant_id_network_tx_reference")
@@ -441,7 +444,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_crypto_purchases_pending", "(status = 'Pending') = (decided_by IS NULL)");
 
-                            t.HasCheckConstraint("ck_crypto_purchases_reference", "tx_reference IS NULL OR length(tx_reference) BETWEEN 1 AND 100");
+                            t.HasCheckConstraint("ck_crypto_purchases_reference", "tx_reference IS NULL OR (length(tx_reference) BETWEEN 1 AND 100 AND tx_reference = upper(btrim(tx_reference)))");
 
                             t.HasCheckConstraint("ck_crypto_purchases_status", "status IN ('Pending','Approved','Rejected')");
 
@@ -530,6 +533,11 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
+                    b.Property<decimal>("OutstandingAfter")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("outstanding_after");
+
                     b.Property<string>("ReasonCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -556,11 +564,20 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "MarkerId")
                         .HasDatabaseName("ix_marker_repayments_tenant_id_marker_id");
 
+                    b.HasIndex("TenantId", "ShiftId")
+                        .HasDatabaseName("ix_marker_repayments_tenant_id_shift_id");
+
+                    b.HasIndex("TenantId", "TransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_marker_repayments_tenant_id_transaction_id");
+
                     b.ToTable("marker_repayments", "finance", t =>
                         {
                             t.HasCheckConstraint("ck_marker_repayments_amount", "amount > 0");
 
                             t.HasCheckConstraint("ck_marker_repayments_instrument", "instrument IN ('Cash','Chips')");
+
+                            t.HasCheckConstraint("ck_marker_repayments_outstanding", "outstanding_after >= 0");
                         });
                 });
 
@@ -679,6 +696,9 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "DueDate")
                         .HasDatabaseName("ix_markers_tenant_id_due_date")
                         .HasFilter("status = 'Approved' AND repaid_amount < amount");
+
+                    b.HasIndex("TenantId", "ShiftId")
+                        .HasDatabaseName("ix_markers_tenant_id_shift_id");
 
                     b.HasIndex("TenantId", "PlayerId", "RequestedAt")
                         .HasDatabaseName("ix_markers_tenant_id_player_id_requested_at");
@@ -901,6 +921,14 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_player_account_transactions");
 
+                    b.HasIndex("TenantId", "ShiftId")
+                        .HasDatabaseName("ix_player_account_transactions_tenant_id_shift_id")
+                        .HasFilter("shift_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "RequestedBy", "RequestedAt")
+                        .HasDatabaseName("ix_player_account_transactions_tenant_id_requested_by_requeste")
+                        .HasFilter("kind = 'HandResult'");
+
                     b.HasIndex("TenantId", "PlayerId", "Currency", "RequestedAt")
                         .HasDatabaseName("ix_player_account_transactions_tenant_id_player_id_currency_re");
 
@@ -994,6 +1022,10 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "TransactionId")
                         .HasDatabaseName("ix_player_ledger_entries_tenant_id_transaction_id");
+
+                    b.HasIndex("TenantId", "TableCode", "Currency")
+                        .HasDatabaseName("ix_player_ledger_entries_tenant_id_table_code_currency")
+                        .HasFilter("holder = 'Table'");
 
                     b.ToTable("player_ledger_entries", "finance", t =>
                         {
@@ -1344,8 +1376,9 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_vault_operations");
 
-                    b.HasIndex("ShiftId")
-                        .HasDatabaseName("ix_vault_operations_shift_id");
+                    b.HasIndex("TenantId", "ShiftId")
+                        .HasDatabaseName("ix_vault_operations_tenant_id_shift_id")
+                        .HasFilter("shift_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "RequestedAt", "Id")
                         .HasDatabaseName("ix_vault_operations_tenant_id_requested_at_id");
@@ -1405,6 +1438,13 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_marker_repayments_markers_tenant_id_marker_id");
+
+                    b.HasOne("Sgt.Modules.Finance.Infrastructure.Persistence.PlayerAccountTransactionRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_marker_repayments_player_account_transactions_tenant_id_tra");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.OpeningAmountRow", b =>

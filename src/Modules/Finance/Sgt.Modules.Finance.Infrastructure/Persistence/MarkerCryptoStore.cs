@@ -42,7 +42,7 @@ internal static class MarkerMapping
                 : null,
             r.IssueTransactionId,
             r.Repayments.OrderBy(p => p.OccurredAt).ThenBy(p => p.Id).Select(p => new MarkerRepayment(
-                p.Id, p.TransactionId, Enum.Parse<Instrument>(p.Instrument), p.Amount, p.ShiftId, Audit(p.Actor, p.Terminal, p.ReasonCode, p.CorrelationId), p.OccurredAt)));
+                p.Id, p.TransactionId, Enum.Parse<Instrument>(p.Instrument), p.Amount, p.OutstandingAfter, p.ShiftId, Audit(p.Actor, p.Terminal, p.ReasonCode, p.CorrelationId), p.OccurredAt)));
 
     /// <summary>Başlığı yazar; geri ödeme satırları yalnız yeni eklenenler için (append-only).</summary>
     public static void CopyTo(Marker m, MarkerRow row)
@@ -71,7 +71,7 @@ internal static class MarkerMapping
         row.RepaymentsCount = m.Repayments.Count;
         row.Repayments.AddRange(m.NewRepayments.Select(p => new MarkerRepaymentRow
         {
-            TenantId = m.TenantId.Value, Id = p.Id, MarkerId = m.Id, TransactionId = p.TransactionId, Instrument = p.Instrument.ToString(), Amount = p.Amount,
+            TenantId = m.TenantId.Value, Id = p.Id, MarkerId = m.Id, TransactionId = p.TransactionId, Instrument = p.Instrument.ToString(), Amount = p.Amount, OutstandingAfter = p.OutstandingAfter,
             ShiftId = p.ShiftId, OccurredAt = p.OccurredAt, Actor = p.Audit.Actor.Value, Terminal = p.Audit.Terminal, ReasonCode = p.Audit.Reason.Value,
             CorrelationId = p.Audit.CorrelationId,
         }));
@@ -86,6 +86,14 @@ internal sealed class DefaultMarkerPolicyProvider : IMarkerPolicyProvider
 {
     // Tesis ayarı yönetimi sonraki spec'te; o zamana dek güvenli varsayılan.
     public Task<MarkerPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(MarkerPolicy.Default);
+}
+
+internal sealed class MarkerExposureQuery(FinanceDbContext db) : IMarkerExposureQuery
+{
+    public async Task<decimal> OpenDebt(TenantId tenantId, Guid playerId, string currency, CancellationToken ct) =>
+        await db.Markers.AsNoTracking()
+            .Where(m => m.TenantId == tenantId.Value && m.PlayerId == playerId && m.Currency == currency && m.Status == nameof(DecisionStatus.Approved))
+            .SumAsync(m => (decimal?)(m.Amount - m.RepaidAmount), ct) ?? 0m;
 }
 
 internal sealed class MarkerQuery(FinanceDbContext db) : IMarkerQuery

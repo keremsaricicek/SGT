@@ -369,6 +369,8 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
             request.ClearPendingChanges();
         }
 
+        // Sayım onayı bakiyeyi değiştirmez ama "beklenen" bakiyeyi okur: kasa satırları dokunulur (xmin), eşzamanlı hareket varsa çakışma → 409, bayat fark yazılmaz.
+        var touchVault = tracked.Operations.Keys.Any(o => o.Kind == VaultOperationKind.Count && o.PendingChanges.Any(c => c.Kind == VaultChangeKind.Approved));
         foreach (var (operation, existing) in tracked.Operations.ToList())
         {
             var row = existing ?? db.VaultOperations.Add(new VaultOperationRow()).Entity;
@@ -452,6 +454,14 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
                 else
                 {
                     row.Amount = amount;
+                }
+            }
+
+            if (touchVault)
+            {
+                foreach (var row in rows.Where(r => db.Entry(r).State != EntityState.Added))
+                {
+                    db.Entry(row).State = EntityState.Modified;
                 }
             }
         }

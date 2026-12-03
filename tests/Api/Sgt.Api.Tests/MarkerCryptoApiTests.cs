@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using Npgsql;
 using Sgt.BuildingBlocks;
@@ -160,9 +160,9 @@ public sealed class MarkerCryptoApiTests(ApiFactory api) : IClassFixture<ApiFact
         Assert.Equal(HttpStatusCode.NoContent, approved.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, twice.StatusCode);
         var item = Assert.Single(list!.Items);
-        Assert.Equal(20_000m, item.Amount);
-        Assert.Equal(20_000m, item.ApprovedTryEquivalent);
-        Assert.Contains((await staff.Cashier.GetFromJsonAsync<PlayerAccountView>($"/api/v1/player-accounts/{player}"))!.Balances, b => b.Instrument == "Chips" && b.Amount == 20_000m);
+        Assert.Equal(30_000m, item.Amount);
+        Assert.Equal(30_000m, item.ApprovedTryEquivalent);
+        Assert.Contains((await staff.Cashier.GetFromJsonAsync<PlayerAccountView>($"/api/v1/player-accounts/{player}"))!.Balances, b => b.Instrument == "Chips" && b.Amount == 30_000m);
 
         // Kısıtlı oyuncu: istek açılamaz; bekleyen kayıt onaylanamaz ama reddedilebilir.
         var pending = (await (await Crypto(staff.Cashier, other, shiftId, $"TX-{Guid.NewGuid():N}")).Content.ReadFromJsonAsync<IdResponse>())!.Id;
@@ -176,10 +176,10 @@ public sealed class MarkerCryptoApiTests(ApiFactory api) : IClassFixture<ApiFact
         Assert.Equal(HttpStatusCode.NoContent, rejectFree.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await staff.Cashier.GetAsync("/api/v1/crypto-purchases?status=Nope")).StatusCode);
 
-        // Kripto alımı net kayıp tabanında buy-in sayılır: 20.000 giriş, oyuncu hepsini kaybederse discount istenebilir.
-        await staff.Inspector.PostAsJsonAsync($"/api/v1/player-accounts/{player}/hands", new { requestId = Guid.NewGuid(), tableCode = "BJ-9", currency = "TRY", delta = -20_000m, reasonCode = "HAND" });
-        var discount = await staff.Cashier.PostAsJsonAsync($"/api/v1/player-accounts/{player}/discounts", new { requestId = Guid.NewGuid(), currency = "TRY", amount = 6_000m, note = "Kayıp iadesi", reasonCode = "DISCOUNT" });
-        var tooMuch = await staff.Cashier.PostAsJsonAsync($"/api/v1/player-accounts/{player}/discounts", new { requestId = Guid.NewGuid(), currency = "TRY", amount = 6_000.01m, note = "Kayıp iadesi", reasonCode = "DISCOUNT" });
+        // Kripto alımı net kayıp tabanında buy-in sayılır: 30.000 giriş, oyuncu hepsini kaybederse discount istenebilir.
+        await staff.Inspector.PostAsJsonAsync($"/api/v1/player-accounts/{player}/hands", new { requestId = Guid.NewGuid(), tableCode = "BJ-9", currency = "TRY", delta = -30_000m, reasonCode = "HAND" });
+        var discount = await staff.Cashier.PostAsJsonAsync($"/api/v1/player-accounts/{player}/discounts", new { requestId = Guid.NewGuid(), currency = "TRY", amount = 9_000m, note = "Kayıp iadesi", reasonCode = "DISCOUNT" });
+        var tooMuch = await staff.Cashier.PostAsJsonAsync($"/api/v1/player-accounts/{player}/discounts", new { requestId = Guid.NewGuid(), currency = "TRY", amount = 9_000.01m, note = "Kayıp iadesi", reasonCode = "DISCOUNT" });
         Assert.Equal(HttpStatusCode.Created, discount.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, tooMuch.StatusCode);
     }
@@ -197,7 +197,7 @@ public sealed class MarkerCryptoApiTests(ApiFactory api) : IClassFixture<ApiFact
         Assert.Equal(1, results.Count(r => r.StatusCode == HttpStatusCode.Created));
         Assert.All(results.Where(r => r.StatusCode != HttpStatusCode.Created), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
         await using var connection = await Open();
-        Assert.Equal(1L, await Scalar(connection, $"SELECT count(*) FROM finance.crypto_purchases WHERE tx_reference = '{reference}'"));
+        Assert.Equal(1L, await Scalar(connection, $"SELECT count(*) FROM finance.crypto_purchases WHERE tx_reference = '{reference.ToUpperInvariant()}'"));
     }
 
     [Fact]
@@ -250,10 +250,10 @@ public sealed class MarkerCryptoApiTests(ApiFactory api) : IClassFixture<ApiFact
         await cashier.PostAsJsonAsync($"/api/v1/markers/{markerId}/repayments", new { repaymentId = repaymentId ?? Guid.NewGuid(), shiftId, instrument, amount, reasonCode = "REPAY" });
 
     private static async Task<HttpResponseMessage> Crypto(
-        HttpClient cashier, Guid player, Guid shiftId, string reference, string network = "BTC", string currency = "TRY", decimal cryptoAmount = 0.01m, Guid? requestId = null) =>
+        HttpClient cashier, Guid player, Guid shiftId, string reference, string network = "BTC", string currency = "TRY", decimal cryptoAmount = 0.01m, Guid? requestId = null, decimal? rate = null) =>
         await cashier.PostAsJsonAsync("/api/v1/crypto-purchases", new
         {
-            requestId = requestId ?? Guid.NewGuid(), playerId = player, shiftId, target = "Chips", network, txReference = reference, cryptoAmount, rate = 2_000_000m, currency, reasonCode = "CRYPTO",
+            requestId = requestId ?? Guid.NewGuid(), playerId = player, shiftId, target = "Chips", network, txReference = reference, cryptoAmount, rate = rate ?? (network == "ETH" ? 120_000m : 3_000_000m), currency, reasonCode = "CRYPTO",
         });
 
     private async Task<(HttpClient Cashier, HttpClient Inspector, HttpClient Manager)> Staff()

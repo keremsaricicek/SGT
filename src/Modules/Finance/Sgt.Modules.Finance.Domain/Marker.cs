@@ -21,8 +21,9 @@ public enum MarkerChangeKind
 /// <summary>Denetime düşecek marker olayı. RepaymentAmount yalnız Repaid'de; OutstandingAfter o andaki kalan borçtur.</summary>
 public sealed record MarkerChange(Guid Id, MarkerChangeKind Kind, decimal? RepaymentAmount, decimal OutstandingAfter, AuditContext Audit, DateTimeOffset OccurredAt);
 
-/// <summary>Geri ödeme kaydı (append-only). Id istemcinin idempotency anahtarıdır.</summary>
-public sealed record MarkerRepayment(Guid Id, Guid TransactionId, Instrument Instrument, decimal Amount, Guid ShiftId, AuditContext Audit, DateTimeOffset OccurredAt);
+/// <summary>Geri ödeme kaydı (append-only). Id istemcinin idempotency anahtarıdır; OutstandingAfter ödeme anındaki kalan borçtur (tekrar istekte bu döner).</summary>
+public sealed record MarkerRepayment(
+    Guid Id, Guid TransactionId, Instrument Instrument, decimal Amount, decimal OutstandingAfter, Guid ShiftId, AuditContext Audit, DateTimeOffset OccurredAt);
 
 /// <summary>
 /// Marker (Spec 018): oyuncuya vadeli kredi (chip). Kasiyer ister, müdür dört gözle onaylar; onayda chip çekmeceden oyuncu hesabına geçer.
@@ -177,8 +178,8 @@ public sealed class Marker
         PlayerId == playerId && ShiftId == shiftId && string.Equals(Currency, currency?.Trim(), StringComparison.OrdinalIgnoreCase) && Amount == amount
         && DueDate == dueDate && string.Equals(Note, note?.Trim(), StringComparison.Ordinal);
 
-    public static bool IsSameRepayment(MarkerRepayment existing, Instrument instrument, decimal amount) =>
-        existing.Instrument == instrument && existing.Amount == amount;
+    public static bool IsSameRepayment(MarkerRepayment existing, Instrument instrument, decimal amount, Guid shiftId) =>
+        existing.Instrument == instrument && existing.Amount == amount && existing.ShiftId == shiftId;
 
     public MarkerRepayment? FindRepayment(Guid repaymentId) => _repayments.SingleOrDefault(r => r.Id == repaymentId);
 
@@ -292,7 +293,7 @@ public sealed class Marker
             return posted;
         }
 
-        var repayment = new MarkerRepayment(repaymentId, txId, instrument, amount, shift.Id, audit, at);
+        var repayment = new MarkerRepayment(repaymentId, txId, instrument, amount, Outstanding - amount, shift.Id, audit, at);
         _repayments.Add(repayment);
         _newRepayments.Add(repayment);
         Record(MarkerChangeKind.Repaid, amount, audit, at);

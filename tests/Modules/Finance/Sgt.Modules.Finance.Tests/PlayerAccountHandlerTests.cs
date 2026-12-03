@@ -1,4 +1,4 @@
-using Sgt.BuildingBlocks;
+﻿using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Contracts;
 using Sgt.Modules.Finance.Application.Ports;
 using Sgt.Modules.Finance.Application.PlayerAccounts;
@@ -17,6 +17,7 @@ public sealed class PlayerAccountHandlerTests
     private readonly Shifts _shifts = new();
     private readonly Players _players = new();
     private readonly Query _query = new();
+    private readonly Exposure _exposure = new();
     private readonly Uow _uow = new();
     private readonly CashierShift _shift = CashierShiftTests.OpenShift();
 
@@ -33,11 +34,11 @@ public sealed class PlayerAccountHandlerTests
             new CageAccountCommand(Tenant, id, player ?? PlayerId, shift ?? _shift.Id, Instrument.Chips, "TRY", amount, Cashier()), default);
 
     private Task<Result<AccountTransactionResult>> CashOut(Guid id, decimal amount, Instrument source = Instrument.Chips) =>
-        new CashOutHandler(Operation(), _shifts, new Clock()).Handle(
+        new CashOutHandler(Operation(), _shifts, _exposure, new Clock()).Handle(
             new CageAccountCommand(Tenant, id, PlayerId, _shift.Id, source, "TRY", amount, Cashier()), default);
 
     private Task<Result<AccountTransactionResult>> Hand(decimal delta) =>
-        new RecordHandHandler(Operation(), new Clock()).Handle(new RecordHandCommand(Tenant, Guid.NewGuid(), PlayerId, "BJ-1", "TRY", delta, By(Maker)), default);
+        new RecordHandHandler(Operation(), _query, new Clock()).Handle(new RecordHandCommand(Tenant, Guid.NewGuid(), PlayerId, "BJ-1", "TRY", delta, By(Maker)), default);
 
     private Task<Result<Guid>> RequestDiscount(Guid id, decimal amount) =>
         new RequestDiscountHandler(_repo, _query, _players, new Policy(), _uow, new Clock()).Handle(
@@ -45,6 +46,46 @@ public sealed class PlayerAccountHandlerTests
 
     private Task<Result> Decide(Guid id, bool approve, UserId by) =>
         new DecideDiscountHandler(_repo, _query, _players, new Policy(), _uow, new Clock()).Handle(new DecideDiscountCommand(Tenant, id, approve, By(by)), default);
+
+    [Fact]
+    public async Task Hand_win_cannot_exceed_the_table_stock_and_a_loss_is_always_allowed()
+    {
+        await BuyIn(Guid.NewGuid(), 1_000m);
+        _query.TableStock = 400m;
+
+        Assert.Equal(FinanceErrors.TableInsufficient, (await Hand(400.01m)).Error);
+        Assert.True((await Hand(400m)).IsSuccess);
+        _query.TableStock = 0m;
+        Assert.True((await Hand(-100m)).IsSuccess);
+        Assert.Equal(By(Maker).Actor, _query.LastActor);
+        Assert.Equal(2, _repo.Transactions.Count(t => t.Kind == AccountTransactionKind.HandResult));
+    }
+
+    [Fact]
+    public async Task Hand_win_is_flagged_when_the_actors_daily_total_reaches_the_threshold_but_is_not_blocked()
+    {
+        _query.ActorWins = 9_999_000m;
+        var below = await Hand(500m);
+        var reached = await Hand(1_000m);
+        var loss = await Hand(-1_000m);
+
+        Assert.True(below.IsSuccess && reached.IsSuccess && loss.IsSuccess);
+        var kinds = _repo.Transactions.Where(t => t.Kind == AccountTransactionKind.HandResult).Select(t => t.PendingChanges.Any(c => c.Kind == AccountChangeKind.Flagged)).ToList();
+        Assert.Equal([false, true, false], kinds);
+    }
+
+    [Fact]
+    public async Task Marker_chips_cannot_be_cashed_out_before_the_debt_is_closed()
+    {
+        await BuyIn(Guid.NewGuid(), 12_000m);
+        _exposure.Debt = 10_000m;
+
+        Assert.Equal(FinanceErrors.MarkerChipsLocked, (await CashOut(Guid.NewGuid(), 2_000.01m)).Error);
+        Assert.True((await CashOut(Guid.NewGuid(), 2_000m)).IsSuccess);
+        Assert.Equal(FinanceErrors.MarkerChipsLocked, (await CashOut(Guid.NewGuid(), 1m)).Error);
+        _exposure.Debt = 0m;
+        Assert.True((await CashOut(Guid.NewGuid(), 1m)).IsSuccess);
+    }
 
     [Fact]
     public async Task KK8_same_request_id_returns_the_stored_result_and_a_different_content_is_a_mismatch()
@@ -216,8 +257,29 @@ public sealed class PlayerAccountHandlerTests
         public Task<PlayerAccountPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(PlayerAccountPolicy.Default);
     }
 
+    private sealed class Exposure : IMarkerExposureQuery
+    {
+        public decimal Debt { get; set; }
+
+        public Task<decimal> OpenDebt(TenantId tenantId, Guid playerId, string currency, CancellationToken ct) => Task.FromResult(Debt);
+    }
+
     private sealed class Query : IPlayerAccountQuery
     {
+        public decimal TableStock { get; set; } = 1_000_000m;
+
+        public decimal ActorWins { get; set; }
+
+        public UserId? LastActor { get; private set; }
+
+        public Task<decimal> TableChips(TenantId tenantId, string tableCode, string currency, CancellationToken ct) => Task.FromResult(TableStock);
+
+        public Task<decimal> HandWinsBy(TenantId tenantId, UserId actor, string currency, DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
+        {
+            LastActor = actor;
+            return Task.FromResult(ActorWins);
+        }
+
         public decimal NetFlowValue { get; set; }
 
         public decimal Discounted { get; set; }

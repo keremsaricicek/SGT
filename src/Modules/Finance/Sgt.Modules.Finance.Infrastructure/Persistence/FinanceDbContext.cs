@@ -145,7 +145,7 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
             e.Property(o => o.Version).IsRowVersion();
             e.HasIndex(o => new { o.TenantId, o.RequestedAt, o.Id });
             e.HasIndex(o => new { o.TenantId, o.Status, o.RequestedAt });
-            e.HasIndex(o => o.ShiftId);
+            e.HasIndex(o => new { o.TenantId, o.ShiftId }).HasFilter("shift_id IS NOT NULL");
             e.HasMany(o => o.Lines).WithOne().HasForeignKey(l => new { l.TenantId, l.OperationId });
             e.HasMany(o => o.Entries).WithOne().HasForeignKey(l => new { l.TenantId, l.OperationId });
             e.HasMany(o => o.CountResults).WithOne().HasForeignKey(l => new { l.TenantId, l.OperationId });

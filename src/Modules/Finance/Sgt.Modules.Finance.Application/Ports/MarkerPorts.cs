@@ -14,6 +14,12 @@ public interface IMarkerRepository
     void Add(Marker marker);
 }
 
+/// <summary>Oyuncunun açık marker borcu (cash-out kilidi için): onaylı marker anaparası − geri ödemeler, para birimi bazında.</summary>
+public interface IMarkerExposureQuery
+{
+    Task<decimal> OpenDebt(TenantId tenantId, Guid playerId, string currency, CancellationToken ct);
+}
+
 /// <summary>Marker tesis politikası (tavan, azami vade); varsayılanı güvenlidir.</summary>
 public interface IMarkerPolicyProvider
 {

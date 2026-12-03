@@ -29,6 +29,8 @@ public enum AccountChangeKind
     Requested,
     Approved,
     Rejected,
+    /// <summary>İşlem tamamlandı ama bir eşiği aştığı için incelenmek üzere işaretlendi (ör. el sonu günlük kazanç toplamı).</summary>
+    Flagged,
 }
 
 /// <summary>Oyuncu hesabı defter satırı; işaretli tutar. ShiftId yalnız Drawer, TableCode yalnız Table satırında doludur.</summary>
@@ -194,6 +196,9 @@ public sealed class PlayerAccountTransaction
         Record(approve ? AccountChangeKind.Approved : AccountChangeKind.Rejected, audit, at);
         return Result.Success();
     }
+
+    internal void Flag(string detail, AuditContext audit, DateTimeOffset at) =>
+        _pending.Add(new AccountChange(Guid.NewGuid(), AccountChangeKind.Flagged, detail, audit, at));
 
     public void ClearPendingChanges() => _pending.Clear();
 

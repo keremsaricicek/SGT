@@ -142,10 +142,12 @@ internal sealed class PlayerAccountQuery(FinanceDbContext db) : IPlayerAccountQu
     {
         var window = db.PlayerTransactions.AsNoTracking()
             .Where(t => t.TenantId == tenantId.Value && t.PlayerId == playerId && t.Currency == currency && t.RequestedAt >= from && t.RequestedAt < to);
+        // Buy-in/cash-out akışı yalnız onaylı işlemleri sayar (Pending/Rejected akışı şişirmez veya azaltmaz); discount'ta bekleyen de sayılır.
+        var approved = nameof(DecisionStatus.Approved);
         // Kripto alımı da oyuncunun kendi parasıyla girişidir (buy-in sayılır); marker kredidir ve sayılmaz.
-        var buyIns = await window.Where(t => t.Kind == nameof(AccountTransactionKind.BuyIn) || t.Kind == nameof(AccountTransactionKind.CryptoPurchase)).SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
+        var buyIns = await window.Where(t => t.Status == approved && (t.Kind == nameof(AccountTransactionKind.BuyIn) || t.Kind == nameof(AccountTransactionKind.CryptoPurchase))).SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
         var cashOuts = await window
-            .Where(t => t.Kind == nameof(AccountTransactionKind.CashOut) && t.Instrument != nameof(Instrument.Cash))
+            .Where(t => t.Status == approved && t.Kind == nameof(AccountTransactionKind.CashOut) && t.Instrument != nameof(Instrument.Cash))
             .SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
         var discounts = await window
             .Where(t => t.Kind == nameof(AccountTransactionKind.Discount) && t.Status != nameof(DecisionStatus.Rejected) && (excludeId == null || t.Id != excludeId))
@@ -166,7 +168,17 @@ internal sealed class PlayerAccountQuery(FinanceDbContext db) : IPlayerAccountQu
             .GroupBy(b => new { b.Instrument, b.Currency })
             .Select(g => new AccountBalanceView(g.Key.Instrument, g.Key.Currency, g.Sum(b => b.Amount)))
             .ToListAsync(ct);
+        // Bakiye tüm geçmişin türevidir: pencere başı bakiyesi saklanmadığından bakiye satırları pencereyle değil, TÜM ZAMANLAR oyuncu defter toplamıyla karşılaştırılır.
+        var allTime = await db.Set<PlayerLedgerEntryRow>().AsNoTracking()
+            .Where(e => e.TenantId == tenantId.Value && e.Holder == nameof(AccountHolder.Player))
+            .GroupBy(e => new { e.Instrument, e.Currency })
+            .Select(g => new { g.Key.Instrument, g.Key.Currency, Total = g.Sum(e => e.Amount) })
+            .ToListAsync(ct);
         await transaction.CommitAsync(ct);
+
+        var balancesMatchLedger =
+            allTime.Where(l => l.Total != 0m).All(l => balances.Any(b => b.Instrument == l.Instrument && b.Currency == l.Currency && b.Amount == l.Total))
+            && balances.All(b => allTime.Any(l => l.Instrument == b.Instrument && l.Currency == b.Currency && l.Total == b.Amount));
 
         var lines = sums.GroupBy(s => (s.Instrument, s.Currency))
             .OrderBy(g => g.Key.Instrument, StringComparer.Ordinal).ThenBy(g => g.Key.Currency, StringComparer.Ordinal)
@@ -178,6 +190,18 @@ internal sealed class PlayerAccountQuery(FinanceDbContext db) : IPlayerAccountQu
                     Total(AccountHolder.Outside), Total(AccountHolder.House));
             })
             .ToList();
-        return new AccountReconciliation(from, to, lines, balances.OrderBy(b => b.Instrument, StringComparer.Ordinal).ThenBy(b => b.Currency, StringComparer.Ordinal).ToList(), lines.All(l => l.Difference == 0m));
+        return new AccountReconciliation(from, to, lines, balances.OrderBy(b => b.Instrument, StringComparer.Ordinal).ThenBy(b => b.Currency, StringComparer.Ordinal).ToList(), lines.All(l => l.Difference == 0m) && balancesMatchLedger);
     }
+
+    public async Task<decimal> TableChips(TenantId tenantId, string tableCode, string currency, CancellationToken ct) =>
+        await db.Set<PlayerLedgerEntryRow>().AsNoTracking()
+            .Where(e => e.TenantId == tenantId.Value && e.Holder == nameof(AccountHolder.Table) && e.TableCode == tableCode
+                && e.Instrument == nameof(Instrument.Chips) && e.Currency == currency)
+            .SumAsync(e => (decimal?)e.Amount, ct) ?? 0m;
+
+    public async Task<decimal> HandWinsBy(TenantId tenantId, UserId actor, string currency, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
+        await db.PlayerTransactions.AsNoTracking()
+            .Where(t => t.TenantId == tenantId.Value && t.RequestedBy == actor.Value && t.Kind == nameof(AccountTransactionKind.HandResult)
+                && t.Currency == currency && t.Amount > 0 && t.RequestedAt >= from && t.RequestedAt < to)
+            .SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
 }

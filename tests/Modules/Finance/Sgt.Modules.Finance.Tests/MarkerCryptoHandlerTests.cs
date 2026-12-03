@@ -1,4 +1,4 @@
-using Sgt.BuildingBlocks;
+﻿using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Contracts;
 using Sgt.Modules.Configuration.Contracts;
 using Sgt.Modules.Finance.Application.Crypto;
@@ -25,6 +25,7 @@ public sealed class MarkerCryptoHandlerTests
     private readonly Uow _uow = new();
     private readonly Rates _rates = new();
     private readonly Clock _clock = new();
+    private CryptoPolicy _policy = CryptoPolicy.Default;
     private readonly CashierShift _shift = CashierShiftTests.OpenShift();
 
     public MarkerCryptoHandlerTests() => _shifts.Items.Add(_shift);
@@ -42,15 +43,15 @@ public sealed class MarkerCryptoHandlerTests
     private Task<Result> DecideMarker(Guid id, bool approve, UserId by) =>
         new DecideMarkerHandler(Session(), _markers, _shifts, new MarkerPolicies(), _clock).Handle(new DecideMarkerCommand(Tenant, id, approve, By(by)), default);
 
-    private Task<Result<MarkerRepaymentResult>> Repay(Guid markerId, Guid repaymentId, decimal amount, Instrument instrument = Instrument.Cash) =>
-        new RepayMarkerHandler(Session(), _markers, _shifts, _clock).Handle(new RepayMarkerCommand(Tenant, markerId, repaymentId, _shift.Id, instrument, amount, Cashier()), default);
+    private Task<Result<MarkerRepaymentResult>> Repay(Guid markerId, Guid repaymentId, decimal amount, Instrument instrument = Instrument.Cash, Guid? shiftId = null) =>
+        new RepayMarkerHandler(Session(), _markers, _shifts, _clock).Handle(new RepayMarkerCommand(Tenant, markerId, repaymentId, shiftId ?? _shift.Id, instrument, amount, Cashier()), default);
 
-    private Task<Result<Guid>> RequestCrypto(Guid id, string reference = "TX-1", string currency = "TRY", decimal crypto = 0.01m, decimal rate = 1_000_000m) =>
-        new RequestCryptoPurchaseHandler(Session(), _purchases, _shifts, new CryptoPolicies(), new TryValuation(_rates, _clock))
+    private Task<Result<Guid>> RequestCrypto(Guid id, string reference = "TX-1", string currency = "TRY", decimal crypto = 0.01m, decimal rate = 3_000_000m) =>
+        new RequestCryptoPurchaseHandler(Session(), _purchases, _shifts, new CryptoPolicies(_policy), new TryValuation(_rates, _clock))
             .Handle(new RequestCryptoPurchaseCommand(Tenant, id, PlayerId, _shift.Id, Instrument.Chips, "btc", reference, crypto, rate, currency, Cashier()), default);
 
     private Task<Result> DecideCrypto(Guid id, bool approve, UserId by) =>
-        new DecideCryptoPurchaseHandler(Session(), _purchases, _shifts, new CryptoPolicies(), new TryValuation(_rates, _clock))
+        new DecideCryptoPurchaseHandler(Session(), _purchases, _shifts, new CryptoPolicies(_policy), new TryValuation(_rates, _clock))
             .Handle(new DecideCryptoPurchaseCommand(Tenant, id, approve, By(by)), default);
 
     [Fact]
@@ -122,6 +123,56 @@ public sealed class MarkerCryptoHandlerTests
     }
 
     [Fact]
+    public async Task Repeated_repayment_returns_the_stored_outstanding_and_status_and_a_different_shift_is_a_mismatch()
+    {
+        var id = Guid.NewGuid();
+        await RequestMarker(id, 1_000m);
+        await DecideMarker(id, true, Manager);
+        var first = Guid.NewGuid();
+        var one = await Repay(id, first, 400m);
+        var two = await Repay(id, Guid.NewGuid(), 600m);
+        var again = await Repay(id, first, 400m);
+        var otherShift = await Repay(id, first, 400m, shiftId: Guid.NewGuid());
+
+        Assert.Equal(600m, one.Value.Outstanding);
+        Assert.Equal("Open", one.Value.Status);
+        Assert.Equal(0m, two.Value.Outstanding);
+        Assert.Equal("Settled", two.Value.Status);
+        Assert.Equal(600m, again.Value.Outstanding); // marker şimdi kapanmış olsa da ilk cevap saklanan değerdir
+        Assert.Equal("Open", again.Value.Status);
+        Assert.Equal(FinanceErrors.DuplicateKeyMismatch, otherShift.Error);
+    }
+
+    [Fact]
+    public async Task Crypto_rate_must_stay_within_the_reference_rate_at_request_and_at_approval()
+    {
+        // Piyasa ~3.000.000 iken 90.000.000 girilmesi (finans denetimi bulgu 1).
+        Assert.Equal(FinanceErrors.RateDeviation, (await RequestCrypto(Guid.NewGuid(), "TX-A", rate: 90_000_000m, crypto: 0.001m)).Error);
+        var id = Guid.NewGuid();
+        Assert.True((await RequestCrypto(id, "TX-B", rate: 3_100_000m)).IsSuccess);
+
+        // Onay anında referans (piyasa) kuru değişti: onay reddedilir, kayıt beklemede kalır, hesaba chip girmez.
+        _policy = _policy with { ReferenceRatesTry = new Dictionary<string, decimal> { ["BTC"] = 2_000_000m } };
+        Assert.Equal(FinanceErrors.RateDeviation, (await DecideCrypto(id, true, Manager)).Error);
+        Assert.True(_purchases.Items.Single().Decision.IsPending);
+        Assert.Equal(0m, (await _accounts.GetAccount(Tenant, PlayerId, default)).Balance(Instrument.Chips, "TRY"));
+        Assert.True((await DecideCrypto(id, false, Manager)).IsSuccess); // red her zaman serbest
+
+        _policy = CryptoPolicy.Default;
+        var id2 = Guid.NewGuid();
+        Assert.True((await RequestCrypto(id2, "TX-C", rate: 3_100_000m)).IsSuccess);
+        Assert.True((await DecideCrypto(id2, true, Manager)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Crypto_reference_is_normalized_so_a_different_case_is_a_duplicate()
+    {
+        Assert.True((await RequestCrypto(Guid.NewGuid(), "tx-abc")).IsSuccess);
+        Assert.Equal("TX-ABC", _purchases.Items.Single().TxReference);
+        Assert.Equal(FinanceErrors.DuplicateCryptoReference, (await RequestCrypto(Guid.NewGuid(), "  TX-aBc ")).Error);
+    }
+
+    [Fact]
     public async Task KK5_crypto_request_rejects_duplicate_network_reference_and_restricted_player_and_missing_rate()
     {
         var id = Guid.NewGuid();
@@ -132,7 +183,7 @@ public sealed class MarkerCryptoHandlerTests
         Assert.Equal(FinanceErrors.RateUnavailable, (await RequestCrypto(Guid.NewGuid(), "TX-2", "EUR")).Error);
         _rates.Buy = 40m;
         // Kur bulundu; çekmecede EUR chip yok, bu yüzden kuru geçen istek çekmece kontrolünde durur.
-        Assert.Equal(FinanceErrors.InsufficientDrawer, (await RequestCrypto(Guid.NewGuid(), "TX-2", "EUR", 0.01m, 1_000m)).Error);
+        Assert.Equal(FinanceErrors.InsufficientDrawer, (await RequestCrypto(Guid.NewGuid(), "TX-2", "EUR", 0.01m, 75_000m)).Error);
         Assert.Equal(400m, (await new TryValuation(_rates, _clock).ToTry(Tenant, "EUR", 10m, default)).Value);
         _players.Restricted = true;
         Assert.Equal(FinanceErrors.PlayerRestricted, (await RequestCrypto(Guid.NewGuid(), "TX-3")).Error);
@@ -148,11 +199,11 @@ public sealed class MarkerCryptoHandlerTests
         Assert.Equal(FinanceErrors.PlayerRestricted, (await DecideCrypto(id, true, Manager)).Error);
         _players.Restricted = false;
 
-        Assert.Equal(FourEyesDecision.SameUser, (await new DecideCryptoPurchaseHandler(Session(), _purchases, _shifts, new CryptoPolicies(), new TryValuation(_rates, _clock))
+        Assert.Equal(FourEyesDecision.SameUser, (await new DecideCryptoPurchaseHandler(Session(), _purchases, _shifts, new CryptoPolicies(_policy), new TryValuation(_rates, _clock))
             .Handle(new DecideCryptoPurchaseCommand(Tenant, id, true, Cashier()), default)).Error);
         Assert.True((await DecideCrypto(id, true, Manager)).IsSuccess);
-        Assert.Equal(10_000m, (await _accounts.GetAccount(Tenant, PlayerId, default)).Balance(Instrument.Chips, "TRY"));
-        Assert.Equal(10_000m, _purchases.Items.Single().ApprovedTryEquivalent);
+        Assert.Equal(30_000m, (await _accounts.GetAccount(Tenant, PlayerId, default)).Balance(Instrument.Chips, "TRY"));
+        Assert.Equal(30_000m, _purchases.Items.Single().ApprovedTryEquivalent);
         Assert.Equal(AccountTransactionKind.CryptoPurchase, _accounts.Transactions.Single().Kind);
     }
 
@@ -230,9 +281,9 @@ public sealed class MarkerCryptoHandlerTests
         public Task<MarkerPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(MarkerPolicy.Default);
     }
 
-    private sealed class CryptoPolicies : ICryptoPolicyProvider
+    private sealed class CryptoPolicies(CryptoPolicy policy) : ICryptoPolicyProvider
     {
-        public Task<CryptoPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(CryptoPolicy.Default);
+        public Task<CryptoPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(policy);
     }
 
     private sealed class Rates : IExchangeRateQuery
