@@ -7,6 +7,9 @@ public enum Instrument
 {
     Cash,
     Chips,
+
+    /// <summary>Yüksek değerli plak (plaque); değeri para birimiyle tutulur (Spec 015).</summary>
+    Plaque,
 }
 
 /// <summary>Defter hesabı: çekmece veya döviz takas (FX) hesabı.</summary>
@@ -14,6 +17,12 @@ public enum LedgerAccount
 {
     Drawer,
     FxClearing,
+
+    /// <summary>Ana kasa (Spec 015). Yalnız vault_ledger_entries'te kullanılır.</summary>
+    Vault,
+
+    /// <summary>Tesis dışı saklayıcı: banka, tedarikçi (Spec 015).</summary>
+    External,
 }
 
 /// <summary>Bir araç ve para birimindeki tutar (açılış ve sayım için).</summary>

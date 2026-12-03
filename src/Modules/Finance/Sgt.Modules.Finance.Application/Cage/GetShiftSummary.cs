@@ -33,10 +33,7 @@ public sealed class GetShiftSummaryHandler(IShiftRepository shifts) : IQueryHand
             return null;
         }
 
-        var keys = shift.Opening.Select(a => (a.Instrument, a.Currency))
-            .Concat(shift.Transactions.SelectMany(t => t.Entries).Where(e => e.Account == LedgerAccount.Drawer).Select(e => (e.Instrument, e.Currency)))
-            .Distinct()
-            .OrderBy(k => k.Instrument).ThenBy(k => k.Currency, StringComparer.Ordinal);
+        var keys = shift.BalanceKeys();
 
         return new ShiftSummary(
             shift.Id,

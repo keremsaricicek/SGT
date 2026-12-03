@@ -11,6 +11,7 @@ public sealed class CashierShift
     private readonly List<CageTransaction> _transactions = [];
     private readonly List<ClosingCount> _closingCounts = [];
     private readonly List<ShiftChange> _pending = [];
+    private readonly List<CustodyEntry> _custody = [];
 
     private CashierShift(Guid id, TenantId tenantId, UserId cashierId, string terminal, DateTimeOffset openedAt)
     {
@@ -45,6 +46,12 @@ public sealed class CashierShift
 
     public IReadOnlyList<ShiftChange> PendingChanges => _pending;
 
+    /// <summary>Ana kasa devirlerinin çekmeceye yansıyan satırları (Spec 016); işaretli tutar.</summary>
+    public IReadOnlyList<CustodyEntry> Custody => _custody;
+
+    /// <summary>Her işlemde/devirde artar; eşzamanlı değişiklikleri xmin ile çakıştırmak için satıra yazılır.</summary>
+    public int ChangeCount => _transactions.Count + _custody.Count;
+
     public static Result<CashierShift> Open(
         Guid id, TenantId tenantId, string terminal, IEnumerable<DrawerAmount> opening, AuditContext audit, DateTimeOffset at)
     {
@@ -70,12 +77,14 @@ public sealed class CashierShift
 
     public static CashierShift Restore(
         Guid id, TenantId tenantId, UserId cashierId, string terminal, DateTimeOffset openedAt, DateTimeOffset? closedAt, string? closingNote,
-        IEnumerable<DrawerAmount> opening, IEnumerable<CageTransaction> transactions, IEnumerable<ClosingCount> closingCounts)
+        IEnumerable<DrawerAmount> opening, IEnumerable<CageTransaction> transactions, IEnumerable<ClosingCount> closingCounts,
+        IEnumerable<CustodyEntry>? custody = null)
     {
         var shift = new CashierShift(id, tenantId, cashierId, terminal, openedAt) { ClosedAt = closedAt, ClosingNote = closingNote };
         shift._opening.AddRange(opening);
         shift._transactions.AddRange(transactions);
         shift._closingCounts.AddRange(closingCounts);
+        shift._custody.AddRange(custody ?? []);
         return shift;
     }
 
@@ -84,7 +93,17 @@ public sealed class CashierShift
         _opening.Where(a => a.Instrument == instrument && a.Currency == currency).Sum(a => a.Amount)
         + _transactions.SelectMany(t => t.Entries)
             .Where(e => e.Account == LedgerAccount.Drawer && e.Instrument == instrument && e.Currency == currency)
-            .Sum(e => e.Amount);
+            .Sum(e => e.Amount)
+        + _custody.Where(c => c.Instrument == instrument && c.Currency == currency).Sum(c => c.Amount);
+
+    /// <summary>Bakiyesi veya hareketi olan araç/birim anahtarları (özet ve kapanış için).</summary>
+    public IReadOnlyList<(Instrument Instrument, string Currency)> BalanceKeys() =>
+        _opening.Select(a => (a.Instrument, a.Currency))
+            .Concat(_transactions.SelectMany(t => t.Entries).Where(e => e.Account == LedgerAccount.Drawer).Select(e => (e.Instrument, e.Currency)))
+            .Concat(_custody.Select(c => (c.Instrument, c.Currency)))
+            .Distinct()
+            .OrderBy(k => k.Instrument).ThenBy(k => k.Currency, StringComparer.Ordinal)
+            .ToList();
 
     /// <summary>Oyuncu nakit verir, çip alır (KK2).</summary>
     public Result<CageTransaction> SellChips(Guid transactionId, Guid playerId, Money amount, AuditContext audit, DateTimeOffset at) =>
@@ -203,8 +222,7 @@ public sealed class CashierShift
             return FinanceErrors.InvalidOpeningAmount;
         }
 
-        var keys = _opening.Select(a => (a.Instrument, a.Currency))
-            .Concat(_transactions.SelectMany(t => t.Entries).Where(e => e.Account == LedgerAccount.Drawer).Select(e => (e.Instrument, e.Currency)))
+        var keys = BalanceKeys()
             .Concat(counts.Select(c => (c.Instrument, Currency: c.Currency.ToUpperInvariant())))
             .Distinct()
             .OrderBy(k => k.Instrument).ThenBy(k => k.Currency, StringComparer.Ordinal)
@@ -229,6 +247,20 @@ public sealed class CashierShift
         Record(ShiftChangeKind.Closed, null, string.Join(", ", result.Where(c => c.Variance != 0).Select(c => $"{c.Instrument} {c.Currency} fark {c.Variance}")), audit, at);
         return Result.Success();
     }
+
+    /// <summary>Ana kasa devrinin çekmece tarafı uygulanabilir mi: vardiya açık, çıkış için bakiye yeterli (Spec 016 KK3, KK6).</summary>
+    internal Result CanApplyCustody(IReadOnlyList<CustodyEntry> entries)
+    {
+        if (!IsOpen)
+        {
+            return FinanceErrors.ShiftClosed;
+        }
+
+        var insufficient = entries.Where(e => e.Amount < 0).Any(e => Balance(e.Instrument, e.Currency) < -e.Amount);
+        return insufficient ? FinanceErrors.InsufficientDrawer : Result.Success();
+    }
+
+    internal void ApplyCustody(IEnumerable<CustodyEntry> entries) => _custody.AddRange(entries);
 
     public CageTransaction? FindTransaction(Guid transactionId) => _transactions.SingleOrDefault(t => t.Id == transactionId);
 
@@ -310,3 +342,6 @@ public sealed class CashierShift
     private void Record(ShiftChangeKind kind, Guid? transactionId, string detail, AuditContext audit, DateTimeOffset at) =>
         _pending.Add(new ShiftChange(Guid.NewGuid(), kind, transactionId, detail, audit, at));
 }
+
+/// <summary>Ana kasa devrinden çekmeceye yansıyan işaretli satır: + giriş, − çıkış (Spec 016).</summary>
+public sealed record CustodyEntry(Guid OperationId, Instrument Instrument, string Currency, decimal Amount);

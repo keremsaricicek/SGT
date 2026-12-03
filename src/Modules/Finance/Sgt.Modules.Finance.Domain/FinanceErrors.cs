@@ -23,4 +23,12 @@ public static class FinanceErrors
     public static readonly Error CannotReverseReversal = new("Finance.CannotReverseReversal", "Ters kayıt ters çevrilemez.", ErrorKind.Conflict);
     public static readonly Error AdjustmentNoteRequired = new("Finance.AdjustmentNoteRequired", "Düzeltme için açıklama zorunludur.");
     public static readonly Error AdjustmentNotFound = new("Finance.AdjustmentNotFound", "Düzeltme isteği bulunamadı.", ErrorKind.NotFound);
+
+    public static readonly Error LinesRequired = new("Finance.LinesRequired", "En az bir tutar satırı gerekir; aynı araç ve para birimi bir kez yazılır.");
+    public static readonly Error NoteRequired = new("Finance.NoteRequired", "Gerekçe notu zorunludur (kişisel veri yazmayın).");
+    public static readonly Error AmountAboveCeiling = new("Finance.AmountAboveCeiling", "Tutar tek işlem tavanını aşıyor.", ErrorKind.Conflict);
+    public static readonly Error InsufficientVault = new("Finance.InsufficientVault", "Ana kasada bu işlem için yeterli stok yok.", ErrorKind.Conflict);
+    public static readonly Error VaultOperationNotFound = new("Finance.VaultOperationNotFound", "Ana kasa işlemi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error ShiftRequired = new("Finance.ShiftRequired", "Çekmece devri için vardiya gerekir.");
+    public static readonly Error ShiftNotAllowed = new("Finance.ShiftNotAllowed", "Bu işlem türü vardiyaya bağlanamaz.");
 }

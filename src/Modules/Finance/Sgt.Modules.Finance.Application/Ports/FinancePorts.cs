@@ -29,6 +29,50 @@ public interface ICageAdjustmentRepository
     void Add(CageAdjustmentRequest request);
 }
 
+/// <summary>Ana kasa (Spec 015): tesisin kasası ve işlemleri. Kasa her zaman vardır (yoksa boş döner).</summary>
+public interface IVaultRepository
+{
+    Task<Vault> GetVault(TenantId tenantId, CancellationToken ct);
+
+    Task<VaultOperation?> GetOperation(TenantId tenantId, Guid operationId, CancellationToken ct);
+
+    void Add(VaultOperation operation);
+}
+
+/// <summary>Ana kasa tesis politikası (tavan, eşik); varsayılanı güvenlidir.</summary>
+public interface IVaultPolicyProvider
+{
+    Task<VaultPolicy> Get(TenantId tenantId, CancellationToken ct);
+}
+
+/// <summary>Ana kasa okuma modeli: filtre ve sayfalama SQL'de yapılır.</summary>
+public interface IVaultQuery
+{
+    Task<IReadOnlyList<DrawerAmount>> Stock(TenantId tenantId, CancellationToken ct);
+
+    Task<IReadOnlyList<VaultOperationView>> List(TenantId tenantId, VaultOperationFilter filter, CancellationToken ct);
+}
+
+public sealed record VaultOperationFilter(DecisionStatus? Status, VaultOperationKind? Kind, DateTimeOffset? BeforeRequestedAt, Guid? BeforeId, int Take);
+
+public sealed record VaultLineView(string Instrument, string Currency, decimal Amount);
+
+public sealed record VaultCountView(string Instrument, string Currency, decimal Expected, decimal Counted, decimal Variance);
+
+public sealed record VaultOperationView(
+    Guid Id,
+    string Kind,
+    string Status,
+    Guid? ShiftId,
+    IReadOnlyList<VaultLineView> Lines,
+    string Note,
+    DateTimeOffset RequestedAt,
+    Guid RequestedBy,
+    Guid? DecidedBy,
+    DateTimeOffset? DecidedAt,
+    bool SecondApprovalRequired,
+    IReadOnlyList<VaultCountView> CountResults);
+
 /// <summary>Vardiya, işlem, defter satırları ve olayları tek transaction'da yazar.</summary>
 public interface IFinanceUnitOfWork : IUnitOfWork
 {
