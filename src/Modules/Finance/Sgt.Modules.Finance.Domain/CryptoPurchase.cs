@@ -128,7 +128,7 @@ public sealed class CryptoPurchase
             return FinanceErrors.InvalidInstrument;
         }
 
-        var amount = decimal.Round(cryptoAmount * rate, 2, MidpointRounding.ToZero);
+        var amount = Convert(cryptoAmount, rate);
         if (!CageAmounts.IsValidPositive(amount) || tryEquivalent <= 0m)
         {
             return FinanceErrors.InvalidAmount;
@@ -162,6 +162,10 @@ public sealed class CryptoPurchase
         purchase.Record(CryptoChangeKind.Requested, audit, at);
         return purchase;
     }
+
+    /// <summary>Karşılık tutarı: miktar × kur, 2 hane, aşağı yuvarlama. Geçersiz girdide 0.</summary>
+    public static decimal Convert(decimal cryptoAmount, decimal rate) =>
+        IsValidCrypto(cryptoAmount) && IsValidCrypto(rate) ? decimal.Round(cryptoAmount * rate, 2, MidpointRounding.ToZero) : 0m;
 
     public static CryptoPurchase Restore(
         Guid id, TenantId tenantId, Guid playerId, Guid shiftId, Instrument target, string network, string txReference, decimal cryptoAmount, decimal rate,
