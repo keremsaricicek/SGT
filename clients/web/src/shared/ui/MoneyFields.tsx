@@ -23,13 +23,13 @@ export function CurrencyField({ value, onChange, label }: ValueProps & { label?:
   );
 }
 
-export function InstrumentField({ value, onChange }: ValueProps) {
+export function InstrumentField({ value, onChange, options = INSTRUMENTS }: ValueProps & { options?: readonly string[] }) {
   const t = useT();
   return (
     <SelectField label={t("money.instrument")} value={value} onChange={(e) => onChange(e.target.value)} required>
-      {INSTRUMENTS.map((i) => (
+      {options.map((i) => (
         <option key={i} value={i}>
-          {t(`instrument.${i}`)}
+          {t(`instrument.${i as "Cash"}`)}
         </option>
       ))}
     </SelectField>
