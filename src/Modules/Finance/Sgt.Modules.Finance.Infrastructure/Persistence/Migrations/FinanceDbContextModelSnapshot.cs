@@ -419,6 +419,302 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("cashier_shifts", "finance");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.VaultBalanceRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Instrument")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("instrument");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Instrument", "Currency")
+                        .HasName("pk_vault_balances");
+
+                    b.ToTable("vault_balances", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_vault_balances_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_vault_balances_instrument", "instrument IN ('Cash','Chips','Plaque')");
+
+                            t.HasCheckConstraint("ck_vault_balances_non_negative", "amount >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.VaultCountResultRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<string>("Instrument")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("instrument");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("Counted")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("counted");
+
+                    b.Property<decimal>("Expected")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expected");
+
+                    b.HasKey("TenantId", "OperationId", "Instrument", "Currency")
+                        .HasName("pk_vault_count_results");
+
+                    b.ToTable("vault_count_results", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_vault_count_results_amounts", "expected >= 0 AND counted >= 0");
+
+                            t.HasCheckConstraint("ck_vault_count_results_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_vault_count_results_instrument", "instrument IN ('Cash','Chips','Plaque')");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.VaultLedgerEntryRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("account");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Instrument")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("instrument");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vault_ledger_entries");
+
+                    b.HasIndex("TenantId", "OperationId")
+                        .HasDatabaseName("ix_vault_ledger_entries_tenant_id_operation_id");
+
+                    b.HasIndex("TenantId", "ShiftId")
+                        .HasDatabaseName("ix_vault_ledger_entries_tenant_id_shift_id")
+                        .HasFilter("shift_id IS NOT NULL");
+
+                    b.ToTable("vault_ledger_entries", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_vault_ledger_entries_account", "account IN ('Vault','Drawer','External')");
+
+                            t.HasCheckConstraint("ck_vault_ledger_entries_amount", "amount <> 0");
+
+                            t.HasCheckConstraint("ck_vault_ledger_entries_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_vault_ledger_entries_instrument", "instrument IN ('Cash','Chips','Plaque')");
+
+                            t.HasCheckConstraint("ck_vault_ledger_entries_shift", "(account = 'Drawer') = (shift_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.VaultOperationLineRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<string>("Instrument")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("instrument");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.HasKey("TenantId", "OperationId", "Instrument", "Currency")
+                        .HasName("pk_vault_operation_lines");
+
+                    b.ToTable("vault_operation_lines", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_vault_operation_lines_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_vault_operation_lines_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_vault_operation_lines_instrument", "instrument IN ('Cash','Chips','Plaque')");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.VaultOperationRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<bool>("SecondApprovalRequired")
+                        .HasColumnType("boolean")
+                        .HasColumnName("second_approval_required");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_vault_operations");
+
+                    b.HasIndex("ShiftId")
+                        .HasDatabaseName("ix_vault_operations_shift_id");
+
+                    b.HasIndex("TenantId", "RequestedAt", "Id")
+                        .HasDatabaseName("ix_vault_operations_tenant_id_requested_at_id");
+
+                    b.HasIndex("TenantId", "Status", "RequestedAt")
+                        .HasDatabaseName("ix_vault_operations_tenant_id_status_requested_at");
+
+                    b.ToTable("vault_operations", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_vault_operations_four_eyes", "NOT second_approval_required OR decided_by IS NULL OR decided_by <> requested_by");
+
+                            t.HasCheckConstraint("ck_vault_operations_kind", "kind IN ('ExternalIn','ExternalOut','DrawerIssue','DrawerReturn','Count')");
+
+                            t.HasCheckConstraint("ck_vault_operations_pending", "(status = 'Pending') = (decided_by IS NULL)");
+
+                            t.HasCheckConstraint("ck_vault_operations_shift", "(kind IN ('DrawerIssue','DrawerReturn')) = (shift_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_vault_operations_status", "status IN ('Pending','Approved','Rejected')");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.CageTransactionRow", b =>
                 {
                     b.HasOne("Sgt.Modules.Finance.Infrastructure.Persistence.ShiftRow", null)
@@ -459,6 +755,36 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_shift_opening_amounts_cashier_shifts_shift_id");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.VaultCountResultRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Finance.Infrastructure.Persistence.VaultOperationRow", null)
+                        .WithMany("CountResults")
+                        .HasForeignKey("TenantId", "OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vault_count_results_vault_operations_tenant_id_operation_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.VaultLedgerEntryRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Finance.Infrastructure.Persistence.VaultOperationRow", null)
+                        .WithMany("Entries")
+                        .HasForeignKey("TenantId", "OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vault_ledger_entries_vault_operations_tenant_id_operation_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.VaultOperationLineRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Finance.Infrastructure.Persistence.VaultOperationRow", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("TenantId", "OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vault_operation_lines_vault_operations_tenant_id_operation_");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.CageTransactionRow", b =>
                 {
                     b.Navigation("Entries");
@@ -471,6 +797,15 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.Navigation("Opening");
 
                     b.Navigation("Transactions");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.VaultOperationRow", b =>
+                {
+                    b.Navigation("CountResults");
+
+                    b.Navigation("Entries");
+
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
 using Sgt.Modules.Finance.Application.Cage;
+using Sgt.Modules.Finance.Application.Treasury;
 using Sgt.Modules.Finance.Domain;
 
 namespace Sgt.Modules.Finance.Api;
@@ -18,6 +19,13 @@ public sealed record AdjustmentRequest(Guid TransactionId, string Note, string R
 public sealed record AdjustmentDecisionRequest(bool Approve, string ReasonCode);
 
 public sealed record CloseShiftRequest(IReadOnlyList<DrawerAmount> Counted, string? Note, string ReasonCode);
+
+/// <summary>RequestId: istemcinin ürettiği idempotency anahtarı (Spec 015 KK6). Note kişisel veri içermez.</summary>
+public sealed record VaultExternalRequest(Guid RequestId, IReadOnlyList<DrawerAmount> Lines, string? Note, string ReasonCode);
+
+public sealed record VaultTransferRequest(Guid RequestId, Guid ShiftId, IReadOnlyList<DrawerAmount> Lines, string? Note, string ReasonCode);
+
+public sealed record VaultDecisionRequest(bool Approve, string ReasonCode);
 
 /// <summary>Kasa ekranları (Spec 006). Para hareketi uçları insan uzman finans onayına tabidir.</summary>
 public static class FinanceEndpoints
@@ -102,8 +110,92 @@ public static class FinanceEndpoints
             .WithTags("Cage")
             .ProducesNoContentCommand();
 
+        MapVault(app);
         return app;
     }
+
+    private static readonly VaultOperationKind[] ExternalKinds = [VaultOperationKind.ExternalIn, VaultOperationKind.ExternalOut];
+    private static readonly VaultOperationKind[] TransferKinds = [VaultOperationKind.DrawerIssue, VaultOperationKind.DrawerReturn];
+    private static readonly VaultOperationKind[] CountKinds = [VaultOperationKind.Count];
+
+    // Ana kasa (Spec 015) ve çekmece devri (Spec 016): her işlem istek + ikinci kişinin kararıdır.
+    private static void MapVault(IEndpointRouteBuilder app)
+    {
+        var vault = app.MapGroup("/api/v1/vault").RequireAuthorization(SgtClaims.Policy).WithTags("Vault");
+
+        vault.MapGet("/stock", async (IRequestContext request, IQueryHandler<GetVaultStockQuery, VaultStock> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new GetVaultStockQuery(request.TenantId), ct)))
+            .RequirePermission("vault.stock:view")
+            .Produces<VaultStock>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        vault.MapGet("/operations", async (string? status, string? kind, string? cursor, int? limit, IRequestContext request, IQueryHandler<ListVaultOperationsQuery, VaultOperationPage> handler, CancellationToken ct) =>
+            ParseFilter(status, kind, out var st, out var k)
+                ? Results.Ok(await handler.Handle(new ListVaultOperationsQuery(request.TenantId, st, k, cursor, limit ?? 50), ct))
+                : Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçersiz durum veya tür filtresi."))
+            .RequirePermission("vault.stock:view")
+            .Produces<VaultOperationPage>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        MapRequest(vault, "/external-in", "vault.external:request", VaultOperationKind.ExternalIn);
+        MapRequest(vault, "/external-out", "vault.external:request", VaultOperationKind.ExternalOut);
+        MapRequest(vault, "/counts", "vault.count:request", VaultOperationKind.Count);
+        MapTransfer(vault, "/transfers/issues", VaultOperationKind.DrawerIssue);
+        MapTransfer(vault, "/transfers/returns", VaultOperationKind.DrawerReturn);
+        MapDecision(vault, "/external/{operationId:guid}/decision", "vault.external:approve", ExternalKinds);
+        MapDecision(vault, "/transfers/{operationId:guid}/decision", "vault.transfer:approve", TransferKinds);
+        MapDecision(vault, "/counts/{operationId:guid}/decision", "vault.count:approve", CountKinds);
+    }
+
+    private static bool ParseFilter(string? status, string? kind, out DecisionStatus? parsedStatus, out VaultOperationKind? parsedKind)
+    {
+        parsedStatus = null;
+        parsedKind = null;
+        if (status is not null)
+        {
+            if (!Enum.TryParse<DecisionStatus>(status, true, out var st) || !Enum.IsDefined(st))
+            {
+                return false;
+            }
+
+            parsedStatus = st;
+        }
+
+        if (kind is not null)
+        {
+            if (!Enum.TryParse<VaultOperationKind>(kind, true, out var k) || !Enum.IsDefined(k))
+            {
+                return false;
+            }
+
+            parsedKind = k;
+        }
+
+        return true;
+    }
+
+    private static void MapRequest(RouteGroupBuilder group, string path, string permission, VaultOperationKind kind) =>
+        group.MapPost(path, async (VaultExternalRequest body, IRequestContext request, ICommandHandler<RequestVaultOperationCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RequestVaultOperationCommand(request.TenantId, body.RequestId, kind, null, body.Lines, body.Note, audit), ct))
+                .ToHttp(id => Results.Created("/api/v1/vault/operations", new CreatedId(id)))))
+            .RequirePermission(permission)
+            .ProducesCreatedCommand();
+
+    private static void MapTransfer(RouteGroupBuilder group, string path, VaultOperationKind kind) =>
+        group.MapPost(path, async (VaultTransferRequest body, IRequestContext request, ICommandHandler<RequestVaultOperationCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RequestVaultOperationCommand(request.TenantId, body.RequestId, kind, body.ShiftId, body.Lines, body.Note, audit), ct))
+                .ToHttp(id => Results.Created("/api/v1/vault/operations", new CreatedId(id)))))
+            .RequirePermission("vault.transfer:request")
+            .ProducesCreatedCommand();
+
+    private static void MapDecision(RouteGroupBuilder group, string path, string permission, VaultOperationKind[] kinds) =>
+        group.MapPost(path, async (Guid operationId, VaultDecisionRequest body, IRequestContext request, ICommandHandler<DecideVaultOperationCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new DecideVaultOperationCommand(request.TenantId, operationId, body.Approve, kinds, audit), ct)).ToHttp()))
+            .RequirePermission(permission)
+            .ProducesNoContentCommand();
 
     private static async Task<IResult> WithReason(string? reasonCode, IRequestContext request, Func<AuditContext, Task<IResult>> run)
     {

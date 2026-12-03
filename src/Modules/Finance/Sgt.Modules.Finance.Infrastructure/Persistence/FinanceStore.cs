@@ -13,16 +13,21 @@ internal sealed class TrackedShifts
     public Dictionary<CashierShift, ShiftRow?> Items { get; } = [];
 
     public Dictionary<CageAdjustmentRequest, AdjustmentRequestRow?> Adjustments { get; } = [];
+
+    public Dictionary<TenantId, (Vault Vault, List<VaultBalanceRow> Rows)> Vaults { get; } = [];
+
+    public Dictionary<VaultOperation, VaultOperationRow?> Operations { get; } = [];
 }
 
 internal static class FinanceMapping
 {
-    public static CashierShift ToDomain(ShiftRow row) =>
+    public static CashierShift ToDomain(ShiftRow row, IEnumerable<CustodyEntry> custody) =>
         CashierShift.Restore(
             row.Id, new TenantId(row.TenantId), new UserId(row.CashierId), row.Terminal, row.OpenedAt, row.ClosedAt, row.ClosingNote,
             row.Opening.Select(o => new DrawerAmount(Enum.Parse<Instrument>(o.Instrument), o.Currency, o.Amount)),
             row.Transactions.OrderBy(t => t.OccurredAt).Select(ToDomain),
-            row.ClosingCounts.Select(c => new ClosingCount(Enum.Parse<Instrument>(c.Instrument), c.Currency, c.Expected, c.Counted)));
+            row.ClosingCounts.Select(c => new ClosingCount(Enum.Parse<Instrument>(c.Instrument), c.Currency, c.Expected, c.Counted)),
+            custody);
 
     public static CageTransaction ToDomain(CageTransactionRow t) =>
         CageTransaction.Restore(
@@ -43,7 +48,7 @@ internal static class FinanceMapping
         row.OpenedAt = shift.OpenedAt;
         row.ClosedAt = shift.ClosedAt;
         row.ClosingNote = shift.ClosingNote;
-        row.TransactionCount = shift.Transactions.Count;
+        row.TransactionCount = shift.ChangeCount;
 
         if (row.Opening.Count == 0)
         {
@@ -100,7 +105,12 @@ internal sealed class ShiftRepository(FinanceDbContext db, TrackedShifts tracked
             return null;
         }
 
-        var shift = FinanceMapping.ToDomain(row);
+        var custody = await db.Set<VaultLedgerEntryRow>().AsNoTracking()
+            .Where(e => e.TenantId == tenantId.Value && e.ShiftId == shiftId && e.Account == nameof(LedgerAccount.Drawer))
+            .OrderBy(e => e.Id)
+            .Select(e => new CustodyEntry(e.OperationId, Enum.Parse<Instrument>(e.Instrument), e.Currency, e.Amount))
+            .ToListAsync(ct);
+        var shift = FinanceMapping.ToDomain(row, custody);
         tracked.Items[shift] = row;
         return shift;
     }
@@ -141,6 +151,162 @@ internal sealed class CageAdjustmentRepository(FinanceDbContext db, TrackedShift
     }
 
     public void Add(CageAdjustmentRequest request) => tracked.Adjustments[request] = null;
+}
+
+internal sealed class VaultRepository(FinanceDbContext db, TrackedShifts tracked) : IVaultRepository
+{
+    public async Task<Vault> GetVault(TenantId tenantId, CancellationToken ct)
+    {
+        if (tracked.Vaults.TryGetValue(tenantId, out var known))
+        {
+            return known.Vault;
+        }
+
+        var rows = await db.VaultBalances.Where(b => b.TenantId == tenantId.Value).ToListAsync(ct);
+        var vault = Vault.Restore(tenantId, rows.Select(b => new DrawerAmount(Enum.Parse<Instrument>(b.Instrument), b.Currency, b.Amount)));
+        tracked.Vaults[tenantId] = (vault, rows);
+        return vault;
+    }
+
+    public async Task<VaultOperation?> GetOperation(TenantId tenantId, Guid operationId, CancellationToken ct)
+    {
+        var row = await db.VaultOperations
+            .Include(o => o.Lines).Include(o => o.Entries).Include(o => o.CountResults)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(o => o.TenantId == tenantId.Value && o.Id == operationId, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var operation = VaultMapping.ToDomain(row);
+        tracked.Operations[operation] = row;
+        return operation;
+    }
+
+    public void Add(VaultOperation operation) => tracked.Operations[operation] = null;
+}
+
+internal static class VaultMapping
+{
+    public static VaultOperation ToDomain(VaultOperationRow r) =>
+        VaultOperation.Restore(
+            r.Id, new TenantId(r.TenantId), Enum.Parse<VaultOperationKind>(r.Kind), r.ShiftId,
+            r.Lines.Select(l => new DrawerAmount(Enum.Parse<Instrument>(l.Instrument), l.Currency, l.Amount)),
+            r.Note,
+            new AuditContext(new UserId(r.RequestedBy), r.Terminal, ReasonCode.Of(r.ReasonCode), r.CorrelationId),
+            r.RequestedAt,
+            r.SecondApprovalRequired,
+            FourEyesDecision.Restore(new UserId(r.RequestedBy), Enum.Parse<DecisionStatus>(r.Status), r.DecidedBy is { } by ? new UserId(by) : null, r.DecidedAt),
+            r.DecidedBy is { } who && r.DecisionTerminal is { } terminal && r.DecisionReasonCode is { } reason && r.DecisionCorrelationId is { } correlation
+                ? new AuditContext(new UserId(who), terminal, ReasonCode.Of(reason), correlation)
+                : null,
+            r.Entries.Select(e => new VaultLedgerEntry(Enum.Parse<LedgerAccount>(e.Account), e.ShiftId, Enum.Parse<Instrument>(e.Instrument), e.Currency, e.Amount)),
+            r.CountResults.Select(c => new VaultCountResult(Enum.Parse<Instrument>(c.Instrument), c.Currency, c.Expected, c.Counted)));
+
+    /// <summary>Başlığı yazar; satırlar yalnız ilk yazımda, defter ve sayım sonuçları onayda bir kez eklenir (append-only).</summary>
+    public static void CopyTo(VaultOperation op, VaultOperationRow row)
+    {
+        row.Id = op.Id;
+        row.TenantId = op.TenantId.Value;
+        row.Kind = op.Kind.ToString();
+        row.ShiftId = op.ShiftId;
+        row.Note = op.Note;
+        row.RequestedAt = op.RequestedAt;
+        row.RequestedBy = op.RequestAudit.Actor.Value;
+        row.Terminal = op.RequestAudit.Terminal;
+        row.ReasonCode = op.RequestAudit.Reason.Value;
+        row.CorrelationId = op.RequestAudit.CorrelationId;
+        row.SecondApprovalRequired = op.SecondApprovalRequired;
+        row.Status = op.Decision.Status.ToString();
+        row.DecidedBy = op.Decision.DecidedBy?.Value;
+        row.DecidedAt = op.Decision.DecidedAt;
+        row.DecisionTerminal = op.DecisionAudit?.Terminal;
+        row.DecisionReasonCode = op.DecisionAudit?.Reason.Value;
+        row.DecisionCorrelationId = op.DecisionAudit?.CorrelationId;
+
+        if (row.Lines.Count == 0)
+        {
+            row.Lines.AddRange(op.Lines.Select(l => new VaultOperationLineRow
+            {
+                TenantId = op.TenantId.Value, OperationId = op.Id, Instrument = l.Instrument.ToString(), Currency = l.Currency, Amount = l.Amount,
+            }));
+        }
+
+        if (row.Entries.Count == 0)
+        {
+            row.Entries.AddRange(op.Entries.Select(e => new VaultLedgerEntryRow
+            {
+                Id = Guid.NewGuid(), TenantId = op.TenantId.Value, OperationId = op.Id, Account = e.Account.ToString(), ShiftId = e.ShiftId,
+                Instrument = e.Instrument.ToString(), Currency = e.Currency, Amount = e.Amount,
+            }));
+        }
+
+        if (row.CountResults.Count == 0)
+        {
+            row.CountResults.AddRange(op.CountResults.Select(c => new VaultCountResultRow
+            {
+                TenantId = op.TenantId.Value, OperationId = op.Id, Instrument = c.Instrument.ToString(), Currency = c.Currency, Expected = c.Expected, Counted = c.Counted,
+            }));
+        }
+    }
+
+    public static VaultOperationChangedV1 ToEvent(VaultOperation op, VaultChange change) => new(
+        change.Id, change.Audit.CorrelationId, change.OccurredAt, op.TenantId, change.Audit, op.Id, op.Kind.ToString(), change.Kind.ToString(),
+        op.ShiftId, op.SecondApprovalRequired, op.Lines.Select(l => new VaultLineDto(l.Instrument.ToString(), l.Currency, l.Amount)).ToList());
+}
+
+internal sealed class DefaultVaultPolicyProvider : IVaultPolicyProvider
+{
+    // Tesis ayarı yönetimi sonraki spec'te; o zamana dek güvenli varsayılan (düşük tavan, her dış işlem dört gözlü).
+    public Task<VaultPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(VaultPolicy.Default);
+}
+
+internal sealed class VaultQuery(FinanceDbContext db) : IVaultQuery
+{
+    public async Task<IReadOnlyList<DrawerAmount>> Stock(TenantId tenantId, CancellationToken ct)
+    {
+        var rows = await db.VaultBalances.AsNoTracking()
+            .Where(b => b.TenantId == tenantId.Value && b.Amount != 0)
+            .OrderBy(b => b.Instrument).ThenBy(b => b.Currency)
+            .ToListAsync(ct);
+        return rows.Select(b => new DrawerAmount(Enum.Parse<Instrument>(b.Instrument), b.Currency, b.Amount)).ToList();
+    }
+
+    public async Task<IReadOnlyList<VaultOperationView>> List(TenantId tenantId, VaultOperationFilter filter, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        var query = db.VaultOperations.AsNoTracking().Where(o => o.TenantId == tenantId.Value);
+        if (filter.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(o => o.Status == name);
+        }
+
+        if (filter.Kind is { } kind)
+        {
+            var name = kind.ToString();
+            query = query.Where(o => o.Kind == name);
+        }
+
+        if (filter.BeforeRequestedAt is { } at && filter.BeforeId is { } beforeId)
+        {
+            query = query.Where(o => o.RequestedAt < at || (o.RequestedAt == at && o.Id.CompareTo(beforeId) < 0));
+        }
+
+        var rows = await query
+            .OrderByDescending(o => o.RequestedAt).ThenByDescending(o => o.Id)
+            .Take(filter.Take)
+            .Include(o => o.Lines).Include(o => o.CountResults)
+            .AsSplitQuery()
+            .ToListAsync(ct);
+
+        return rows.Select(o => new VaultOperationView(
+            o.Id, o.Kind, o.Status, o.ShiftId,
+            o.Lines.OrderBy(l => l.Instrument).ThenBy(l => l.Currency).Select(l => new VaultLineView(l.Instrument, l.Currency, l.Amount)).ToList(),
+            o.Note, o.RequestedAt, o.RequestedBy, o.DecidedBy, o.DecidedAt, o.SecondApprovalRequired,
+            o.CountResults.OrderBy(c => c.Instrument).ThenBy(c => c.Currency).Select(c => new VaultCountView(c.Instrument, c.Currency, c.Expected, c.Counted, c.Counted - c.Expected)).ToList())).ToList();
+    }
 }
 
 internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts tracked, IntegrationEventSerializer serializer) : IFinanceUnitOfWork
@@ -186,6 +352,35 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
             }
 
             request.ClearPendingChanges();
+        }
+
+        foreach (var (operation, existing) in tracked.Operations.ToList())
+        {
+            var row = existing ?? db.VaultOperations.Add(new VaultOperationRow()).Entity;
+            tracked.Operations[operation] = row;
+            VaultMapping.CopyTo(operation, row);
+            foreach (var change in operation.PendingChanges)
+            {
+                db.Set<OutboxMessage>().Add(serializer.ToOutbox(VaultMapping.ToEvent(operation, change)));
+            }
+
+            operation.ClearPendingChanges();
+        }
+
+        foreach (var (vault, rows) in tracked.Vaults.Values)
+        {
+            foreach (var ((instrument, currency), amount) in vault.Balances)
+            {
+                var row = rows.SingleOrDefault(r => r.Instrument == instrument.ToString() && r.Currency == currency);
+                if (row is null)
+                {
+                    rows.Add(db.VaultBalances.Add(new VaultBalanceRow { TenantId = vault.TenantId.Value, Instrument = instrument.ToString(), Currency = currency, Amount = amount }).Entity);
+                }
+                else
+                {
+                    row.Amount = amount;
+                }
+            }
         }
 
         try

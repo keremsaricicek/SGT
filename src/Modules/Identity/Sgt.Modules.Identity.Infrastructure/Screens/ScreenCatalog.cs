@@ -48,6 +48,10 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("cage.exchange", Product.SPlus, ["exchange"]),
         new("cage.adjustment", Product.SPlus, ["request", "approve"]),
         new("cage.summary", Product.SPlus, []),
+        new("vault.stock", Product.SPlus, []),
+        new("vault.external", Product.SPlus, ["request", "approve"]),
+        new("vault.transfer", Product.SPlus, ["request", "approve"]),
+        new("vault.count", Product.SPlus, ["request", "approve"]),
 
         // Loyalty / Host
         new("loyalty.points", Product.SPlus, ["adjust", "approve"]),

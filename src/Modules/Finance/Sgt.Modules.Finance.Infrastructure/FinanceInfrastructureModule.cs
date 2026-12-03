@@ -4,6 +4,7 @@ using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.Finance.Application.Cage;
 using Sgt.Modules.Finance.Application.Ports;
+using Sgt.Modules.Finance.Application.Treasury;
 using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.Finance.Infrastructure.Persistence;
 
@@ -19,6 +20,7 @@ public static class FinanceInfrastructureModule
 
         services.AddOutbox<FinanceDbContext>("Finance");
         services.AddIntegrationEventType<CageShiftChangedV1>();
+        services.AddIntegrationEventType<VaultOperationChangedV1>();
 
         services.AddScoped<TrackedShifts>();
         services.AddScoped<IShiftRepository, ShiftRepository>();
@@ -37,6 +39,14 @@ public static class FinanceInfrastructureModule
         services.AddScoped<ExchangeBaseToForeignHandler>();
         services.AddScoped<IQueryHandler<GetShiftSummaryQuery, ShiftSummary?>, GetShiftSummaryHandler>();
         services.AddScoped<IQueryHandler<GetMyOpenShiftQuery, Guid?>, GetMyOpenShiftHandler>();
+
+        services.AddScoped<IVaultRepository, VaultRepository>();
+        services.AddScoped<IVaultPolicyProvider, DefaultVaultPolicyProvider>();
+        services.AddScoped<IVaultQuery, VaultQuery>();
+        services.AddScoped<ICommandHandler<RequestVaultOperationCommand, Guid>, RequestVaultOperationHandler>();
+        services.AddScoped<ICommandHandler<DecideVaultOperationCommand>, DecideVaultOperationHandler>();
+        services.AddScoped<IQueryHandler<GetVaultStockQuery, VaultStock>, GetVaultStockHandler>();
+        services.AddScoped<IQueryHandler<ListVaultOperationsQuery, VaultOperationPage>, ListVaultOperationsHandler>();
         return services;
     }
 
