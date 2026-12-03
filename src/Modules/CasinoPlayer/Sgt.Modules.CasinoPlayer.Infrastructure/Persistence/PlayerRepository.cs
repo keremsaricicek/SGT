@@ -20,6 +20,7 @@ internal sealed class PlayerRepository(PlayerDbContext db, PlayerMapping mapping
         var row = await db.Players
             .Include(p => p.Cards)
             .Include(p => p.Restrictions)
+            .Include(p => p.Documents)
             .SingleOrDefaultAsync(p => p.TenantId == tenantId.Value && p.Id == playerId.Value, ct);
         if (row is null)
         {

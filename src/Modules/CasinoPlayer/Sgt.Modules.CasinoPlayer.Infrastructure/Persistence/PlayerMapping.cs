@@ -26,7 +26,10 @@ internal sealed class PlayerMapping(IPersonalDataProtector protector)
             row.Restrictions.Select(r => PlayerRestriction.Restore(
                 r.Id, Enum.Parse<RestrictionType>(r.Type), r.Note, r.Until, new UserId(r.AddedBy), r.AddedAt,
                 r.RemovedBy is { } by ? new UserId(by) : null, r.RemovedAt)),
-            row.HostId is { } host ? new UserId(host) : null);
+            row.HostId is { } host ? new UserId(host) : null,
+            row.Documents.Select(d => PlayerDocument.Restore(
+                d.Id, Enum.Parse<PlayerDocumentKind>(d.Kind), protector.Unprotect(d.FileNameCipher), d.ContentType, d.SizeBytes, d.Sha256,
+                d.StorageKey, new UserId(d.UploadedBy), d.UploadedAt, d.ArchivedBy is { } by ? new UserId(by) : null, d.ArchivedAt)));
 
     public void CopyTo(Player player, PlayerRow row)
     {
@@ -58,6 +61,26 @@ internal sealed class PlayerMapping(IPersonalDataProtector protector)
             else
             {
                 cardRow.CancelledAt = card.CancelledAt;
+            }
+        }
+
+        foreach (var document in player.Documents)
+        {
+            var documentRow = row.Documents.SingleOrDefault(d => d.Id == document.Id);
+            if (documentRow is null)
+            {
+                row.Documents.Add(new PlayerDocumentRow
+                {
+                    Id = document.Id, TenantId = row.TenantId, PlayerId = row.Id, Kind = document.Kind.ToString(),
+                    FileNameCipher = protector.Protect(document.FileName), ContentType = document.ContentType, SizeBytes = document.SizeBytes,
+                    Sha256 = document.Sha256, StorageKey = document.StorageKey, UploadedBy = document.UploadedBy.Value, UploadedAt = document.UploadedAt,
+                    ArchivedBy = document.ArchivedBy?.Value, ArchivedAt = document.ArchivedAt,
+                });
+            }
+            else
+            {
+                documentRow.ArchivedBy = document.ArchivedBy?.Value;
+                documentRow.ArchivedAt = document.ArchivedAt;
             }
         }
 

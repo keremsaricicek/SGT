@@ -16,5 +16,14 @@ public static class PlayerErrors
     public static readonly Error FourEyesRequired = new("Player.FourEyesRequired", "Kısıtlamayı ekleyen kişi kaldıramaz; başka bir yetkili gerekir.", ErrorKind.Forbidden);
     public static readonly Error RestrictionEndInPast = new("Player.RestrictionEndInPast", "Kısıtlama bitişi gelecekte olmalıdır.");
     public static readonly Error HostUnchanged = new("Player.HostUnchanged", "Oyuncunun host'u zaten bu kullanıcı.", ErrorKind.Conflict);
+    public static readonly Error FileEmpty = new("Player.FileEmpty", "Dosya boş olamaz.");
+    public static readonly Error FileTooLarge = new("Player.FileTooLarge", "Dosya en çok 5 MB olabilir.");
+    public static readonly Error FileTypeNotAllowed = new("Player.FileTypeNotAllowed", "Yalnızca PDF, JPEG veya PNG yüklenebilir.");
+    public static readonly Error FileContentMismatch = new("Player.FileContentMismatch", "Dosya içeriği bildirilen türle uyuşmuyor.");
+    public static readonly Error FileNameInvalid = new("Player.FileNameInvalid", "Dosya adı zorunludur (en çok 200 karakter).");
+    public static readonly Error DocumentLimitReached = new("Player.DocumentLimitReached", "Oyuncu başına en çok 20 aktif belge olabilir.", ErrorKind.Conflict);
+    public static readonly Error DocumentNotFound = new("Player.DocumentNotFound", "Belge bulunamadı veya arşivlenmiş.", ErrorKind.NotFound);
+    public static readonly Error DocumentFileMissing = new("Player.DocumentFileMissing", "Belge dosyası depolamada bulunamadı.", ErrorKind.Conflict);
+    public static readonly Error DocumentCorrupt = new("Player.DocumentCorrupt", "Belge dosyasının özeti uyuşmuyor; dosya bozulmuş olabilir.", ErrorKind.Conflict);
     public static readonly Error PlayerNotFound = new("Player.NotFound", "Oyuncu bulunamadı.", ErrorKind.NotFound);
 }

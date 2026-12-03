@@ -51,3 +51,26 @@ internal sealed class FakeClock : IClock
 {
     public DateTimeOffset UtcNow { get; set; } = PlayerTests.Now;
 }
+
+/// <summary>Gerçek AES-GCM yerine tersinir sahte koruma: düz metin depoda görünmez, geri çözülür.</summary>
+internal sealed class FakeProtector : IPersonalDataProtector
+{
+    public string Protect(string plaintext) => "enc:" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(plaintext));
+
+    public string Unprotect(string ciphertext) => System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(ciphertext["enc:".Length..]));
+
+    public string BlindIndex(string value) => "idx:" + value;
+}
+
+internal sealed class FakeDocumentStore : IPlayerDocumentStore
+{
+    public Dictionary<string, byte[]> Files { get; } = [];
+
+    public Task Save(string key, byte[] encryptedContent, CancellationToken ct)
+    {
+        Files[key] = encryptedContent;
+        return Task.CompletedTask;
+    }
+
+    public Task<byte[]?> Read(string key, CancellationToken ct) => Task.FromResult(Files.GetValueOrDefault(key));
+}

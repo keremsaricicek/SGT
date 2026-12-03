@@ -5,8 +5,11 @@ namespace Sgt.Modules.CasinoPlayer.Domain;
 /// <summary>Casino oyuncusu: kişisel bilgiler, kartlar ve kısıtlamalar.</summary>
 public sealed class Player
 {
+    public const int MaxActiveDocuments = 20;
+
     private readonly List<PlayerCard> _cards = [];
     private readonly List<PlayerRestriction> _restrictions = [];
+    private readonly List<PlayerDocument> _documents = [];
     private readonly List<PlayerChange> _pending = [];
 
     private Player(PlayerId id, TenantId tenantId, PlayerNumber number, PlayerDetails details)
@@ -31,6 +34,8 @@ public sealed class Player
 
     public IReadOnlyList<PlayerRestriction> Restrictions => _restrictions;
 
+    public IReadOnlyList<PlayerDocument> Documents => _documents;
+
     /// <summary>Sorumlu host (kullanıcı); atanmamışsa null (Spec 020).</summary>
     public UserId? HostId { get; private set; }
 
@@ -53,12 +58,14 @@ public sealed class Player
 
     public static Player Restore(
         PlayerId id, TenantId tenantId, PlayerNumber number, PlayerDetails details,
-        IEnumerable<PlayerCard> cards, IEnumerable<PlayerRestriction> restrictions, UserId? hostId = null)
+        IEnumerable<PlayerCard> cards, IEnumerable<PlayerRestriction> restrictions, UserId? hostId = null,
+        IEnumerable<PlayerDocument>? documents = null)
     {
         var player = new Player(id, tenantId, number, details);
         player._cards.AddRange(cards);
         player._restrictions.AddRange(restrictions);
         player.HostId = hostId;
+        player._documents.AddRange(documents ?? []);
         return player;
     }
 
@@ -143,6 +150,56 @@ public sealed class Player
 
         HostId = host;
         Record(host is null ? PlayerChangeKind.HostUnassigned : PlayerChangeKind.HostAssigned, string.Empty, audit, at);
+        return Result.Success();
+    }
+
+    /// <summary>Belge üst verisini ekler; içerik doğrulaması ve depolama uygulama katmanındadır (Spec 021).</summary>
+    public Result<Guid> AddDocument(
+        Guid documentId, PlayerDocumentKind kind, string? fileName, string contentType, long sizeBytes, string sha256, string storageKey,
+        AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        var cleaned = PlayerDocument.CleanFileName(fileName);
+        if (cleaned is null)
+        {
+            return PlayerErrors.FileNameInvalid;
+        }
+
+        if (_documents.Count(d => !d.IsArchived) >= MaxActiveDocuments)
+        {
+            return PlayerErrors.DocumentLimitReached;
+        }
+
+        _documents.Add(PlayerDocument.Create(documentId, kind, cleaned, contentType, sizeBytes, sha256, storageKey, audit.Actor, at));
+        Record(PlayerChangeKind.DocumentUploaded, kind.ToString(), audit, at);
+        return documentId;
+    }
+
+    /// <summary>İçerik görüntülendi/indirildi; denetime düşer (KK6).</summary>
+    public Result<PlayerDocument> OpenDocument(Guid documentId, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        var document = _documents.SingleOrDefault(d => d.Id == documentId && !d.IsArchived);
+        if (document is null)
+        {
+            return PlayerErrors.DocumentNotFound;
+        }
+
+        Record(PlayerChangeKind.DocumentViewed, document.Kind.ToString(), audit, at);
+        return document;
+    }
+
+    public Result ArchiveDocument(Guid documentId, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        var document = _documents.SingleOrDefault(d => d.Id == documentId && !d.IsArchived);
+        if (document is null)
+        {
+            return PlayerErrors.DocumentNotFound;
+        }
+
+        document.Archive(audit.Actor, at);
+        Record(PlayerChangeKind.DocumentArchived, document.Kind.ToString(), audit, at);
         return Result.Success();
     }
 

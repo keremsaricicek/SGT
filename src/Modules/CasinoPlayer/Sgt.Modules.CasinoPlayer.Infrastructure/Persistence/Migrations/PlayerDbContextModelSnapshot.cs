@@ -145,6 +145,81 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                     b.ToTable("player_cards", "casino_player");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerDocumentRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("FileNameCipher")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_name_cipher");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_player_documents");
+
+                    b.HasIndex("PlayerId")
+                        .HasDatabaseName("ix_player_documents_player_id");
+
+                    b.HasIndex("TenantId", "PlayerId")
+                        .HasDatabaseName("ix_player_documents_tenant_id_player_id");
+
+                    b.ToTable("player_documents", "casino_player");
+                });
+
             modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerHistoryRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -374,6 +449,16 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_player_cards_players_player_id");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerDocumentRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerRow", null)
+                        .WithMany("Documents")
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_player_documents_players_player_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerRestrictionRow", b =>
                 {
                     b.HasOne("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerRow", null)
@@ -387,6 +472,8 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerRow", b =>
                 {
                     b.Navigation("Cards");
+
+                    b.Navigation("Documents");
 
                     b.Navigation("Restrictions");
                 });

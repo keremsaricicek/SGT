@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
 using Sgt.Modules.CasinoPlayer.Application.Cards;
+using Sgt.Modules.CasinoPlayer.Application.Documents;
 using Sgt.Modules.CasinoPlayer.Application.History;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Location;
@@ -25,6 +26,9 @@ public sealed record IssueCardRequest(string CardNumber, string ReasonCode);
 public sealed record AddRestrictionRequest(RestrictionType Type, string? Note, DateTimeOffset? Until, string ReasonCode);
 
 public sealed record PlayerReasonRequest(string ReasonCode);
+
+/// <summary>Belge yükleme; içerik base64'tür (en çok 5 MB dosya).</summary>
+public sealed record UploadDocumentRequest(PlayerDocumentKind Kind, string FileName, string ContentType, string ContentBase64, string ReasonCode);
 
 /// <summary>HostUserId null ise host kaldırılır.</summary>
 public sealed record AssignHostRequest(Guid? HostUserId, string ReasonCode);
@@ -114,7 +118,50 @@ public static class CasinoPlayerEndpoints
             .Produces<IReadOnlyList<HostPlayerView>>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
+        api.MapPost("/{playerId:guid}/documents", async (Guid playerId, UploadDocumentRequest body, IRequestContext request, ICommandHandler<UploadPlayerDocumentCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                DecodeBase64(body.ContentBase64) is { } bytes
+                    ? (await handler.Handle(new UploadPlayerDocumentCommand(request.TenantId, new PlayerId(playerId), body.Kind, body.FileName, body.ContentType, bytes, audit), ct))
+                        .ToHttp(id => Results.Created($"/api/v1/players/{playerId}/documents/{id}", new CreatedId(id)))
+                    : ResultHttpExtensions.Problem(InvalidBase64)))
+            .RequirePermission("player.documents:upload")
+            .ProducesCreatedCommand();
+
+        api.MapGet("/{playerId:guid}/documents", async (Guid playerId, IRequestContext request, IQueryHandler<ListPlayerDocumentsQuery, Result<IReadOnlyList<DocumentView>>> handler, CancellationToken ct) =>
+            (await handler.Handle(new ListPlayerDocumentsQuery(request.TenantId, new PlayerId(playerId)), ct)).ToHttp(Results.Ok))
+            .RequirePermission("player.documents:view")
+            .Produces<IReadOnlyList<DocumentView>>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapGet("/{playerId:guid}/documents/{documentId:guid}/content", async (Guid playerId, Guid documentId, string reasonCode, IRequestContext request, ICommandHandler<DownloadPlayerDocumentCommand, PlayerDocumentFile> handler, CancellationToken ct) =>
+            await WithReason(reasonCode, request, async audit =>
+                (await handler.Handle(new DownloadPlayerDocumentCommand(request.TenantId, new PlayerId(playerId), documentId, audit), ct))
+                .ToHttp(f => Results.File(f.Content, f.ContentType, f.FileName))))
+            .RequirePermission("player.documents:download")
+            .Produces<byte[]>(StatusCodes.Status200OK, "application/octet-stream")
+            .ProducesCommandProblems();
+
+        api.MapPost("/{playerId:guid}/documents/{documentId:guid}/archive", async (Guid playerId, Guid documentId, PlayerReasonRequest body, IRequestContext request, ICommandHandler<ArchivePlayerDocumentCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new ArchivePlayerDocumentCommand(request.TenantId, new PlayerId(playerId), documentId, audit), ct)).ToHttp()))
+            .RequirePermission("player.documents:archive")
+            .ProducesNoContentCommand();
+
         return app;
+    }
+
+    private static readonly Error InvalidBase64 = new("Player.FileEncodingInvalid", "Dosya içeriği geçerli base64 olmalıdır.");
+
+    private static byte[]? DecodeBase64(string? value)
+    {
+        try
+        {
+            return Convert.FromBase64String(value ?? string.Empty);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 
     private static async Task<IResult> WithReason(string? reasonCode, IRequestContext request, Func<AuditContext, Task<IResult>> run)

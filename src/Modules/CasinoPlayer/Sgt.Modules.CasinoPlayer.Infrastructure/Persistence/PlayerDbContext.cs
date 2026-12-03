@@ -37,6 +37,7 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
             e.Property(p => p.Version).IsRowVersion();
             e.HasMany(p => p.Cards).WithOne().HasForeignKey(c => c.PlayerId);
             e.HasMany(p => p.Restrictions).WithOne().HasForeignKey(r => r.PlayerId);
+            e.HasMany(p => p.Documents).WithOne().HasForeignKey(d => d.PlayerId);
         });
 
         modelBuilder.Entity<PlayerCardRow>(e =>
@@ -55,6 +56,18 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
             e.Property(r => r.Id).ValueGeneratedNever();
             e.Property(r => r.Type).HasMaxLength(20);
             e.Property(r => r.Note).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<PlayerDocumentRow>(e =>
+        {
+            e.ToTable("player_documents");
+            e.HasKey(d => d.Id);
+            e.Property(d => d.Id).ValueGeneratedNever();
+            e.HasIndex(d => new { d.TenantId, d.PlayerId });
+            e.Property(d => d.Kind).HasMaxLength(20);
+            e.Property(d => d.ContentType).HasMaxLength(50);
+            e.Property(d => d.Sha256).HasMaxLength(64);
+            e.Property(d => d.StorageKey).HasMaxLength(100);
         });
 
         modelBuilder.Entity<PlayerHistoryRow>(e =>
@@ -111,6 +124,8 @@ internal sealed class PlayerRow
     public List<PlayerCardRow> Cards { get; set; } = [];
 
     public List<PlayerRestrictionRow> Restrictions { get; set; } = [];
+
+    public List<PlayerDocumentRow> Documents { get; set; } = [];
 }
 
 internal sealed class PlayerCardRow
@@ -147,6 +162,36 @@ internal sealed class PlayerRestrictionRow
     public Guid? RemovedBy { get; set; }
 
     public DateTimeOffset? RemovedAt { get; set; }
+}
+
+internal sealed class PlayerDocumentRow
+{
+    public Guid Id { get; set; }
+
+    public Guid TenantId { get; set; }
+
+    public Guid PlayerId { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>Şifreli dosya adı (kişisel veri olabilir).</summary>
+    public string FileNameCipher { get; set; } = string.Empty;
+
+    public string ContentType { get; set; } = string.Empty;
+
+    public long SizeBytes { get; set; }
+
+    public string Sha256 { get; set; } = string.Empty;
+
+    public string StorageKey { get; set; } = string.Empty;
+
+    public Guid UploadedBy { get; set; }
+
+    public DateTimeOffset UploadedAt { get; set; }
+
+    public Guid? ArchivedBy { get; set; }
+
+    public DateTimeOffset? ArchivedAt { get; set; }
 }
 
 /// <summary>Oyuncu geçmişi satırı; yalnızca eklenir (DB tetikleyicisi UPDATE/DELETE'i reddeder).</summary>

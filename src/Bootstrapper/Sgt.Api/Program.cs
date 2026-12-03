@@ -83,7 +83,7 @@ if (demoOptions is not null)
 
 builder.Services.AddAuditModule(connectionString);
 builder.Services.AddConfigurationModule(connectionString);
-builder.Services.AddCasinoPlayerModule(connectionString);
+builder.Services.AddCasinoPlayerModule(connectionString, builder.Configuration["CasinoPlayer:DocumentRoot"]);
 builder.Services.AddFinanceModule(connectionString);
 builder.Services.AddGamingFloorModule(connectionString);
 builder.Services.AddLoyaltyModule(connectionString);
