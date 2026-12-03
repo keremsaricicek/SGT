@@ -82,6 +82,11 @@ her modülü `Add<Modül>Module(...)` + `Map<Modül>Endpoints()` ile bağlar.
 - **Denetçiler** (`code-rules-reviewer`, `finans-denetci`, `veri-sagligi-denetci`) her iş parçasından sonra değil,
   **3 spec'te bir veya aşama sonunda** toplu çalışır; birleştirmeden önce mutlaka bir kez.
 - Ajanlar sık commit eder (hak bitince iş kaybolmasın); ara rapor yazmaz.
+- **Rapor kuralı (token tasarrufu):** ajan ve denetçi nihai raporu en fazla 150 kelime yazar; ayrıntı `docs/denetim/<tarih>-<dal>.md`
+  dosyasına gider. Koordinatör bulguları yeniden yazmaz: düzelten ajana yalnız dosya yolunu verir. Koordinatör sahibe en fazla 8 satır yazar.
+- **Para/değer kodu:** ajan teslimden önce `docs/para-kodu-kontrol-listesi.md` maddelerini kendisi uygular; denetçi yalnız bu liste dışını arar.
+- Ajan her iş parçasından sonra kendi dalını `git push` eder (oturum/sunucu değişse de iş kaybolmasın).
+- Her iş paketi yeni oturumda başlar; devir notu `docs/durum.md`.
 
 ## Çalışma akışı ve bitti tanımı
 
