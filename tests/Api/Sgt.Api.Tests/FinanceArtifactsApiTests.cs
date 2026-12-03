@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Application.Profile;
@@ -66,6 +67,41 @@ public sealed class FinanceArtifactsApiTests(ApiFactory api) : IClassFixture<Api
         await AssertRejected(connection, $"UPDATE finance.cash_comp_payouts SET status = 'Paid', shift_id = '{shiftId}', requested_by = actor_id, paid_by = actor_id, paid_at = now(), paid_transaction_id = gen_random_uuid() WHERE comp_id = '{pending}'");
     }
 
+    [Fact]
+    public async Task Daily_cage_summary_includes_account_marker_and_cash_comp_flows()
+    {
+        var (cashier, manager) = await Staff();
+        var player = await RegisterPlayer(cashier);
+        var shiftId = await OpenShift(cashier);
+        var before = await TodayFlows();
+
+        await cashier.PostAsJsonAsync($"/api/v1/player-accounts/{player}/buy-ins", new { requestId = Guid.NewGuid(), shiftId, instrument = "Chips", currency = "TRY", amount = 20_000m, reasonCode = "BUYIN" });
+        await cashier.PostAsJsonAsync($"/api/v1/player-accounts/{player}/cash-outs", new { requestId = Guid.NewGuid(), shiftId, instrument = "Chips", currency = "TRY", amount = 5_000m, reasonCode = "CASHOUT" });
+        var marker = (await (await cashier.PostAsJsonAsync("/api/v1/markers", new
+        {
+            requestId = Guid.NewGuid(), playerId = player, shiftId, currency = "TRY", amount = 3_000m, dueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(10)).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), note = "Marker", reasonCode = "MARKER",
+        })).Content.ReadFromJsonAsync<IdResponse>())!.Id;
+        await manager.PostAsJsonAsync($"/api/v1/markers/{marker}/decision", new { approve = true, reasonCode = "MARKER" });
+        await cashier.PostAsJsonAsync($"/api/v1/markers/{marker}/repayments", new { repaymentId = Guid.NewGuid(), shiftId, instrument = "Cash", amount = 1_000m, reasonCode = "REPAY" });
+        var comp = await Seed(player, 2_000m);
+        await Pay(cashier, comp, shiftId);
+        var after = await TodayFlows();
+
+        Assert.Equal(20_000m, after.AccountBuyIns - before.AccountBuyIns);
+        Assert.Equal(5_000m, after.AccountCashOuts - before.AccountCashOuts);
+        Assert.Equal(3_000m, after.MarkersIssued - before.MarkersIssued);
+        Assert.Equal(1_000m, after.MarkerRepayments - before.MarkerRepayments);
+        Assert.Equal(2_000m, after.CashCompPayouts - before.CashCompPayouts);
+    }
+
+    private async Task<Sgt.Modules.Finance.Contracts.CageFlowTotals> TodayFlows()
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        var clock = scope.ServiceProvider.GetRequiredService<IClock>();
+        var summary = await scope.ServiceProvider.GetRequiredService<Sgt.Modules.Finance.Contracts.IDailyCageQuery>().For(ApiFactory.Tenant, BusinessDay.For(clock.LocalToday()), default);
+        return summary.Flows!.SingleOrDefault(f => f.Currency == "TRY") ?? new Sgt.Modules.Finance.Contracts.CageFlowTotals("TRY", 0, 0, 0, 0, 0, 0, 0);
+    }
+
     private async Task<Guid> Seed(Guid player, decimal amount)
     {
         var comp = Guid.NewGuid();
@@ -91,8 +127,9 @@ public sealed class FinanceArtifactsApiTests(ApiFactory api) : IClassFixture<Api
             await api.AddUser(user);
         }
 
-        await TestRoles.GrantTo(admin, cashier, "player.profile:create", "cage.shift:open", "cage.summary:view", "cage.comp_payout:pay", "cage.comp_payout:view");
-        await TestRoles.GrantTo(admin, manager, "cage.comp_payout:approve");
+        await TestRoles.GrantTo(admin, cashier, "player.profile:create", "cage.shift:open", "cage.summary:view", "cage.comp_payout:pay", "cage.comp_payout:view",
+            "account.buyin:record", "account.cashout:execute", "marker.issue:request", "marker.repayment:record");
+        await TestRoles.GrantTo(admin, manager, "cage.comp_payout:approve", "marker.issue:approve");
         return (Terminal(api.ClientFor(cashier)), Terminal(api.ClientFor(manager)));
     }
 

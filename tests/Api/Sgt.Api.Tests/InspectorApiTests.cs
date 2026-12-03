@@ -102,25 +102,9 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
         await Assert.ThrowsAsync<PostgresException>(() => Execute(Insert(tenant, ratingId, Guid.NewGuid(), "Hand", 0m, 50m, 100m)));
         await Assert.ThrowsAsync<PostgresException>(() => Execute(Insert(tenant, ratingId, Guid.NewGuid(), "Hand", 100m, 50m, -1m)));
 
-        await using var scope = api.Services.CreateAsyncScope();
-        var migrator = scope.ServiceProvider.GetRequiredService<FloorDbContext>().GetService<IMigrator>();
+        await using var blocked = api.Services.CreateAsyncScope();
+        var migrator = blocked.ServiceProvider.GetRequiredService<FloorDbContext>().GetService<IMigrator>();
         await Assert.ThrowsAnyAsync<Exception>(() => migrator.MigrateAsync("20261026102244_OutboxTenantScope"));
-    }
-
-    [Fact]
-    public async Task Inspector_migration_rolls_back_and_forward_when_no_chip_entries_exist()
-    {
-        await using var scope = api.Services.CreateAsyncScope();
-        var migrator = scope.ServiceProvider.GetRequiredService<FloorDbContext>().GetService<IMigrator>();
-        await Execute("CREATE TEMP TABLE IF NOT EXISTS keep AS SELECT 1");
-        var count = await Scalar("SELECT count(*) FROM gaming_floor.chip_entries");
-        if (count == 0)
-        {
-            await migrator.MigrateAsync("20261026102244_OutboxTenantScope");
-            await migrator.MigrateAsync();
-        }
-
-        Assert.Equal(1L, await Scalar("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'gaming_floor' AND table_name = 'chip_entries'"));
     }
 
     private static Task<HttpResponseMessage> Hand(HttpClient client, Guid ratingId, Guid requestId, string terminal, decimal bet, decimal delta)
@@ -167,4 +151,23 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
     }
 
     private sealed record IdResponse(Guid Id);
+}
+
+/// <summary>Kendi veritabanında (kayıt yok): Spec 027 migration'ı Up → Down → Up çalışır.</summary>
+public sealed class InspectorMigrationTests(ApiFactory api) : IClassFixture<ApiFactory>
+{
+    [Fact]
+    public async Task Inspector_migration_rolls_back_and_forward_without_chip_entries()
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        var migrator = scope.ServiceProvider.GetRequiredService<FloorDbContext>().GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261026102244_OutboxTenantScope");
+        await migrator.MigrateAsync();
+
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT count(*) FROM pg_trigger WHERE tgname IN ('chip_entries_append_only', 'chip_entries_tenant')", connection);
+        Assert.Equal(2L, (long)(await command.ExecuteScalarAsync())!);
+    }
 }

@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.Finance.Contracts;
@@ -13,6 +14,7 @@ internal sealed class DailyCageQuery(FinanceDbContext db) : IDailyCageQuery
     public async Task<DailyCageSummary> For(TenantId tenantId, BusinessDay day, CancellationToken ct)
     {
         var tenant = tenantId.Value;
+        await using var consistent = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var transactions = await db.Transactions.AsNoTracking()
             .Where(t => t.TenantId == tenant && t.OccurredAt >= day.Start && t.OccurredAt < day.End)
             .Select(t => new { t.Id, t.Type, t.Amount, t.Currency, t.ReversesId })
@@ -49,6 +51,29 @@ internal sealed class DailyCageQuery(FinanceDbContext db) : IDailyCageQuery
 
         var shiftsOpen = await db.Shifts.CountAsync(s => s.TenantId == tenant && s.OpenedAt < day.End && (s.ClosedAt == null || s.ClosedAt >= day.End), ct);
         var shiftsClosed = await db.Shifts.CountAsync(s => s.TenantId == tenant && s.ClosedAt >= day.Start && s.ClosedAt < day.End, ct);
-        return new DailyCageSummary(shiftsOpen, shiftsClosed, reversedIds.Count, totals);
+        var flows = await Flows(tenant, day, signed.Where(s => s.Type == nameof(CageTransactionType.CashCompPayout)).ToList(), ct);
+        await consistent.CommitAsync(ct);
+        return new DailyCageSummary(shiftsOpen, shiftsClosed, reversedIds.Count, totals, flows);
+    }
+
+    // Oyuncu hesabı, marker ve kripto işlemleri onaylı kayıtların iş günü (istek zamanı) toplamıdır; nakit comp ödemesi kasa işlemlerinden gelir.
+    private async Task<IReadOnlyList<CageFlowTotals>> Flows(
+        Guid tenant, BusinessDay day, IReadOnlyList<(string Type, string Currency, decimal Amount)> payouts, CancellationToken ct)
+    {
+        var approved = nameof(DecisionStatus.Approved);
+        var sums = await db.PlayerTransactions.AsNoTracking()
+            .Where(t => t.TenantId == tenant && t.RequestedAt >= day.Start && t.RequestedAt < day.End && t.Status == approved && t.Kind != nameof(AccountTransactionKind.HandResult)
+                && t.Kind != nameof(AccountTransactionKind.PlaqueExchange))
+            .GroupBy(t => new { t.Kind, t.Currency })
+            .Select(g => new { g.Key.Kind, g.Key.Currency, Total = g.Sum(t => t.Amount) })
+            .ToListAsync(ct);
+
+        decimal Total(string currency, AccountTransactionKind kind) => sums.Where(s => s.Currency == currency && s.Kind == kind.ToString()).Sum(s => s.Total);
+        return sums.Select(s => s.Currency).Concat(payouts.Select(p => p.Currency)).Distinct().Order(StringComparer.Ordinal)
+            .Select(c => new CageFlowTotals(
+                c, Total(c, AccountTransactionKind.BuyIn), Total(c, AccountTransactionKind.CashOut), Total(c, AccountTransactionKind.Discount),
+                Total(c, AccountTransactionKind.MarkerIssue), Total(c, AccountTransactionKind.MarkerRepayment), Total(c, AccountTransactionKind.CryptoPurchase),
+                payouts.Where(p => p.Currency == c).Sum(p => p.Amount)))
+            .ToList();
     }
 }

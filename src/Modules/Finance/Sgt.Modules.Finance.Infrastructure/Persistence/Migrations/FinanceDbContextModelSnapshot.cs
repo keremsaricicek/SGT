@@ -1086,6 +1086,10 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_player_account_transactions");
 
+                    b.HasIndex("TenantId", "RequestedAt")
+                        .HasDatabaseName("ix_player_account_transactions_tenant_id_requested_at")
+                        .HasFilter("kind <> 'HandResult'");
+
                     b.HasIndex("TenantId", "ShiftId")
                         .HasDatabaseName("ix_player_account_transactions_tenant_id_shift_id")
                         .HasFilter("shift_id IS NOT NULL");
