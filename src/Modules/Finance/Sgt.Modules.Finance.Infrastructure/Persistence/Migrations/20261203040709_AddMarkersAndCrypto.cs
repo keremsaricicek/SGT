@@ -153,7 +153,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 name: "ck_player_account_transactions_kind",
                 schema: "finance",
                 table: "player_account_transactions",
-                sql: "kind IN ('BuyIn','PlaqueExchange','HandResult','CashOut','Discount','MarkerIssue','MarkerRepayment','CryptoPurchase')");
+                sql: "kind IN ('BuyIn','PlaqueExchange','HandResult','CashOut','Discount','MarkerIssue','MarkerRepayment','CryptoPurchase','ChipAdjustment')");
 
             migrationBuilder.AddCheckConstraint(
                 name: "ck_player_account_transactions_shift",
@@ -373,7 +373,7 @@ FOR EACH ROW EXECUTE FUNCTION finance.check_crypto_purchase_transaction();");
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM finance.markers) OR EXISTS (SELECT 1 FROM finance.crypto_purchases)
-       OR EXISTS (SELECT 1 FROM finance.player_account_transactions WHERE kind IN ('MarkerIssue','MarkerRepayment','CryptoPurchase')) THEN
+       OR EXISTS (SELECT 1 FROM finance.player_account_transactions WHERE kind IN ('MarkerIssue','MarkerRepayment','CryptoPurchase','ChipAdjustment')) THEN
         RAISE EXCEPTION 'AddMarkersAndCrypto geri alınamaz: marker/kripto kayıtları veya defter işlemleri var (değer kaydı silinmez).';
     END IF;
 END $$;");

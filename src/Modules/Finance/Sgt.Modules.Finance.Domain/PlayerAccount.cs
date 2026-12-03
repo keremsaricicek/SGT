@@ -227,6 +227,39 @@ public sealed class PlayerAccount
             : discount.DecideDiscount(this, approve, lossBase, granted, policy, audit, at);
     }
 
+    /// <summary>
+    /// Oyuncunun masaya chip getirmesi (+) / çekmesi (−) isteği (GamingFloor Adjustment, Finans denetimi F4). Her zaman dört gözlüdür: istek kayıt, değer ancak
+    /// ikinci kişinin onayında deftere girer (<see cref="DecideChipAdjustment"/>). Chip eksiye düşemez; tavan |delta| için geçerlidir.
+    /// </summary>
+    public Result<PlayerAccountTransaction> RequestChipAdjustment(
+        Guid id, string? tableCode, string currency, decimal delta, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        var table = NormalizeTable(tableCode);
+        var valid = Validate(currency, Math.Abs(delta), policy);
+        if (table is null)
+        {
+            return FinanceErrors.TableRequired;
+        }
+
+        if (valid.IsFailure || delta == 0m)
+        {
+            return valid.IsFailure ? valid.Error : FinanceErrors.InvalidAmount;
+        }
+
+        return PlayerAccountTransaction.RequestChipAdjustment(id, TenantId, PlayerId, valid.Value, delta, $"Masa {table}", audit, at);
+    }
+
+    public Result DecideChipAdjustment(PlayerAccountTransaction adjustment, bool approve, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(adjustment);
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(audit);
+        return adjustment.PlayerId != PlayerId || adjustment.TenantId != TenantId
+            ? FinanceErrors.AccountTransactionNotFound
+            : adjustment.DecideChipAdjustment(this, approve, policy, audit, at);
+    }
+
     internal void Apply(IEnumerable<AccountLedgerEntry> entries)
     {
         foreach (var e in entries.Where(e => e.Holder == AccountHolder.Player))

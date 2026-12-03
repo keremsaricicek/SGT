@@ -175,11 +175,11 @@ internal sealed class RejectedHandRepository(FinanceDbContext db, Sgt.BuildingBl
         {
             TenantId = r.TenantId.Value, RequestId = r.RequestId, PlayerId = r.PlayerId, TableCode = r.TableCode, Currency = r.Currency, ChipDelta = r.ChipDelta,
             ErrorCode = r.ErrorCode, ActorId = r.Audit.Actor.Value, Terminal = r.Audit.Terminal, ReasonCode = r.Audit.Reason.Value, CorrelationId = r.Audit.CorrelationId,
-            OccurredAt = r.OccurredAt, RejectedAt = r.RejectedAt, Status = r.Status.ToString(), Bet = r.Bet is > 0m ? r.Bet : null,
+            OccurredAt = r.OccurredAt, RejectedAt = r.RejectedAt, Status = r.Status.ToString(), Bet = r.Bet is > 0m ? r.Bet : null, Kind = r.Kind,
         });
         db.Set<Sgt.BuildingBlocks.Infrastructure.Messaging.OutboxMessage>().Add(serializer.ToOutbox(new HandResultRejectedV1(
             Guid.NewGuid(), r.Audit.CorrelationId, r.RejectedAt, r.TenantId, r.Audit, r.RequestId, r.PlayerId, r.TableCode, r.Currency, r.ChipDelta, r.ErrorCode,
-            r.Status.ToString())));
+            r.Status.ToString(), r.Kind)));
     }
 
     public async Task Resolve(RejectedHandResult original, RejectedHandStatus status, string? errorCode, AuditContext audit, DateTimeOffset at, CancellationToken ct)
@@ -207,7 +207,7 @@ internal sealed class RejectedHandRepository(FinanceDbContext db, Sgt.BuildingBl
     internal static RejectedHandResult ToDomain(RejectedHandRow r) => new(
         new TenantId(r.TenantId), r.RequestId, r.PlayerId, r.TableCode, r.Currency, r.ChipDelta, r.ErrorCode,
         new AuditContext(new UserId(r.ActorId), r.Terminal, ReasonCode.Of(r.ReasonCode), r.CorrelationId), r.OccurredAt, r.RejectedAt,
-        Enum.Parse<RejectedHandStatus>(r.Status), r.Bet);
+        Enum.Parse<RejectedHandStatus>(r.Status), r.Bet, null, null, r.Kind);
 }
 
 internal sealed class RejectedHandQuery(FinanceDbContext db) : IRejectedHandQuery

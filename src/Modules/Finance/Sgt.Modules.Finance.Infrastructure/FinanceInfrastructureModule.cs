@@ -104,6 +104,9 @@ public static class FinanceInfrastructureModule
         services.AddScoped<ICommandHandler<ReapplyHandResultCommand>, ReapplyHandResultHandler>();
         services.AddIntegrationEventType<HandResultReappliedV1>();
         services.AddScoped<IIntegrationEventHandler<PlayerChipsChangedV1>, HandResultConsumer>();
+        services.AddScoped<RequestChipAdjustmentHandler>();
+        services.AddScoped<ICommandHandler<DecideChipAdjustmentCommand>, DecideChipAdjustmentHandler>();
+        services.AddScoped<IIntegrationEventHandler<PlayerChipsChangedV1>, ChipAdjustmentConsumer>();
         services.AddIntegrationEventType<PlayerChipsChangedV1>();
         services.AddIntegrationEventType<HandResultRejectedV1>();
         services.AddScoped<ICashCompPayoutQuery, CashCompPayoutQuery>();

@@ -20,8 +20,13 @@ public enum RejectedHandStatus
 public sealed record RejectedHandResult(
     TenantId TenantId, Guid RequestId, Guid PlayerId, string TableCode, string Currency, decimal ChipDelta, string ErrorCode, AuditContext Audit,
     DateTimeOffset OccurredAt, DateTimeOffset RejectedAt, RejectedHandStatus Status, decimal? Bet = null,
-    AuditContext? ResolvedAudit = null, DateTimeOffset? ResolvedAt = null)
+    AuditContext? ResolvedAudit = null, DateTimeOffset? ResolvedAt = null, string Kind = RejectedHandResult.HandKind)
 {
+    /// <summary>Reddedilen giriş türü: "Hand" (el sonucu) veya "Adjustment" (chip getirme/çekme).</summary>
+    public const string HandKind = "Hand";
+
+    public const string AdjustmentKind = "Adjustment";
+
     /// <summary>Geçici hata kodları: neden sonradan ortadan kalkabilir. Diğer her iş kuralı reddi kalıcıdır.</summary>
     public static bool IsTemporary(string errorCode) =>
         errorCode is "Finance.AccountInsufficient" or "Finance.TableInsufficient" or "Finance.PlayerNotFound";

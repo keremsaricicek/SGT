@@ -53,6 +53,7 @@ public static class FinanceErrors
     public static readonly Error DuplicateCryptoReference = new("Finance.DuplicateCryptoReference", "Bu ağ ve tx referansı daha önce kaydedilmiş.", ErrorKind.Conflict);
 
     public static readonly Error TryAmountMismatch = new("Finance.TryAmountMismatch", "TRY karşılığı, tutar x kur ile (2 ondalığa, sıfırdan uzağa yuvarlanmış) uyuşmuyor.");
+    public static readonly Error NotAChipAdjustment = new("Finance.NotAChipAdjustment", "İşlem bir chip getirme/çekme değil.", ErrorKind.Conflict);
     public static readonly Error HandResultNotFound = new("Finance.HandResultNotFound", "Reddedilen el sonucu kaydı bulunamadı.", ErrorKind.NotFound);
     public static readonly Error HandResultNotRetryable = new("Finance.HandResultNotRetryable", "Bu el sonucu kalıcı olarak reddedildi; yeniden uygulanamaz.", ErrorKind.Conflict);
     public static readonly Error CashCompNotFound = new("Finance.CashCompNotFound", "Nakit comp ödeme kaydı bulunamadı.", ErrorKind.NotFound);

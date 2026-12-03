@@ -152,6 +152,7 @@ public sealed class HandResultConsumerTests
     private Task<Result> Reapply(Guid requestId) =>
         new ReapplyHandResultHandler(
             new RecordHandHandler(new PlayerAccountOperation(_accounts, _players, new PlayerAccountHandlerTests.Policy(), _uow), _query, new PlayerAccountHandlerTests.Clock()),
+            new RequestChipAdjustmentHandler(_accounts, _players, new PlayerAccountHandlerTests.Policy(), _uow, new PlayerAccountHandlerTests.Clock()),
             _rejects, _uow, new PlayerAccountHandlerTests.Clock()).Handle(new ReapplyHandResultCommand(Tenant, requestId, ReapplyAudit), default);
 
     private async Task Fund()

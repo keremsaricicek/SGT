@@ -30,6 +30,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     rejected_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     status = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                    kind = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
                     bet = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: true),
                     resolved_by = table.Column<Guid>(type: "uuid", nullable: true),
                     resolved_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -41,6 +42,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 {
                     table.PrimaryKey("pk_rejected_hand_results", x => new { x.tenant_id, x.request_id });
                     table.CheckConstraint("ck_rejected_hand_results_bet", "bet IS NULL OR bet > 0");
+                    table.CheckConstraint("ck_rejected_hand_results_kind", "kind IN ('Hand','Adjustment')");
                     table.CheckConstraint("ck_rejected_hand_results_currency", "currency IN ('TRY','EUR','GBP','USD')");
                     table.CheckConstraint("ck_rejected_hand_results_resolved", "(status <> 'Retryable' OR resolved_at IS NULL) AND (status <> 'Applied' OR (resolved_at IS NOT NULL AND resolved_by IS NOT NULL))");
                     table.CheckConstraint("ck_rejected_hand_results_status", "status IN ('Retryable','Rejected','Applied')");
@@ -63,9 +65,9 @@ BEGIN
         RAISE EXCEPTION 'rejected_hand_results yalnız Retryable''dan karara bağlanabilir (tek yönlü).';
     END IF;
     IF (NEW.tenant_id, NEW.request_id, NEW.player_id, NEW.table_code, NEW.currency, NEW.chip_delta, NEW.actor_id, NEW.terminal, NEW.reason_code,
-        NEW.correlation_id, NEW.occurred_at, NEW.rejected_at, NEW.bet) IS DISTINCT FROM
+        NEW.correlation_id, NEW.occurred_at, NEW.rejected_at, NEW.bet, NEW.kind) IS DISTINCT FROM
        (OLD.tenant_id, OLD.request_id, OLD.player_id, OLD.table_code, OLD.currency, OLD.chip_delta, OLD.actor_id, OLD.terminal, OLD.reason_code,
-        OLD.correlation_id, OLD.occurred_at, OLD.rejected_at, OLD.bet) THEN
+        OLD.correlation_id, OLD.occurred_at, OLD.rejected_at, OLD.bet, OLD.kind) THEN
         RAISE EXCEPTION 'rejected_hand_results asıl alanları değişmez.';
     END IF;
     RETURN NEW;

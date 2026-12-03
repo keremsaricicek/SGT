@@ -1280,7 +1280,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
 
                     b.ToTable("player_account_transactions", "finance", t =>
                         {
-                            t.HasCheckConstraint("ck_player_account_transactions_amount", "amount <> 0 AND (kind = 'HandResult' OR amount > 0)");
+                            t.HasCheckConstraint("ck_player_account_transactions_amount", "amount <> 0 AND (kind IN ('HandResult','ChipAdjustment') OR amount > 0)");
 
                             t.HasCheckConstraint("ck_player_account_transactions_currency", "currency IN ('TRY','EUR','GBP','USD')");
 
@@ -1290,7 +1290,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_player_account_transactions_instrument", "instrument IN ('Cash','Chips','Plaque')");
 
-                            t.HasCheckConstraint("ck_player_account_transactions_kind", "kind IN ('BuyIn','PlaqueExchange','HandResult','CashOut','Discount','MarkerIssue','MarkerRepayment','CryptoPurchase')");
+                            t.HasCheckConstraint("ck_player_account_transactions_kind", "kind IN ('BuyIn','PlaqueExchange','HandResult','CashOut','Discount','MarkerIssue','MarkerRepayment','CryptoPurchase','ChipAdjustment')");
 
                             t.HasCheckConstraint("ck_player_account_transactions_pending", "(status = 'Pending') = (decided_by IS NULL)");
 
@@ -1425,6 +1425,12 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("error_code");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
@@ -1494,6 +1500,8 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_rejected_hand_results_bet", "bet IS NULL OR bet > 0");
 
                             t.HasCheckConstraint("ck_rejected_hand_results_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_rejected_hand_results_kind", "kind IN ('Hand','Adjustment')");
 
                             t.HasCheckConstraint("ck_rejected_hand_results_resolved", "(status <> 'Retryable' OR resolved_at IS NULL) AND (status <> 'Applied' OR (resolved_at IS NOT NULL AND resolved_by IS NOT NULL))");
 

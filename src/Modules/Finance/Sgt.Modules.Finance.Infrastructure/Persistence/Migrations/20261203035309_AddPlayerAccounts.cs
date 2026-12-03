@@ -65,7 +65,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_player_account_transactions", x => new { x.tenant_id, x.id });
-                    table.CheckConstraint("ck_player_account_transactions_amount", "amount <> 0 AND (kind = 'HandResult' OR amount > 0)");
+                    table.CheckConstraint("ck_player_account_transactions_amount", "amount <> 0 AND (kind IN ('HandResult','ChipAdjustment') OR amount > 0)");
                     table.CheckConstraint("ck_player_account_transactions_currency", "currency IN ('TRY','EUR','GBP','USD')");
                     table.CheckConstraint("ck_player_account_transactions_discount", "(kind = 'Discount') = (discount_percent IS NOT NULL AND loss_base IS NOT NULL AND second_approval_required)");
                     table.CheckConstraint("ck_player_account_transactions_four_eyes", "NOT second_approval_required OR decided_by IS NULL OR decided_by <> requested_by");

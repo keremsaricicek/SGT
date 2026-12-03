@@ -12,6 +12,9 @@ public enum AccountTransactionKind
     MarkerIssue,
     MarkerRepayment,
     CryptoPurchase,
+
+    /// <summary>Oyuncunun masaya chip getirmesi (+) / masadan çekmesi (−) (GamingFloor Adjustment). Her zaman dört gözlü; defter: Player ↔ Outside.</summary>
+    ChipAdjustment,
 }
 
 /// <summary>Defter saklayıcısı. House fiziksel değildir (casino sonucu / discount); eksiye düşebilir.</summary>
@@ -143,6 +146,16 @@ public sealed class PlayerAccountTransaction
         return tx;
     }
 
+    internal static PlayerAccountTransaction RequestChipAdjustment(
+        Guid id, TenantId tenantId, Guid playerId, string currency, decimal delta, string tableNote, AuditContext audit, DateTimeOffset at)
+    {
+        var tx = new PlayerAccountTransaction(
+            id, tenantId, playerId, AccountTransactionKind.ChipAdjustment, Instrument.Chips, currency, delta, null, null, tableNote, audit, at,
+            true, FourEyesDecision.Request(audit.Actor), null, null, null);
+        tx.Record(AccountChangeKind.Requested, audit, at);
+        return tx;
+    }
+
     public static PlayerAccountTransaction Restore(
         Guid id, TenantId tenantId, Guid playerId, AccountTransactionKind kind, Instrument instrument, string currency, decimal amount,
         Guid? shiftId, string? tableCode, string? note, AuditContext requestAudit, DateTimeOffset requestedAt, bool secondApprovalRequired,
@@ -186,6 +199,50 @@ public sealed class PlayerAccountTransaction
             {
                 new(AccountHolder.Player, null, null, Instrument.Cash, Currency, Amount),
                 new(AccountHolder.House, null, null, Instrument.Cash, Currency, -Amount),
+            };
+            account.Apply(entries);
+            _entries.AddRange(entries);
+        }
+
+        Decision.Decide(audit.Actor, approve, at);
+        DecisionAudit = audit;
+        Record(approve ? AccountChangeKind.Approved : AccountChangeKind.Rejected, audit, at);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Chip getirme/çekme kararı (dört göz: isteyen karar veremez). Onayda tavan ve (çekmede) hesap chip'i yeniden doğrulanır; defter Player ↔ Outside'dır
+    /// (masa stoğu ve kasa etkilenmez; oyuncunun kendi chip'i). Onaylı kayıt değişmez; tek seferlik karar.
+    /// </summary>
+    internal Result DecideChipAdjustment(PlayerAccount account, bool approve, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
+    {
+        if (Kind != AccountTransactionKind.ChipAdjustment)
+        {
+            return FinanceErrors.NotAChipAdjustment;
+        }
+
+        var allowed = Decision.CanDecide(audit.Actor);
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
+
+        if (approve)
+        {
+            if (policy.IsAboveCeiling(Currency, Math.Abs(Amount)))
+            {
+                return FinanceErrors.AmountAboveCeiling;
+            }
+
+            if (Amount < 0m && account.Balance(Instrument.Chips, Currency) < -Amount)
+            {
+                return FinanceErrors.AccountInsufficient;
+            }
+
+            var entries = new List<AccountLedgerEntry>
+            {
+                new(AccountHolder.Player, null, null, Instrument.Chips, Currency, Amount),
+                new(AccountHolder.Outside, null, null, Instrument.Chips, Currency, -Amount),
             };
             account.Apply(entries);
             _entries.AddRange(entries);

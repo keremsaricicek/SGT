@@ -40,7 +40,8 @@ public sealed record ReapplyHandResultCommand(TenantId TenantId, Guid RequestId,
 /// El, ilk girişteki denetim bilgisiyle (inspector) işlenir; yeniden uygulayan kullanıcı kayıt ve olayda yer alır. İdempotent: işlem anahtarı RequestId'dir;
 /// zaten uygulanmışsa başarı döner. Hâlâ geçici bir neden varsa kayıt Retryable kalır ve hata döner; kalıcı nedende Rejected'a geçer.
 /// </summary>
-public sealed class ReapplyHandResultHandler(RecordHandHandler hands, IRejectedHandRepository rejected, IFinanceUnitOfWork unitOfWork, IClock clock)
+public sealed class ReapplyHandResultHandler(
+    RecordHandHandler hands, RequestChipAdjustmentHandler adjustments, IRejectedHandRepository rejected, IFinanceUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<ReapplyHandResultCommand>
 {
     public async Task<Result> Handle(ReapplyHandResultCommand command, CancellationToken ct)
@@ -62,7 +63,9 @@ public sealed class ReapplyHandResultHandler(RecordHandHandler hands, IRejectedH
             return FinanceErrors.HandResultNotRetryable;
         }
 
-        var result = await hands.Handle(new RecordHandCommand(item.TenantId, item.RequestId, item.PlayerId, item.TableCode, item.Currency, item.ChipDelta, item.Audit, item.Bet), ct);
+        Result result = item.Kind == RejectedHandResult.AdjustmentKind
+            ? await adjustments.Handle(new RequestChipAdjustmentCommand(item.TenantId, item.RequestId, item.PlayerId, item.TableCode, item.Currency, item.ChipDelta, item.Audit), ct)
+            : await hands.Handle(new RecordHandCommand(item.TenantId, item.RequestId, item.PlayerId, item.TableCode, item.Currency, item.ChipDelta, item.Audit, item.Bet), ct);
         if (result.IsSuccess)
         {
             await rejected.Resolve(item, RejectedHandStatus.Applied, null, command.Audit, clock.UtcNow, ct);

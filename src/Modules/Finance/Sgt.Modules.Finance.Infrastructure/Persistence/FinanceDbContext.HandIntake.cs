@@ -16,11 +16,13 @@ public sealed partial class FinanceDbContext
                 t.HasCheckConstraint("ck_rejected_hand_results_currency", $"currency IN {Currencies}");
                 t.HasCheckConstraint("ck_rejected_hand_results_status", "status IN ('Retryable','Rejected','Applied')");
                 t.HasCheckConstraint("ck_rejected_hand_results_resolved", "(status <> 'Retryable' OR resolved_at IS NULL) AND (status <> 'Applied' OR (resolved_at IS NOT NULL AND resolved_by IS NOT NULL))");
+                t.HasCheckConstraint("ck_rejected_hand_results_kind", "kind IN ('Hand','Adjustment')");
                 t.HasCheckConstraint("ck_rejected_hand_results_bet", "bet IS NULL OR bet > 0");
             });
             e.HasKey(r => new { r.TenantId, r.RequestId });
             e.HasIndex(r => new { r.TenantId, r.Status, r.RejectedAt }); // durum filtreli liste ve açık (Retryable) sayım
             e.Property(r => r.Status).HasMaxLength(10);
+            e.Property(r => r.Kind).HasMaxLength(10);
             e.Property(r => r.Bet).HasPrecision(18, 2);
             e.Property(r => r.ResolvedTerminal).HasMaxLength(100);
             e.Property(r => r.ResolvedReasonCode).HasMaxLength(50);
@@ -64,6 +66,9 @@ internal sealed class RejectedHandRow
 
     /// <summary>Retryable (varsayılan başlangıç, geçici neden) | Rejected | Applied; karar alanları yalnız Retryable'dan çıkarken yazılır.</summary>
     public string Status { get; set; } = string.Empty;
+
+    /// <summary>Hand (el sonucu) | Adjustment (chip getirme/çekme).</summary>
+    public string Kind { get; set; } = "Hand";
 
     public decimal? Bet { get; set; }
 

@@ -23,6 +23,8 @@ public sealed record DiscountDecisionRequest(bool Approve, string ReasonCode);
 
 public sealed record ReapplyHandRequest(string ReasonCode);
 
+public sealed record ChipAdjustmentDecisionRequest(bool Approve, string ReasonCode);
+
 /// <summary>Oyuncu hesabı uçları (Spec 017). Para hareketi uçları insan uzman finans onayına tabidir.</summary>
 public static class PlayerAccountEndpoints
 {
@@ -109,6 +111,13 @@ public static class PlayerAccountEndpoints
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new DecideDiscountCommand(request.TenantId, transactionId, body.Approve, audit), ct)).ToHttp()))
             .RequirePermission("account.discount:approve")
+            .ProducesNoContentCommand();
+
+        // Oyuncunun masaya chip getirmesi/çekmesi (GamingFloor Adjustment) olaydan dört gözlü bekleyen işlem olarak açılır; karar bu uçtadır.
+        api.MapPost("/chip-adjustments/{transactionId:guid}/decision", async (Guid transactionId, ChipAdjustmentDecisionRequest body, IRequestContext request, ICommandHandler<DecideChipAdjustmentCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new DecideChipAdjustmentCommand(request.TenantId, transactionId, body.Approve, audit), ct)).ToHttp()))
+            .RequirePermission("account.chipadjust:approve")
             .ProducesNoContentCommand();
 
         return app;
