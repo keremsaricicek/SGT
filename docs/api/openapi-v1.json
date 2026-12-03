@@ -2096,6 +2096,25 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -2104,10 +2123,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PlayerHistoryEntry"
-                  }
+                  "$ref": "#/components/schemas/PlayerHistoryPage"
                 }
               }
             }
@@ -10284,6 +10300,7 @@
       },
       "PlayerHistoryEntry": {
         "required": [
+          "id",
           "kind",
           "detail",
           "actor",
@@ -10293,6 +10310,10 @@
         ],
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "kind": {
             "type": "string"
           },
@@ -10312,6 +10333,27 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PlayerHistoryPage": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayerHistoryEntry"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

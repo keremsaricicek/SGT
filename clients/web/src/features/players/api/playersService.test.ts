@@ -19,6 +19,7 @@ const PLAYER: PlayerView = {
   phone: null,
   activeCardNumber: null,
   isRestricted: false,
+  hasWarning: false,
   activeRestrictions: [],
 };
 

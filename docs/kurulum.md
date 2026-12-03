@@ -362,3 +362,8 @@ DemoSeed__Enabled=true DemoSeed__TenantId=00000000-0000-0000-0000-0000000000a1 \
 `--seed-demo` yalnızca `Development` veya `Demo` ortamında, `DemoSeed:Enabled=true` ve açıkça verilmiş
 `DemoSeed:TenantId` ile çalışır; aksi halde hiçbir şeye dokunmadan 2 ile çıkar. Ölçek: `DemoSeed:Scale` (`Full` | `Small`).
 Aynı tenant'a iki yükleme aynı anda çalışamaz (PostgreSQL advisory lock).
+
+## Oyuncu belge deposu
+`CasinoPlayer:DocumentRoot` üretimde zorunludur (yoksa API başlamaz; Development ve `--migrate` geçici dizine düşer).
+Kalıcı, yedeklenen bir dizin olmalıdır; dosyalar şifrelidir, anahtarlar secret manager'dadır (ADR-0005). Arşivlenen belgenin
+dosyası silinmez; imha yalnız ayrı saklama süreciyle yapılır (Spec 021 "Sonraki iş").
