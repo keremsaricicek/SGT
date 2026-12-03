@@ -38,6 +38,19 @@ export const ICONS = {
   signOut: "sign_out_20_regular",
   terminal: "desktop_20_regular",
   warning: "warning_20_regular",
+  chart: "data_trending_20_regular",
+  coins: "coin_multiple_20_regular",
+  document: "document_20_regular",
+  entry: "door_arrow_right_20_regular",
+  gift: "gift_20_regular",
+  handshake: "handshake_20_regular",
+  money: "money_20_regular",
+  receipt: "receipt_20_regular",
+  settings: "settings_20_regular",
+  table: "table_20_regular",
+  tablet: "tablet_20_regular",
+  vault: "building_bank_20_regular",
+  wallet: "wallet_20_regular",
 };
 
 const require = createRequire(import.meta.url);

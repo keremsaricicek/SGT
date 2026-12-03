@@ -4,10 +4,10 @@ import type { IconName } from "@/shared/ui/Icon";
  * Web panelindeki sayfalar ve bağlı oldukları ekran kodları. Menü, yalnızca kullanıcının menüsünde
  * (GET /identity/me/menu) bulunan ve burada web sayfası olan ekranları gösterir.
  */
-export type NavGroup = "players" | "reports" | "admin";
+export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "reports" | "admin";
 
 /** Yan menüdeki grup sırası (Spec 013 KK4); kısayol sırası NAV_ENTRIES sırasıdır ve bununla uyumludur. */
-export const NAV_GROUPS: readonly NavGroup[] = ["players", "reports", "admin"];
+export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "reports", "admin"];
 
 export interface NavEntry {
   readonly screen: string;
@@ -18,12 +18,16 @@ export interface NavEntry {
 
 export const NAV_ENTRIES: readonly NavEntry[] = [
   { screen: "player.search", href: "/oyuncular", group: "players", icon: "person" },
+  { screen: "vault.stock", href: "/kasa/ana-kasa", group: "cage", icon: "vault" },
+  { screen: "vault.transfer", href: "/kasa/devir", group: "cage", icon: "handshake" },
+  { screen: "cage.comp_payout", href: "/kasa/comp-odeme", group: "cage", icon: "money" },
   { screen: "report.daily", href: "/raporlar/gunluk", group: "reports", icon: "report" },
   { screen: "admin.roles", href: "/yetki/roller", group: "admin", icon: "roles" },
   { screen: "admin.users", href: "/yetki/kullanicilar", group: "admin", icon: "people" },
   { screen: "admin.permission_history", href: "/yetki/gecmis", group: "admin", icon: "history" },
   { screen: "admin.settings", href: "/kur", group: "admin", icon: "rates" },
   { screen: "admin.audit", href: "/denetim", group: "admin", icon: "audit" },
+  { screen: "settings.finance", href: "/ayarlar/tesis", group: "admin", icon: "settings" },
   { screen: "admin.integrations", href: "/entegrasyon", group: "admin", icon: "integration" },
 ];
 
@@ -37,6 +41,10 @@ export const routes = {
   players: "/oyuncular",
   player: (playerId: string) => `/oyuncular/${encodeURIComponent(playerId)}`,
   exchangeRates: "/kur",
+  vault: "/kasa/ana-kasa",
+  drawerTransfer: "/kasa/devir",
+  cashComps: "/kasa/comp-odeme",
+  facilitySettings: "/ayarlar/tesis",
   dailyReport: "/raporlar/gunluk",
   audit: "/denetim",
   integration: "/entegrasyon",
