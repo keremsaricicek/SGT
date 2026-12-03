@@ -347,6 +347,10 @@ public sealed class DirectCompTests
     private sealed class CountingUnitOfWork : ILoyaltyUnitOfWork
     {
         public Task Commit(CancellationToken ct) => Task.CompletedTask;
+
+        public void Release()
+        {
+        }
     }
 
     private sealed class FixedClock : IClock

@@ -20,6 +20,8 @@ internal sealed class TrackedLoyalty
 
     public Dictionary<CompPolicyProposal, CompPolicyProposalRow?> Proposals { get; } = [];
 
+    public Dictionary<LoyaltyRulesProposal, RuleProposalRow?> RuleProposals { get; } = [];
+
     public Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? Transaction { get; set; }
 
     public List<IIntegrationEvent> ExtraEvents { get; } = [];
@@ -87,28 +89,66 @@ internal sealed class ApprovalRequestRepository(LoyaltyDbContext db, TrackedLoya
         new UserId(row.RequestedBy), Enum.Parse<DecisionStatus>(row.Status), row.DecidedBy is { } by ? new UserId(by) : null, row.DecidedAt);
 }
 
-internal sealed class EarningRuleStore(LoyaltyDbContext db, TrackedLoyalty tracked, IClock clock) : IEarningRuleStore
+internal sealed class LoyaltyRuleStore(LoyaltyDbContext db, TrackedLoyalty tracked) : ILoyaltyRuleStore
 {
-    public async Task<EarningRule> Current(TenantId tenantId, CancellationToken ct)
+    public async Task<LoyaltyRules> Current(TenantId tenantId, CancellationToken ct)
     {
-        var row = await db.Rules.AsNoTracking().SingleOrDefaultAsync(r => r.TenantId == tenantId.Value, ct);
-        return EarningRule.Restore(tenantId, row?.TryPerPoint ?? EarningRule.DefaultTryPerPoint);
+        var row = await db.RuleSets.AsNoTracking().Where(r => r.TenantId == tenantId.Value).OrderByDescending(r => r.Version).FirstOrDefaultAsync(ct);
+        return row is null
+            ? LoyaltyRules.Default
+            : LoyaltyRules.Restore(row.Version, row.TryPerPoint, row.MinRedeemPoints, row.MaxRedeemPoints, new TierThresholds(row.SilverFrom, row.GoldFrom, row.PlatinumFrom), row.ExpiryMonths);
     }
 
-    public void Save(EarningRule rule, AuditContext audit)
+    public async Task<LoyaltyRulesProposal?> GetProposal(TenantId tenantId, Guid proposalId, CancellationToken ct)
     {
-        var row = db.Rules.Find(rule.TenantId.Value);
-        if (row is null)
+        var existing = tracked.RuleProposals.Keys.SingleOrDefault(p => p.TenantId == tenantId && p.Id == proposalId);
+        if (existing is not null)
         {
-            db.Rules.Add(new EarningRuleRow { TenantId = rule.TenantId.Value, TryPerPoint = rule.TryPerPoint });
-        }
-        else
-        {
-            row.TryPerPoint = rule.TryPerPoint;
+            return existing;
         }
 
-        tracked.ExtraEvents.Add(new LoyaltyChangedV1(
-            Guid.NewGuid(), audit.CorrelationId, clock.UtcNow, rule.TenantId, audit, null, nameof(LoyaltyChangeKind.RuleChanged), $"{rule.TryPerPoint} TRY = 1 puan"));
+        var row = await db.RuleProposals.SingleOrDefaultAsync(p => p.TenantId == tenantId.Value && p.Id == proposalId, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var proposal = LoyaltyRulesProposal.Restore(
+            row.Id, tenantId,
+            LoyaltyRules.Restore(0, row.TryPerPoint, row.MinRedeemPoints, row.MaxRedeemPoints, new TierThresholds(row.SilverFrom, row.GoldFrom, row.PlatinumFrom), row.ExpiryMonths),
+            row.BaseVersion, row.RequestedAt,
+            FourEyesDecision.Restore(new UserId(row.RequestedBy), Enum.Parse<DecisionStatus>(row.Status), row.DecidedBy is { } by ? new UserId(by) : null, row.DecidedAt));
+        tracked.RuleProposals[proposal] = row;
+        return proposal;
+    }
+
+    public void Add(LoyaltyRulesProposal proposal) => tracked.RuleProposals[proposal] = null;
+
+    public void Publish(TenantId tenantId, LoyaltyRules rules, int version, Guid proposalId, UserId approvedBy, DateTimeOffset at) =>
+        db.RuleSets.Add(new RuleSetRow
+        {
+            TenantId = tenantId.Value, Version = version, TryPerPoint = rules.TryPerPoint, MinRedeemPoints = rules.MinRedeemPoints, MaxRedeemPoints = rules.MaxRedeemPoints,
+            SilverFrom = rules.Tiers.Silver, GoldFrom = rules.Tiers.Gold, PlatinumFrom = rules.Tiers.Platinum, ExpiryMonths = rules.ExpiryMonths,
+            EffectiveAt = at, ProposalId = proposalId, ApprovedBy = approvedBy.Value,
+        });
+}
+
+internal sealed class ExpiryCandidates(LoyaltyDbContext db) : IExpiryCandidates
+{
+    public async Task<IReadOnlyList<Guid>> PlayersDue(TenantId tenantId, DateTimeOffset cutoff, Guid runId, Guid? afterPlayerId, int take, CancellationToken ct)
+    {
+        var earned = nameof(PointsEntryKind.Earned);
+        var expired = nameof(PointsEntryKind.Expired);
+        var entries = db.Set<PointsEntryRow>().AsNoTracking();
+        var query = db.Accounts.AsNoTracking().Where(a => a.TenantId == tenantId.Value
+            && entries.Any(e => e.TenantId == a.TenantId && e.PlayerId == a.PlayerId && e.Kind == earned && e.At < cutoff)
+            && !entries.Any(e => e.TenantId == a.TenantId && e.PlayerId == a.PlayerId && e.Kind == expired && e.SourceId == runId));
+        if (afterPlayerId is { } after)
+        {
+            query = query.Where(a => a.PlayerId.CompareTo(after) > 0);
+        }
+
+        return await query.OrderBy(a => a.PlayerId).Select(a => a.PlayerId).Take(take).ToListAsync(ct);
     }
 }
 
@@ -169,6 +209,15 @@ internal sealed class LoyaltyUnitOfWork(LoyaltyDbContext db, TrackedLoyalty trac
             proposal.ClearPendingChanges();
         }
 
+        foreach (var (proposal, existing) in tracked.RuleProposals.ToList())
+        {
+            var row = existing ?? db.RuleProposals.Add(new RuleProposalRow()).Entity;
+            tracked.RuleProposals[proposal] = row;
+            CopyRuleProposal(row, proposal);
+            Publish(proposal.TenantId, proposal.PendingChanges);
+            proposal.ClearPendingChanges();
+        }
+
         foreach (var e in tracked.ExtraEvents)
         {
             db.Set<OutboxMessage>().Add(serializer.ToOutbox(e));
@@ -208,6 +257,47 @@ internal sealed class LoyaltyUnitOfWork(LoyaltyDbContext db, TrackedLoyalty trac
         row.Status = decision.Status.ToString();
         row.DecidedBy = decision.DecidedBy?.Value;
         row.DecidedAt = decision.DecidedAt;
+    }
+
+    public void Release()
+    {
+        tracked.Accounts.Clear();
+        tracked.Comps.Clear();
+        tracked.Adjustments.Clear();
+        tracked.DirectComps.Clear();
+        tracked.Proposals.Clear();
+        tracked.RuleProposals.Clear();
+        db.ChangeTracker.Clear();
+    }
+
+    private static void CopyRuleProposal(RuleProposalRow row, LoyaltyRulesProposal proposal)
+    {
+        row.Id = proposal.Id;
+        row.TenantId = proposal.TenantId.Value;
+        row.BaseVersion = proposal.BaseVersion;
+        row.TryPerPoint = proposal.Proposed.TryPerPoint;
+        row.MinRedeemPoints = proposal.Proposed.MinRedeemPoints;
+        row.MaxRedeemPoints = proposal.Proposed.MaxRedeemPoints;
+        row.SilverFrom = proposal.Proposed.Tiers.Silver;
+        row.GoldFrom = proposal.Proposed.Tiers.Gold;
+        row.PlatinumFrom = proposal.Proposed.Tiers.Platinum;
+        row.ExpiryMonths = proposal.Proposed.ExpiryMonths;
+        row.RequestedAt = proposal.RequestedAt;
+        row.RequestedBy = proposal.Decision.RequestedBy.Value;
+        row.Status = proposal.Decision.Status.ToString();
+        row.DecidedBy = proposal.Decision.DecidedBy?.Value;
+        row.DecidedAt = proposal.Decision.DecidedAt;
+        foreach (var c in proposal.PendingChanges)
+        {
+            if (c.Kind == LoyaltyChangeKind.RuleSetProposed)
+            {
+                (row.Terminal, row.ReasonCode, row.CorrelationId) = (c.Audit.Terminal, c.Audit.Reason.Value, c.Audit.CorrelationId);
+            }
+            else
+            {
+                (row.DecisionTerminal, row.DecisionReasonCode, row.DecisionCorrelationId) = (c.Audit.Terminal, c.Audit.Reason.Value, c.Audit.CorrelationId);
+            }
+        }
     }
 
     private static void CopyComp(DirectCompRow row, DirectComp comp)

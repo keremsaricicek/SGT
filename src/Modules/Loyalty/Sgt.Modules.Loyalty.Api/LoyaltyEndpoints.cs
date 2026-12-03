@@ -16,7 +16,12 @@ public sealed record PointsRequest(Guid RequestId, Guid PlayerId, long Points, s
 
 public sealed record DecisionRequest(bool Approve, string ReasonCode);
 
-public sealed record EarningRuleRequest(decimal TryPerPoint, string ReasonCode);
+/// <summary>ProposalId idempotency anahtarı. ExpiryMonths 0 = puan sona ermez.</summary>
+public sealed record LoyaltyRulesProposalRequest(
+    Guid ProposalId, decimal TryPerPoint, long MinRedeemPoints, long MaxRedeemPoints, long SilverFrom, long GoldFrom, long PlatinumFrom, int ExpiryMonths, string ReasonCode);
+
+/// <summary>Day: iş günü (YYYY-AA-GG); BatchSize boşsa 200.</summary>
+public sealed record ExpirePointsRequest(DateOnly Day, int? BatchSize, string ReasonCode);
 
 /// <summary>CompId idempotency anahtarı. Kind: Food, Room, Transport, Cashback, Cash. Text'e kişisel/sağlık verisi yazılmaz.</summary>
 public sealed record GiveCompRequest(Guid CompId, Guid PlayerId, string Kind, string Currency, decimal Amount, string Text, string ReasonCode);
@@ -65,13 +70,41 @@ public static class LoyaltyEndpoints
 
         MapDirectComps(api);
 
-        api.MapPut("/rules/earning", async (EarningRuleRequest body, IRequestContext request, ICommandHandler<SetEarningRuleCommand> handler, CancellationToken ct) =>
-            await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new SetEarningRuleCommand(request.TenantId, body.TryPerPoint, audit), ct)).ToHttp()))
-            .RequirePermission("loyalty.rules:define")
-            .ProducesNoContentCommand();
+        MapRules(api);
 
         return app;
+    }
+
+    private static void MapRules(RouteGroupBuilder api)
+    {
+        api.MapGet("/rules", async (IRequestContext request, IQueryHandler<GetLoyaltyRulesQuery, LoyaltyRulesView> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new GetLoyaltyRulesQuery(request.TenantId), ct)))
+            .RequirePermission("loyalty.rules:view")
+            .Produces<LoyaltyRulesView>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        api.MapPost("/rules/proposals", async (LoyaltyRulesProposalRequest body, IRequestContext request, ICommandHandler<ProposeLoyaltyRulesCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new ProposeLoyaltyRulesCommand(
+                    request.TenantId, body.ProposalId, body.TryPerPoint, body.MinRedeemPoints, body.MaxRedeemPoints,
+                    body.SilverFrom, body.GoldFrom, body.PlatinumFrom, body.ExpiryMonths, audit), ct))
+                .ToHttp(id => Results.Created($"/api/v1/loyalty/rules/proposals/{id}", new CreatedId(id)))))
+            .RequirePermission("loyalty.rules:propose")
+            .ProducesCreatedCommand();
+
+        api.MapPost("/rules/proposals/{proposalId:guid}/decision", async (Guid proposalId, DecisionRequest body, IRequestContext request, ICommandHandler<DecideLoyaltyRulesCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new DecideLoyaltyRulesCommand(request.TenantId, proposalId, body.Approve, audit), ct)).ToHttp()))
+            .RequirePermission("loyalty.rules:approve")
+            .ProducesNoContentCommand();
+
+        api.MapPost("/jobs/expire-points", async (ExpirePointsRequest body, IRequestContext request, ICommandHandler<ExpirePointsCommand, ExpiryResult> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new ExpirePointsCommand(request.TenantId, body.Day, body.BatchSize ?? ExpirePointsHandler.DefaultBatchSize, audit), ct))
+                .ToHttp(result => Results.Ok(result))))
+            .RequirePermission("loyalty.rules:run_expiry")
+            .Produces<ExpiryResult>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
     }
 
     private static void MapDirectComps(RouteGroupBuilder api)

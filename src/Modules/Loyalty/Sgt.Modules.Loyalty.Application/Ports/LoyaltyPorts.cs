@@ -21,13 +21,26 @@ public interface IApprovalRequestRepository
     void Add(PointsAdjustmentRequest request);
 }
 
-public interface IEarningRuleStore
+public interface ILoyaltyRuleStore
 {
-    /// <summary>Tanımlı kural yoksa varsayılan (100 TRY = 1 puan).</summary>
-    Task<EarningRule> Current(TenantId tenantId, CancellationToken ct);
+    /// <summary>Son sürüm; onaylı kural seti yoksa varsayılan (Version 0).</summary>
+    Task<LoyaltyRules> Current(TenantId tenantId, CancellationToken ct);
 
-    /// <summary>Kuralı kaydeder ve değişikliği denetime yazar.</summary>
-    void Save(EarningRule rule, AuditContext audit);
+    Task<LoyaltyRulesProposal?> GetProposal(TenantId tenantId, Guid proposalId, CancellationToken ct);
+
+    void Add(LoyaltyRulesProposal proposal);
+
+    /// <summary>Onaylanan seti yeni sürüm olarak ekler (silinmez/değişmez).</summary>
+    void Publish(TenantId tenantId, LoyaltyRules rules, int version, Guid proposalId, UserId approvedBy, DateTimeOffset at);
+}
+
+public interface IExpiryCandidates
+{
+    /// <summary>
+    /// Kesitten önce puan kazanmış ve bu çalıştırmada (runId) henüz süre dolumu kaydı olmayan oyuncular; oyuncu kimliğine göre
+    /// sıralı imleç, filtre SQL'de.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> PlayersDue(TenantId tenantId, DateTimeOffset cutoff, Guid runId, Guid? afterPlayerId, int take, CancellationToken ct);
 }
 
 public interface ILoyaltyInbox : IInbox
@@ -36,6 +49,8 @@ public interface ILoyaltyInbox : IInbox
 
 public interface ILoyaltyUnitOfWork : IUnitOfWork
 {
+    /// <summary>Toplu işte parti sonrası izlenen nesneleri bırakır (bellek sabit kalsın).</summary>
+    void Release();
 }
 
 public interface IDirectCompRepository

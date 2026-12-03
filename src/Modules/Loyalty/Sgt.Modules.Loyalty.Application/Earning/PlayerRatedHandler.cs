@@ -12,7 +12,7 @@ namespace Sgt.Modules.Loyalty.Application.Earning;
 /// </summary>
 public sealed class PlayerRatedHandler(
     ILoyaltyAccountRepository accounts,
-    IEarningRuleStore rules,
+    ILoyaltyRuleStore rules,
     IExchangeRateQuery rates,
     ILoyaltyInbox inbox,
     ILoyaltyUnitOfWork unitOfWork) : IIntegrationEventHandler<PlayerRatedV1>
@@ -38,7 +38,7 @@ public sealed class PlayerRatedHandler(
             accounts.Add(account);
         }
 
-        account.EarnFromRating(e.RatingId, rule.PointsFor(theoreticalWinTry), e.Audit, e.OccurredAt);
+        account.EarnFromRating(e.RatingId, rule.PointsFor(theoreticalWinTry), e.Audit, e.OccurredAt, rule.EarningBasis);
         inbox.MarkProcessed(e.EventId, HandlerName);
         await unitOfWork.Commit(ct);
     }

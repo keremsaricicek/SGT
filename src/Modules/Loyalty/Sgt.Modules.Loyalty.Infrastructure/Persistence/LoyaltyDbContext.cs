@@ -14,7 +14,9 @@ public sealed class LoyaltyDbContext(DbContextOptions<LoyaltyDbContext> options)
 
     internal DbSet<AdjustmentRequestRow> Adjustments => Set<AdjustmentRequestRow>();
 
-    internal DbSet<EarningRuleRow> Rules => Set<EarningRuleRow>();
+    internal DbSet<RuleSetRow> RuleSets => Set<RuleSetRow>();
+
+    internal DbSet<RuleProposalRow> RuleProposals => Set<RuleProposalRow>();
 
     internal DbSet<DirectCompRow> DirectComps => Set<DirectCompRow>();
 
@@ -40,7 +42,9 @@ public sealed class LoyaltyDbContext(DbContextOptions<LoyaltyDbContext> options)
             e.ToTable("points_entries");
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
-            e.HasIndex(x => new { x.TenantId, x.PlayerId, x.SourceId });
+            e.HasIndex(x => new { x.TenantId, x.PlayerId, x.At });
+            e.HasIndex(x => new { x.TenantId, x.PlayerId, x.SourceId }).IsUnique().HasFilter("kind = 'Expired'").HasDatabaseName("ux_points_entries_expiry_run");
+            e.HasIndex(x => new { x.TenantId, x.Kind, x.At });
             e.Property(x => x.Kind).HasMaxLength(20);
             e.Property(x => x.Terminal).HasMaxLength(100);
             e.Property(x => x.ReasonCode).HasMaxLength(50);
@@ -59,11 +63,25 @@ public sealed class LoyaltyDbContext(DbContextOptions<LoyaltyDbContext> options)
             });
         }
 
-        modelBuilder.Entity<EarningRuleRow>(e =>
+        modelBuilder.Entity<RuleSetRow>(e =>
         {
-            e.ToTable("earning_rules");
-            e.HasKey(r => r.TenantId);
+            e.ToTable("rule_sets");
+            e.HasKey(r => new { r.TenantId, r.Version });
+            e.HasIndex(r => new { r.TenantId, r.ProposalId }).IsUnique().HasFilter("proposal_id IS NOT NULL");
             e.Property(r => r.TryPerPoint).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<RuleProposalRow>(e =>
+        {
+            e.ToTable("rule_proposals");
+            e.HasKey(r => new { r.TenantId, r.Id });
+            e.Property(r => r.TryPerPoint).HasPrecision(18, 2);
+            e.Property(r => r.Status).HasMaxLength(20);
+            e.Property(r => r.Terminal).HasMaxLength(100);
+            e.Property(r => r.ReasonCode).HasMaxLength(50);
+            e.Property(r => r.DecisionTerminal).HasMaxLength(100);
+            e.Property(r => r.DecisionReasonCode).HasMaxLength(50);
+            e.Property(r => r.Version).IsRowVersion();
         });
 
         modelBuilder.Entity<DirectCompRow>(e =>
@@ -182,11 +200,79 @@ internal sealed class CompRequestRow : RequestRow;
 
 internal sealed class AdjustmentRequestRow : RequestRow;
 
-internal sealed class EarningRuleRow
+internal sealed class RuleSetRow
 {
     public Guid TenantId { get; set; }
 
+    public int Version { get; set; }
+
     public decimal TryPerPoint { get; set; }
+
+    public long MinRedeemPoints { get; set; }
+
+    public long MaxRedeemPoints { get; set; }
+
+    public long SilverFrom { get; set; }
+
+    public long GoldFrom { get; set; }
+
+    public long PlatinumFrom { get; set; }
+
+    public int ExpiryMonths { get; set; }
+
+    public DateTimeOffset EffectiveAt { get; set; }
+
+    /// <summary>Onaylayan öneri; eski tek-oran kaydından taşınan sürümde null.</summary>
+    public Guid? ProposalId { get; set; }
+
+    public Guid? ApprovedBy { get; set; }
+}
+
+internal sealed class RuleProposalRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public int BaseVersion { get; set; }
+
+    public decimal TryPerPoint { get; set; }
+
+    public long MinRedeemPoints { get; set; }
+
+    public long MaxRedeemPoints { get; set; }
+
+    public long SilverFrom { get; set; }
+
+    public long GoldFrom { get; set; }
+
+    public long PlatinumFrom { get; set; }
+
+    public int ExpiryMonths { get; set; }
+
+    public DateTimeOffset RequestedAt { get; set; }
+
+    public Guid RequestedBy { get; set; }
+
+    public string Terminal { get; set; } = string.Empty;
+
+    public string ReasonCode { get; set; } = string.Empty;
+
+    public Guid CorrelationId { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+
+    public Guid? DecidedBy { get; set; }
+
+    public DateTimeOffset? DecidedAt { get; set; }
+
+    public string? DecisionTerminal { get; set; }
+
+    public string? DecisionReasonCode { get; set; }
+
+    public Guid? DecisionCorrelationId { get; set; }
+
+    public uint Version { get; set; }
 }
 
 internal sealed class DirectCompRow

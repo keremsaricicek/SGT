@@ -9,7 +9,7 @@ kayıtlar silinmez, elle değişiklik ve harcama iki kişinin onayıyla yapılı
 
 ## Kabul kriterleri
 - KK1: Biten rating (`PlayerRatedV1`) puan kazandırır: puan = aşağı yuvarla(TRY teorik kazanç / kural oranı).
-  Kural oranı varsayılan 100 TRY = 1 puandır; `loyalty.rules:define` ile değiştirilir (> 0).
+  Kural oranı varsayılan 100 TRY = 1 puandır; Spec 025: dört gözlü kural seti ile değiştirilir (> 0).
   TRY dışı rating, bitiş anındaki alış kuruyla TRY'ye çevrilir; kur yoksa olay yeniden denenir (operatör görür).
 - KK2: Rating düzeltmesi (`IsCorrection`) puanı yeniden hesaplar ve yalnızca farkı kaydeder; aynı olay iki kez puan vermez.
 - KK3: Puan kayıtları değiştirilemez, silinemez; bakiye kayıtların toplamıdır ve hiçbir işlem bakiyeyi eksiye düşüremez.

@@ -496,24 +496,6 @@ namespace Sgt.Modules.Loyalty.Infrastructure.Persistence.Migrations
                     b.ToTable("direct_comps", "loyalty");
                 });
 
-            modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.EarningRuleRow", b =>
-                {
-                    b.Property<Guid>("TenantId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<decimal>("TryPerPoint")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("try_per_point");
-
-                    b.HasKey("TenantId")
-                        .HasName("pk_earning_rules");
-
-                    b.ToTable("earning_rules", "loyalty");
-                });
-
             modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.PointsEntryRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -569,10 +551,187 @@ namespace Sgt.Modules.Loyalty.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_points_entries");
 
+                    b.HasIndex("TenantId", "Kind", "At")
+                        .HasDatabaseName("ix_points_entries_tenant_id_kind_at");
+
+                    b.HasIndex("TenantId", "PlayerId", "At")
+                        .HasDatabaseName("ix_points_entries_tenant_id_player_id_at");
+
                     b.HasIndex("TenantId", "PlayerId", "SourceId")
-                        .HasDatabaseName("ix_points_entries_tenant_id_player_id_source_id");
+                        .IsUnique()
+                        .HasDatabaseName("ux_points_entries_expiry_run")
+                        .HasFilter("kind = 'Expired'");
 
                     b.ToTable("points_entries", "loyalty");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.RuleProposalRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BaseVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("base_version");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<int>("ExpiryMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("expiry_months");
+
+                    b.Property<long>("GoldFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("gold_from");
+
+                    b.Property<long>("MaxRedeemPoints")
+                        .HasColumnType("bigint")
+                        .HasColumnName("max_redeem_points");
+
+                    b.Property<long>("MinRedeemPoints")
+                        .HasColumnType("bigint")
+                        .HasColumnName("min_redeem_points");
+
+                    b.Property<long>("PlatinumFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("platinum_from");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<long>("SilverFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("silver_from");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<decimal>("TryPerPoint")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("try_per_point");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_rule_proposals");
+
+                    b.ToTable("rule_proposals", "loyalty");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.RuleSetRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<DateTimeOffset>("EffectiveAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_at");
+
+                    b.Property<int>("ExpiryMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("expiry_months");
+
+                    b.Property<long>("GoldFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("gold_from");
+
+                    b.Property<long>("MaxRedeemPoints")
+                        .HasColumnType("bigint")
+                        .HasColumnName("max_redeem_points");
+
+                    b.Property<long>("MinRedeemPoints")
+                        .HasColumnType("bigint")
+                        .HasColumnName("min_redeem_points");
+
+                    b.Property<long>("PlatinumFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("platinum_from");
+
+                    b.Property<Guid?>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposal_id");
+
+                    b.Property<long>("SilverFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("silver_from");
+
+                    b.Property<decimal>("TryPerPoint")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("try_per_point");
+
+                    b.HasKey("TenantId", "Version")
+                        .HasName("pk_rule_sets");
+
+                    b.HasIndex("TenantId", "ProposalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_rule_sets_tenant_id_proposal_id")
+                        .HasFilter("proposal_id IS NOT NULL");
+
+                    b.ToTable("rule_sets", "loyalty");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.PointsEntryRow", b =>

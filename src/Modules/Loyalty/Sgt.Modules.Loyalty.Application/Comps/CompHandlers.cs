@@ -9,7 +9,8 @@ namespace Sgt.Modules.Loyalty.Application.Comps;
 public sealed record RequestCompCommand(TenantId TenantId, Guid RequestId, Guid PlayerId, long Points, string Description, AuditContext Audit);
 
 /// <summary>Comp isteği (Spec 008 KK6). Kısıtlı oyuncu isteyemez.</summary>
-public sealed class RequestCompHandler(IApprovalRequestRepository requests, IPlayerStatusQuery players, ILoyaltyUnitOfWork unitOfWork, IClock clock)
+public sealed class RequestCompHandler(
+    IApprovalRequestRepository requests, IPlayerStatusQuery players, ILoyaltyRuleStore rules, ILoyaltyUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<RequestCompCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(RequestCompCommand command, CancellationToken ct)
@@ -31,6 +32,12 @@ public sealed class RequestCompHandler(IApprovalRequestRepository requests, IPla
             return LoyaltyErrors.PlayerRestricted;
         }
 
+        var bounds = (await rules.Current(command.TenantId, ct)).CheckRedeem(command.Points);
+        if (bounds.IsFailure)
+        {
+            return bounds.Error;
+        }
+
         var request = CompRequest.Create(command.RequestId, command.TenantId, command.PlayerId, command.Points, command.Description, command.Audit, clock.UtcNow);
         if (request.IsFailure)
         {
@@ -47,7 +54,7 @@ public sealed record DecideCompCommand(TenantId TenantId, Guid RequestId, bool A
 
 /// <summary>Comp onayı/reddi; isteyen kişi karar veremez, onayda puan düşülür (Spec 008 KK6).</summary>
 public sealed class DecideCompHandler(
-    IApprovalRequestRepository requests, ILoyaltyAccountRepository accounts, IPlayerStatusQuery players, ILoyaltyUnitOfWork unitOfWork, IClock clock)
+    IApprovalRequestRepository requests, ILoyaltyAccountRepository accounts, IPlayerStatusQuery players, ILoyaltyRuleStore rules, ILoyaltyUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<DecideCompCommand>
 {
     public async Task<Result> Handle(DecideCompCommand command, CancellationToken ct)
@@ -63,6 +70,12 @@ public sealed class DecideCompHandler(
         if (command.Approve && (await players.GetStatus(command.TenantId, request.PlayerId, ct))?.IsRestricted != false)
         {
             return LoyaltyErrors.PlayerRestricted;
+        }
+
+        // Kural seti istekten sonra değişmiş olabilir: harcama sınırları onayda yeniden okunur.
+        if (command.Approve && (await rules.Current(command.TenantId, ct)).CheckRedeem(request.Points) is { IsFailure: true } outOfBounds)
+        {
+            return outOfBounds;
         }
 
         var account = await accounts.Get(command.TenantId, request.PlayerId, ct);

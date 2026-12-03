@@ -12,7 +12,7 @@ public sealed record PointsEntryView(string Kind, long Points, Guid SourceId, Da
 /// <summary>Oyuncunun puan özeti (Spec 008 KK7). Hesabı yoksa sıfır bakiye, Bronz.</summary>
 public sealed record LoyaltySummary(Guid PlayerId, long Balance, long LifetimeEarned, string Tier, IReadOnlyList<PointsEntryView> RecentEntries);
 
-public sealed class GetLoyaltySummaryHandler(ILoyaltyAccountRepository accounts) : IQueryHandler<GetLoyaltySummaryQuery, LoyaltySummary>
+public sealed class GetLoyaltySummaryHandler(ILoyaltyAccountRepository accounts, ILoyaltyRuleStore rules) : IQueryHandler<GetLoyaltySummaryQuery, LoyaltySummary>
 {
     private const int RecentCount = 50;
 
@@ -24,14 +24,14 @@ public sealed class GetLoyaltySummaryHandler(ILoyaltyAccountRepository accounts)
             account.PlayerId,
             account.Balance,
             account.LifetimeEarned,
-            account.Tier.ToString(),
+            account.TierUnder((await rules.Current(query.TenantId, ct)).Tiers).ToString(),
             account.Entries.OrderByDescending(e => e.At).Take(RecentCount)
                 .Select(e => new PointsEntryView(e.Kind.ToString(), e.Points, e.SourceId, e.At)).ToList());
     }
 }
 
-public sealed class PlayerTierQuery(ILoyaltyAccountRepository accounts) : IPlayerTierQuery
+public sealed class PlayerTierQuery(ILoyaltyAccountRepository accounts, ILoyaltyRuleStore rules) : IPlayerTierQuery
 {
     public async Task<string> GetTier(TenantId tenantId, Guid playerId, CancellationToken ct) =>
-        ((await accounts.Get(tenantId, playerId, ct))?.Tier ?? Tier.Bronze).ToString();
+        ((await accounts.Get(tenantId, playerId, ct))?.TierUnder((await rules.Current(tenantId, ct)).Tiers) ?? Tier.Bronze).ToString();
 }

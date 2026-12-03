@@ -164,27 +164,3 @@ public sealed class PointsAdjustmentRequest
 
     public void ClearPendingChanges() => _pending.Clear();
 }
-
-/// <summary>Puan kazanma kuralı: kaç TRY teorik kazanç = 1 puan (KK1).</summary>
-public sealed class EarningRule
-{
-    public const decimal DefaultTryPerPoint = 100m;
-
-    private EarningRule(TenantId tenantId, decimal tryPerPoint)
-    {
-        TenantId = tenantId;
-        TryPerPoint = tryPerPoint;
-    }
-
-    public TenantId TenantId { get; }
-
-    public decimal TryPerPoint { get; }
-
-    public static Result<EarningRule> Set(TenantId tenantId, decimal tryPerPoint) =>
-        tryPerPoint > 0 && decimal.Round(tryPerPoint, 2) == tryPerPoint ? new EarningRule(tenantId, tryPerPoint) : LoyaltyErrors.InvalidRule;
-
-    public static EarningRule Restore(TenantId tenantId, decimal tryPerPoint) => new(tenantId, tryPerPoint);
-
-    public long PointsFor(decimal theoreticalWinTry) =>
-        theoreticalWinTry <= 0 ? 0 : (long)decimal.Floor(theoreticalWinTry / TryPerPoint);
-}

@@ -91,11 +91,11 @@ public sealed class LoyaltyTests
     {
         await Earn(Rated(theoreticalWin: 50_000m)); // 500 puan
         var host = UserId.New();
-        var request = await new RequestCompHandler(_requests, _players, _unitOfWork, new FixedClock())
+        var request = await new RequestCompHandler(_requests, _players, _rules, _unitOfWork, new FixedClock())
             .Handle(new RequestCompCommand(Tenant, Guid.NewGuid(), Player, 300, "Akşam yemeği", Audit(host)), default);
-        var tooMuch = await new RequestCompHandler(_requests, _players, _unitOfWork, new FixedClock())
+        var tooMuch = await new RequestCompHandler(_requests, _players, _rules, _unitOfWork, new FixedClock())
             .Handle(new RequestCompCommand(Tenant, Guid.NewGuid(), Player, 900, "Oda", Audit(host)), default);
-        var approve = new DecideCompHandler(_requests, _accounts, _players, _unitOfWork, new FixedClock());
+        var approve = new DecideCompHandler(_requests, _accounts, _players, _rules, _unitOfWork, new FixedClock());
 
         var self = await approve.Handle(new DecideCompCommand(Tenant, request.Value, Approve: true, Audit(host)), default);
         var other = await approve.Handle(new DecideCompCommand(Tenant, request.Value, Approve: true, Audit()), default);
@@ -111,7 +111,7 @@ public sealed class LoyaltyTests
     public async Task Same_request_id_does_not_open_second_comp()
     {
         var id = Guid.NewGuid();
-        var handler = new RequestCompHandler(_requests, _players, _unitOfWork, new FixedClock());
+        var handler = new RequestCompHandler(_requests, _players, _rules, _unitOfWork, new FixedClock());
 
         var first = await handler.Handle(new RequestCompCommand(Tenant, id, Player, 5, "Bar", Audit()), default);
         var again = await handler.Handle(new RequestCompCommand(Tenant, id, Player, 5, "Bar", Audit()), default);
@@ -126,7 +126,7 @@ public sealed class LoyaltyTests
     {
         _players.Restricted = true;
 
-        var result = await new RequestCompHandler(_requests, _players, _unitOfWork, new FixedClock())
+        var result = await new RequestCompHandler(_requests, _players, _rules, _unitOfWork, new FixedClock())
             .Handle(new RequestCompCommand(Tenant, Guid.NewGuid(), Player, 10, "Bar", Audit()), default);
 
         Assert.Equal(LoyaltyErrors.PlayerRestricted, result.Error);
@@ -208,13 +208,20 @@ public sealed class LoyaltyTests
             Task.FromResult<PlayerStatusDto?>(new PlayerStatusDto(playerId, "P000001", Restricted));
     }
 
-    private sealed class FakeRules : IEarningRuleStore
+    private sealed class FakeRules : ILoyaltyRuleStore
     {
-        public decimal TryPerPoint { get; set; } = EarningRule.DefaultTryPerPoint;
+        public decimal TryPerPoint { get; set; } = LoyaltyRules.DefaultTryPerPoint;
 
-        public Task<EarningRule> Current(TenantId tenantId, CancellationToken ct) => Task.FromResult(EarningRule.Restore(tenantId, TryPerPoint));
+        public Task<LoyaltyRules> Current(TenantId tenantId, CancellationToken ct) =>
+            Task.FromResult(LoyaltyRules.Create(TryPerPoint, 1, 100_000, TierThresholds.Default, 0).Value.WithVersion(1));
 
-        public void Save(EarningRule rule, AuditContext audit) => TryPerPoint = rule.TryPerPoint;
+        public Task<LoyaltyRulesProposal?> GetProposal(TenantId tenantId, Guid proposalId, CancellationToken ct) => Task.FromResult<LoyaltyRulesProposal?>(null);
+
+        public void Add(LoyaltyRulesProposal proposal)
+        {
+        }
+
+        public void Publish(TenantId tenantId, LoyaltyRules rules, int version, Guid proposalId, UserId approvedBy, DateTimeOffset at) => TryPerPoint = rules.TryPerPoint;
     }
 
     private sealed class FakeUnitOfWork(FakeInbox inbox) : ILoyaltyUnitOfWork
@@ -223,6 +230,10 @@ public sealed class LoyaltyTests
         {
             inbox.Commit();
             return Task.CompletedTask;
+        }
+
+        public void Release()
+        {
         }
     }
 

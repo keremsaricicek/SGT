@@ -32,7 +32,8 @@ public static class LoyaltyInfrastructureModule
         services.AddScoped<TrackedLoyalty>();
         services.AddScoped<ILoyaltyAccountRepository, LoyaltyAccountRepository>();
         services.AddScoped<IApprovalRequestRepository, ApprovalRequestRepository>();
-        services.AddScoped<IEarningRuleStore, EarningRuleStore>();
+        services.AddScoped<ILoyaltyRuleStore, LoyaltyRuleStore>();
+        services.AddScoped<IExpiryCandidates, ExpiryCandidates>();
         services.AddScoped<DirectCompRepository>();
         services.AddScoped<IDirectCompRepository>(p => p.GetRequiredService<DirectCompRepository>());
         services.AddScoped<IDirectCompReader>(p => p.GetRequiredService<DirectCompRepository>());
@@ -49,7 +50,10 @@ public static class LoyaltyInfrastructureModule
         services.AddScoped<ICommandHandler<DecideCompCommand>, DecideCompHandler>();
         services.AddScoped<ICommandHandler<RequestPointsAdjustmentCommand, Guid>, RequestPointsAdjustmentHandler>();
         services.AddScoped<ICommandHandler<DecidePointsAdjustmentCommand>, DecidePointsAdjustmentHandler>();
-        services.AddScoped<ICommandHandler<SetEarningRuleCommand>, SetEarningRuleHandler>();
+        services.AddScoped<ICommandHandler<ProposeLoyaltyRulesCommand, Guid>, ProposeLoyaltyRulesHandler>();
+        services.AddScoped<ICommandHandler<DecideLoyaltyRulesCommand>, DecideLoyaltyRulesHandler>();
+        services.AddScoped<ICommandHandler<ExpirePointsCommand, ExpiryResult>, ExpirePointsHandler>();
+        services.AddScoped<IQueryHandler<GetLoyaltyRulesQuery, LoyaltyRulesView>, GetLoyaltyRulesHandler>();
         services.AddScoped<ICommandHandler<GiveDirectCompCommand, Guid>, GiveDirectCompHandler>();
         services.AddScoped<ICommandHandler<DecideDirectCompCommand>, DecideDirectCompHandler>();
         services.AddScoped<ICommandHandler<ProposeCompPolicyCommand, Guid>, ProposeCompPolicyHandler>();

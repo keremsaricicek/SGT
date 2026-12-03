@@ -24,4 +24,8 @@ public static class LoyaltyErrors
     public static readonly Error InvalidCompPolicy = new("Loyalty.InvalidCompPolicy", "Ayar tutarlı olmalı: 0 < eşik ≤ tavan ≤ günlük toplam, en çok 2 ondalık.");
     public static readonly Error ProposalNotFound = new("Loyalty.ProposalNotFound", "Öneri bulunamadı.", ErrorKind.NotFound);
     public static readonly Error InvalidCompKind = new("Loyalty.InvalidCompKind", "Geçersiz comp türü (Food, Room, Transport, Cashback, Cash).");
+    public static readonly Error InvalidRuleSet = new("Loyalty.InvalidRuleSet", "Kural seti geçersiz: oran > 0 (2 ondalık), 1 ≤ en az ≤ en çok harcama, 0 < Gümüş < Altın < Platin, 0 ≤ ay ≤ 120.");
+    public static readonly Error RuleProposalStale = new("Loyalty.RuleProposalStale", "Öneri verildikten sonra kural seti değişti; yeniden önerin.", ErrorKind.Conflict);
+    public static readonly Error RedeemOutOfBounds = new("Loyalty.RedeemOutOfBounds", "Harcanan puan kural setinin sınırları dışında.");
+    public static readonly Error ExpiryDateInFuture = new("Loyalty.ExpiryDateInFuture", "Son kullanma işi gelecek bir gün için çalıştırılamaz.");
 }
