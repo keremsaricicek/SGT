@@ -53,8 +53,13 @@ public sealed record ReconciliationLine(string Instrument, string Currency, deci
     public decimal Difference => Player + Drawer + Table + Outside + House;
 }
 
+/// <summary>
+/// UnappliedHands: oyuncu hesabına işlenememiş, bekleyen (Retryable) el sonuçları (günden bağımsız, şu an açık olanlar); Floor ↔ Finance farkıdır
+/// ve varsa Balanced false olur.
+/// </summary>
 public sealed record AccountReconciliation(
-    DateTimeOffset From, DateTimeOffset To, IReadOnlyList<ReconciliationLine> Lines, IReadOnlyList<AccountBalanceView> PlayerBalances, bool Balanced);
+    DateTimeOffset From, DateTimeOffset To, IReadOnlyList<ReconciliationLine> Lines, IReadOnlyList<AccountBalanceView> PlayerBalances, bool Balanced,
+    IReadOnlyList<UnappliedHandLine>? UnappliedHands = null);
 
 /// <summary>Oyuncu hesabı okuma modeli: filtre ve sayfalama SQL'de, mutabakat tutarlı (RepeatableRead) okumada yapılır.</summary>
 public interface IPlayerAccountQuery

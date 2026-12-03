@@ -168,6 +168,11 @@ internal sealed class PlayerAccountQuery(FinanceDbContext db) : IPlayerAccountQu
             .GroupBy(e => new { e.Instrument, e.Currency })
             .Select(g => new { g.Key.Instrument, g.Key.Currency, Total = g.Sum(e => e.Amount) })
             .ToListAsync(ct);
+        var unapplied = await db.RejectedHands.AsNoTracking()
+            .Where(r => r.TenantId == tenantId.Value && r.Status == nameof(RejectedHandStatus.Retryable))
+            .GroupBy(r => r.Currency)
+            .Select(g => new { Currency = g.Key, Count = g.Count(), Total = g.Sum(r => r.ChipDelta) })
+            .ToListAsync(ct);
         await transaction.CommitAsync(ct);
 
         var balancesMatchLedger =
@@ -184,7 +189,8 @@ internal sealed class PlayerAccountQuery(FinanceDbContext db) : IPlayerAccountQu
                     Total(AccountHolder.Outside), Total(AccountHolder.House));
             })
             .ToList();
-        return new AccountReconciliation(from, to, lines, balances.OrderBy(b => b.Instrument, StringComparer.Ordinal).ThenBy(b => b.Currency, StringComparer.Ordinal).ToList(), lines.All(l => l.Difference == 0m) && balancesMatchLedger);
+        return new AccountReconciliation(from, to, lines, balances.OrderBy(b => b.Instrument, StringComparer.Ordinal).ThenBy(b => b.Currency, StringComparer.Ordinal).ToList(), lines.All(l => l.Difference == 0m) && balancesMatchLedger && unapplied.Count == 0,
+            unapplied.OrderBy(u => u.Currency, StringComparer.Ordinal).Select(u => new UnappliedHandLine(u.Currency, u.Count, u.Total)).ToList());
     }
 
     public async Task<decimal> TableChips(TenantId tenantId, string tableCode, string currency, CancellationToken ct) =>

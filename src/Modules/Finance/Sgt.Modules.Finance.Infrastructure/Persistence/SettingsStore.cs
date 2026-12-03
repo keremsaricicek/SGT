@@ -163,15 +163,73 @@ internal sealed class RejectedHandRepository(FinanceDbContext db, Sgt.BuildingBl
     public Task<bool> Exists(TenantId tenantId, Guid requestId, CancellationToken ct) =>
         db.RejectedHands.AsNoTracking().AnyAsync(r => r.TenantId == tenantId.Value && r.RequestId == requestId, ct);
 
+    public async Task<RejectedHandResult?> Get(TenantId tenantId, Guid requestId, CancellationToken ct)
+    {
+        var r = await db.RejectedHands.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId.Value && x.RequestId == requestId, ct);
+        return r is null ? null : ToDomain(r);
+    }
+
     public void Add(RejectedHandResult r)
     {
         db.RejectedHands.Add(new RejectedHandRow
         {
             TenantId = r.TenantId.Value, RequestId = r.RequestId, PlayerId = r.PlayerId, TableCode = r.TableCode, Currency = r.Currency, ChipDelta = r.ChipDelta,
             ErrorCode = r.ErrorCode, ActorId = r.Audit.Actor.Value, Terminal = r.Audit.Terminal, ReasonCode = r.Audit.Reason.Value, CorrelationId = r.Audit.CorrelationId,
-            OccurredAt = r.OccurredAt, RejectedAt = r.RejectedAt,
+            OccurredAt = r.OccurredAt, RejectedAt = r.RejectedAt, Status = r.Status.ToString(), Bet = r.Bet is > 0m ? r.Bet : null,
         });
         db.Set<Sgt.BuildingBlocks.Infrastructure.Messaging.OutboxMessage>().Add(serializer.ToOutbox(new HandResultRejectedV1(
-            Guid.NewGuid(), r.Audit.CorrelationId, r.RejectedAt, r.TenantId, r.Audit, r.RequestId, r.PlayerId, r.TableCode, r.Currency, r.ChipDelta, r.ErrorCode)));
+            Guid.NewGuid(), r.Audit.CorrelationId, r.RejectedAt, r.TenantId, r.Audit, r.RequestId, r.PlayerId, r.TableCode, r.Currency, r.ChipDelta, r.ErrorCode,
+            r.Status.ToString())));
+    }
+
+    public async Task Resolve(RejectedHandResult original, RejectedHandStatus status, string? errorCode, AuditContext audit, DateTimeOffset at, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        ArgumentNullException.ThrowIfNull(audit);
+        var row = await db.RejectedHands.SingleOrDefaultAsync(r => r.TenantId == original.TenantId.Value && r.RequestId == original.RequestId, ct);
+        if (row is null || row.Status != nameof(RejectedHandStatus.Retryable))
+        {
+            return; // eşzamanlı yeniden uygulama zaten karara bağladı
+        }
+
+        row.Status = status.ToString();
+        row.ErrorCode = errorCode ?? row.ErrorCode;
+        row.ResolvedBy = audit.Actor.Value;
+        row.ResolvedAt = at;
+        row.ResolvedTerminal = audit.Terminal;
+        row.ResolvedReasonCode = audit.Reason.Value;
+        row.ResolvedCorrelationId = audit.CorrelationId;
+        db.Set<Sgt.BuildingBlocks.Infrastructure.Messaging.OutboxMessage>().Add(serializer.ToOutbox(new HandResultReappliedV1(
+            Guid.NewGuid(), audit.CorrelationId, at, original.TenantId, audit, original.RequestId, original.PlayerId, status.ToString(),
+            status == RejectedHandStatus.Rejected ? row.ErrorCode : null)));
+    }
+
+    internal static RejectedHandResult ToDomain(RejectedHandRow r) => new(
+        new TenantId(r.TenantId), r.RequestId, r.PlayerId, r.TableCode, r.Currency, r.ChipDelta, r.ErrorCode,
+        new AuditContext(new UserId(r.ActorId), r.Terminal, ReasonCode.Of(r.ReasonCode), r.CorrelationId), r.OccurredAt, r.RejectedAt,
+        Enum.Parse<RejectedHandStatus>(r.Status), r.Bet);
+}
+
+internal sealed class RejectedHandQuery(FinanceDbContext db) : IRejectedHandQuery
+{
+    public async Task<IReadOnlyList<RejectedHandView>> List(TenantId tenantId, RejectedHandFilter filter, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        var query = db.RejectedHands.AsNoTracking().Where(r => r.TenantId == tenantId.Value);
+        if (filter.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(r => r.Status == name);
+        }
+
+        if (filter.BeforeRejectedAt is { } at && filter.BeforeId is { } beforeId)
+        {
+            query = query.Where(r => r.RejectedAt < at || (r.RejectedAt == at && r.RequestId.CompareTo(beforeId) < 0));
+        }
+
+        return await query.OrderByDescending(r => r.RejectedAt).ThenByDescending(r => r.RequestId).Take(filter.Take)
+            .Select(r => new RejectedHandView(
+                r.RequestId, r.PlayerId, r.TableCode, r.Currency, r.ChipDelta, r.ErrorCode, r.Status, r.OccurredAt, r.RejectedAt, r.ResolvedAt, r.ResolvedBy))
+            .ToListAsync(ct);
     }
 }

@@ -40,6 +40,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 {
                     table.PrimaryKey("pk_facility_setting_proposals", x => new { x.tenant_id, x.id });
                     table.CheckConstraint("ck_facility_setting_proposals_base", "base_version >= 0");
+                    table.CheckConstraint("ck_facility_setting_proposals_bounds", "NOT jsonb_path_exists(document::jsonb, '$.** ? (@.type() == \"number\" && @ > 1000000000)')");
                     table.CheckConstraint("ck_facility_setting_proposals_document", "jsonb_typeof(document::jsonb) = 'object'");
                     table.CheckConstraint("ck_facility_setting_proposals_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
                     table.CheckConstraint("ck_facility_setting_proposals_pending", "(status = 'Pending') = (decided_by IS NULL)");
@@ -64,6 +65,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_facility_setting_versions", x => new { x.tenant_id, x.scope, x.version });
+                    table.CheckConstraint("ck_facility_setting_versions_bounds", "NOT jsonb_path_exists(document::jsonb, '$.** ? (@.type() == \"number\" && @ > 1000000000)')");
                     table.CheckConstraint("ck_facility_setting_versions_scope", "scope IN ('Vault','PlayerAccount','Marker','Crypto','CompPayout')");
                     table.CheckConstraint("ck_facility_setting_versions_version", "version >= 1");
                     table.ForeignKey(

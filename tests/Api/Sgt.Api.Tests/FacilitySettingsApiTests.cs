@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Application.Profile;
+using Sgt.Modules.Finance.Application.PlayerAccounts;
 using Sgt.Modules.Finance.Application.Settings;
 using Sgt.Modules.GamingFloor.Contracts;
 
@@ -102,6 +103,75 @@ public sealed class FacilitySettingsApiTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal(1L, await Scalar(connection, $"SELECT count(*) FROM finance.outbox_messages WHERE type LIKE '%HandResultRejectedV1%' AND payload::text LIKE '%{win.RequestId}%'"));
         await AssertRejected(connection, "UPDATE finance.rejected_hand_results SET error_code = 'x'");
         await AssertRejected(connection, "DELETE FROM finance.rejected_hand_results");
+    }
+
+    [Fact]
+    public async Task Retryable_rejected_hand_is_listed_counted_in_reconciliation_and_summary_and_can_be_reapplied_once_stock_arrives()
+    {
+        var (_, _, cashier) = await Staff();
+        var admin = api.ClientFor(ApiFactory.SuperAdmin);
+        var supervisor = UserId.New();
+        var noPermission = UserId.New();
+        await api.AddUser(supervisor);
+        await api.AddUser(noPermission);
+        await TestRoles.GrantTo(admin, supervisor, "account.handrejects:view", "account.handrejects:reapply", "account.reconciliation:view", "report.daily:view");
+        await TestRoles.GrantTo(admin, noPermission, "account.player:view");
+        var finance = Terminal(api.ClientFor(supervisor));
+        var player = await RegisterPlayer(cashier);
+        var shift = await OpenShift(cashier);
+        await cashier.PostAsJsonAsync($"/api/v1/player-accounts/{player}/buy-ins", new { requestId = Guid.NewGuid(), shiftId = shift, instrument = "Chips", currency = "TRY", amount = 10_000m, reasonCode = "BUYIN" });
+        var table = $"RJ-{Guid.NewGuid():N}"[..10];
+        var win = Event(player, 5_000m) with { TableCode = table };
+        await Deliver(Event(player, -4_000m) with { TableCode = table });
+        await Deliver(win); // masada 4.000 var: geçici red
+
+        var retryable = await finance.GetFromJsonAsync<RejectedHandPage>("/api/v1/player-accounts/rejected-hands?status=Retryable&limit=100");
+        var rejectedOnly = await finance.GetFromJsonAsync<RejectedHandPage>("/api/v1/player-accounts/rejected-hands?status=Rejected&limit=100");
+        var reconciliation = await finance.GetFromJsonAsync<Sgt.Modules.Finance.Application.Ports.AccountReconciliation>("/api/v1/player-accounts/reconciliation");
+        var summary = await Summary(finance);
+        Assert.Contains(retryable!.Items, i => i.RequestId == win.RequestId && i.ErrorCode == "Finance.TableInsufficient" && i.Status == "Retryable");
+        Assert.DoesNotContain(rejectedOnly!.Items, i => i.RequestId == win.RequestId);
+        Assert.False(reconciliation!.Balanced);
+        Assert.Contains(reconciliation.UnappliedHands!, u => u.Currency == "TRY" && u.Count >= 1);
+        Assert.True(summary >= 1);
+        Assert.Equal(HttpStatusCode.BadRequest, (await finance.GetAsync("/api/v1/player-accounts/rejected-hands?status=Nope")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Terminal(api.ClientFor(noPermission)).GetAsync("/api/v1/player-accounts/rejected-hands")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Terminal(api.ClientFor(noPermission)).PostAsJsonAsync($"/api/v1/player-accounts/rejected-hands/{win.RequestId}/reapply", new { reasonCode = "REAPPLY" })).StatusCode);
+
+        var stillShort = await finance.PostAsJsonAsync($"/api/v1/player-accounts/rejected-hands/{win.RequestId}/reapply", new { reasonCode = "REAPPLY" });
+        Assert.Equal(HttpStatusCode.Conflict, stillShort.StatusCode);
+
+        await Deliver(Event(player, -2_000m) with { TableCode = table }); // stok 6.000
+        var applied = await finance.PostAsJsonAsync($"/api/v1/player-accounts/rejected-hands/{win.RequestId}/reapply", new { reasonCode = "REAPPLY" });
+        var again = await finance.PostAsJsonAsync($"/api/v1/player-accounts/rejected-hands/{win.RequestId}/reapply", new { reasonCode = "REAPPLY" });
+        var unknown = await finance.PostAsJsonAsync($"/api/v1/player-accounts/rejected-hands/{Guid.NewGuid()}/reapply", new { reasonCode = "REAPPLY" });
+        Assert.Equal(HttpStatusCode.NoContent, applied.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        var done = await finance.GetFromJsonAsync<RejectedHandPage>("/api/v1/player-accounts/rejected-hands?status=Applied&limit=100");
+        Assert.Contains(done!.Items, i => i.RequestId == win.RequestId && i.ResolvedAt != null);
+
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        Assert.Equal(1L, await Scalar(connection, $"SELECT count(*) FROM finance.player_account_transactions WHERE id = '{win.RequestId}' AND kind = 'HandResult' AND amount = 5000"));
+        Assert.Equal(1L, await Scalar(connection, $"SELECT count(*) FROM finance.outbox_messages WHERE type LIKE '%HandResultReappliedV1%' AND payload::text LIKE '%{win.RequestId}%'"));
+        await AssertRejected(connection, $"UPDATE finance.rejected_hand_results SET status = 'Retryable', resolved_at = NULL WHERE request_id = '{win.RequestId}'");
+        await AssertRejected(connection, $"UPDATE finance.rejected_hand_results SET chip_delta = 1 WHERE request_id = '{win.RequestId}'");
+        await AssertRejected(connection, $"DELETE FROM finance.rejected_hand_results WHERE request_id = '{win.RequestId}'");
+    }
+
+    [Fact]
+    public async Task Facility_setting_document_above_the_upper_bound_is_rejected_by_the_database()
+    {
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await AssertRejected(connection, $"INSERT INTO finance.facility_setting_proposals (tenant_id, id, scope, document, base_version, requested_by, request_terminal, request_reason_code, request_correlation_id, requested_at, status) VALUES ('{ApiFactory.Tenant.Value}', gen_random_uuid(), 'CompPayout', '{{\"approvalThresholdTry\": 1000000000000}}', 0, gen_random_uuid(), 'T', 'R', gen_random_uuid(), now(), 'Pending')");
+    }
+
+    private static async Task<int> Summary(HttpClient finance)
+    {
+        var s = await finance.GetFromJsonAsync<Sgt.Modules.Reporting.Application.Daily.DailySummary>("/api/v1/reports/daily");
+        return s!.Cage.RetryableHandResults;
     }
 
     private async Task Deliver(PlayerChipsChangedV1 e)

@@ -21,6 +21,8 @@ public sealed record DiscountRequest(Guid RequestId, string Currency, decimal Am
 
 public sealed record DiscountDecisionRequest(bool Approve, string ReasonCode);
 
+public sealed record ReapplyHandRequest(string ReasonCode);
+
 /// <summary>Oyuncu hesabı uçları (Spec 017). Para hareketi uçları insan uzman finans onayına tabidir.</summary>
 public static class PlayerAccountEndpoints
 {
@@ -48,6 +50,21 @@ public static class PlayerAccountEndpoints
             .RequirePermission("account.reconciliation:view")
             .Produces<Application.Ports.AccountReconciliation>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
+
+        api.MapGet("/rejected-hands", async (string? status, string? cursor, int? limit, IRequestContext request, IQueryHandler<ListRejectedHandsQuery, RejectedHandPage> handler, CancellationToken ct) =>
+            ParseStatus(status, out var parsed)
+                ? Results.Ok(await handler.Handle(new ListRejectedHandsQuery(request.TenantId, parsed, cursor, limit ?? 50), ct))
+                : Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçersiz durum filtresi (Retryable, Rejected, Applied)."))
+            .RequirePermission("account.handrejects:view")
+            .Produces<RejectedHandPage>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        // Geçici nedenle (hesapta chip yok, masa stoğu yok) reddedilmiş el sonucunu, neden giderildikten sonra yeniden uygular (Retryable → Applied).
+        api.MapPost("/rejected-hands/{requestId:guid}/reapply", async (Guid requestId, ReapplyHandRequest body, IRequestContext request, ICommandHandler<ReapplyHandResultCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new ReapplyHandResultCommand(request.TenantId, requestId, audit), ct)).ToHttp()))
+            .RequirePermission("account.handrejects:reapply")
+            .ProducesNoContentCommand();
 
         api.MapPost("/{playerId:guid}/buy-ins", async (Guid playerId, AccountCageRequest body, IRequestContext request, BuyInHandler handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
@@ -95,6 +112,23 @@ public static class PlayerAccountEndpoints
             .ProducesNoContentCommand();
 
         return app;
+    }
+
+    private static bool ParseStatus(string? status, out RejectedHandStatus? parsed)
+    {
+        parsed = null;
+        if (status is null)
+        {
+            return true;
+        }
+
+        if (!Enum.TryParse<RejectedHandStatus>(status, true, out var s) || !Enum.IsDefined(s))
+        {
+            return false;
+        }
+
+        parsed = s;
+        return true;
     }
 
     private static bool ParseKind(string? kind, out AccountTransactionKind? parsed)

@@ -52,17 +52,19 @@ internal sealed class DailyCageQuery(FinanceDbContext db) : IDailyCageQuery
         var shiftsOpen = await db.Shifts.CountAsync(s => s.TenantId == tenant && s.OpenedAt < day.End && (s.ClosedAt == null || s.ClosedAt >= day.End), ct);
         var shiftsClosed = await db.Shifts.CountAsync(s => s.TenantId == tenant && s.ClosedAt >= day.Start && s.ClosedAt < day.End, ct);
         var flows = await Flows(tenant, day, signed.Where(s => s.Type == nameof(CageTransactionType.CashCompPayout)).ToList(), ct);
+        var retryableHands = await db.RejectedHands.CountAsync(r => r.TenantId == tenant && r.Status == nameof(RejectedHandStatus.Retryable), ct);
         await consistent.CommitAsync(ct);
-        return new DailyCageSummary(shiftsOpen, shiftsClosed, reversedIds.Count, totals, flows);
+        return new DailyCageSummary(shiftsOpen, shiftsClosed, reversedIds.Count, totals, flows, retryableHands);
     }
 
-    // Oyuncu hesabı, marker ve kripto işlemleri onaylı kayıtların iş günü (istek zamanı) toplamıdır; nakit comp ödemesi kasa işlemlerinden gelir.
+    // Oyuncu hesabı, marker ve kripto işlemleri onaylı kayıtların iş günü toplamıdır ve ONAY zamanıyla günlenir: nakit etkisi onay anındadır, kasa hareketiyle
+    // aynı güne düşer (23:50 istek, 00:10 onay: akış ve kasa hareketi ikisi de sonraki gün). Nakit comp ödemesi kasa işlemlerinden gelir.
     private async Task<IReadOnlyList<CageFlowTotals>> Flows(
         Guid tenant, BusinessDay day, IReadOnlyList<(string Type, string Currency, decimal Amount)> payouts, CancellationToken ct)
     {
         var approved = nameof(DecisionStatus.Approved);
         var sums = await db.PlayerTransactions.AsNoTracking()
-            .Where(t => t.TenantId == tenant && t.RequestedAt >= day.Start && t.RequestedAt < day.End && t.Status == approved && t.Kind != nameof(AccountTransactionKind.HandResult)
+            .Where(t => t.TenantId == tenant && t.DecidedAt >= day.Start && t.DecidedAt < day.End && t.Status == approved && t.Kind != nameof(AccountTransactionKind.HandResult)
                 && t.Kind != nameof(AccountTransactionKind.PlaqueExchange))
             .GroupBy(t => new { t.Kind, t.Currency })
             .Select(g => new { g.Key.Kind, g.Key.Currency, Total = g.Sum(t => t.Amount) })

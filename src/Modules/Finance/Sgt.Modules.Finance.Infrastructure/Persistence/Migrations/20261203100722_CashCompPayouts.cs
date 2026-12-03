@@ -36,7 +36,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_cash_comp_payouts", x => new { x.tenant_id, x.comp_id });
-                    table.CheckConstraint("ck_cash_comp_payouts_amount", "amount > 0 AND try_amount > 0 AND try_rate > 0");
+                    table.CheckConstraint("ck_cash_comp_payouts_amount", "amount > 0 AND try_amount > 0 AND try_rate > 0 AND try_amount = round(amount * try_rate, 2)");
                     table.CheckConstraint("ck_cash_comp_payouts_currency", "currency IN ('TRY','EUR','GBP','USD')");
                     table.CheckConstraint("ck_cash_comp_payouts_kind", "kind IN ('Cashback','Cash')");
                     table.CheckConstraint("ck_cash_comp_payouts_status", "status IN ('Pending')");

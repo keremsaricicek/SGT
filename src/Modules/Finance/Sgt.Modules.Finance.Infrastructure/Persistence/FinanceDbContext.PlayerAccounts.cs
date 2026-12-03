@@ -62,7 +62,7 @@ public sealed partial class FinanceDbContext
             e.HasIndex(o => new { o.TenantId, o.PlayerId, o.Currency, o.RequestedAt });
             e.HasIndex(o => new { o.TenantId, o.ShiftId }).HasFilter("shift_id IS NOT NULL");
             e.HasIndex(o => new { o.TenantId, o.RequestedBy, o.RequestedAt }).HasFilter("kind = 'HandResult'");
-            e.HasIndex(o => new { o.TenantId, o.RequestedAt }).HasFilter("kind <> 'HandResult'"); // günlük kasa özeti (Spec 019)
+            e.HasIndex(o => new { o.TenantId, o.DecidedAt }).HasFilter("kind <> 'HandResult' AND status = 'Approved'"); // günlük kasa özeti, onay zamanıyla (Spec 019)
             e.HasMany(o => o.Entries).WithOne().HasForeignKey(l => new { l.TenantId, l.TransactionId });
         });
 

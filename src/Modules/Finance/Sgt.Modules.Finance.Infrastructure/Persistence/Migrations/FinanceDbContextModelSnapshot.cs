@@ -411,7 +411,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
 
                     b.ToTable("cash_comp_payouts", "finance", t =>
                         {
-                            t.HasCheckConstraint("ck_cash_comp_payouts_amount", "amount > 0 AND try_amount > 0 AND try_rate > 0");
+                            t.HasCheckConstraint("ck_cash_comp_payouts_amount", "amount > 0 AND try_amount > 0 AND try_rate > 0 AND try_amount = round(amount * try_rate, 2)");
 
                             t.HasCheckConstraint("ck_cash_comp_payouts_currency", "currency IN ('TRY','EUR','GBP','USD')");
 
@@ -725,6 +725,8 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_facility_setting_proposals_base", "base_version >= 0");
 
+                            t.HasCheckConstraint("ck_facility_setting_proposals_bounds", "NOT jsonb_path_exists(document::jsonb, '$.** ? (@.type() == \"number\" && @ > 1000000000)')");
+
                             t.HasCheckConstraint("ck_facility_setting_proposals_document", "jsonb_typeof(document::jsonb) = 'object'");
 
                             t.HasCheckConstraint("ck_facility_setting_proposals_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
@@ -780,6 +782,8 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
 
                     b.ToTable("facility_setting_versions", "finance", t =>
                         {
+                            t.HasCheckConstraint("ck_facility_setting_versions_bounds", "NOT jsonb_path_exists(document::jsonb, '$.** ? (@.type() == \"number\" && @ > 1000000000)')");
+
                             t.HasCheckConstraint("ck_facility_setting_versions_scope", "scope IN ('Vault','PlayerAccount','Marker','Crypto','CompPayout')");
 
                             t.HasCheckConstraint("ck_facility_setting_versions_version", "version >= 1");
@@ -1253,9 +1257,9 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_player_account_transactions");
 
-                    b.HasIndex("TenantId", "RequestedAt")
-                        .HasDatabaseName("ix_player_account_transactions_tenant_id_requested_at")
-                        .HasFilter("kind <> 'HandResult'");
+                    b.HasIndex("TenantId", "DecidedAt")
+                        .HasDatabaseName("ix_player_account_transactions_tenant_id_decided_at")
+                        .HasFilter("kind <> 'HandResult' AND status = 'Approved'");
 
                     b.HasIndex("TenantId", "ShiftId")
                         .HasDatabaseName("ix_player_account_transactions_tenant_id_shift_id")
@@ -1393,6 +1397,11 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("actor_id");
 
+                    b.Property<decimal?>("Bet")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("bet");
+
                     b.Property<decimal>("ChipDelta")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -1431,6 +1440,34 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("rejected_at");
 
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by");
+
+                    b.Property<Guid?>("ResolvedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_correlation_id");
+
+                    b.Property<string>("ResolvedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("resolved_reason_code");
+
+                    b.Property<string>("ResolvedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("resolved_terminal");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
                     b.Property<string>("TableCode")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1446,12 +1483,18 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "RequestId")
                         .HasName("pk_rejected_hand_results");
 
-                    b.HasIndex("TenantId", "RejectedAt")
-                        .HasDatabaseName("ix_rejected_hand_results_tenant_id_rejected_at");
+                    b.HasIndex("TenantId", "Status", "RejectedAt")
+                        .HasDatabaseName("ix_rejected_hand_results_tenant_id_status_rejected_at");
 
                     b.ToTable("rejected_hand_results", "finance", t =>
                         {
+                            t.HasCheckConstraint("ck_rejected_hand_results_bet", "bet IS NULL OR bet > 0");
+
                             t.HasCheckConstraint("ck_rejected_hand_results_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_rejected_hand_results_resolved", "(status <> 'Retryable' OR resolved_at IS NULL) AND (status <> 'Applied' OR (resolved_at IS NOT NULL AND resolved_by IS NOT NULL))");
+
+                            t.HasCheckConstraint("ck_rejected_hand_results_status", "status IN ('Retryable','Rejected','Applied')");
                         });
                 });
 
@@ -1649,6 +1692,8 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Instrument", "Currency")
                         .HasDatabaseName("ix_vault_ledger_entries_tenant_id_instrument_currency")
                         .HasFilter("account = 'Vault'");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "Instrument", "Currency"), new[] { "Amount" });
 
                     b.ToTable("vault_ledger_entries", "finance", t =>
                         {

@@ -4,7 +4,7 @@ namespace Sgt.Modules.Finance.Contracts;
 
 /// <summary>
 /// Inspector el sonucu (GamingFloor <c>PlayerChipsChangedV1</c>, Kind = Hand) oyuncu hesabına işlenemedi (Spec 019): açık "reddedildi" kaydı yazıldı, denetime düşer.
-/// ErrorCode: Finance hata kodu (ör. Finance.PlayerRestricted, Finance.TableInsufficient, Finance.AmountAboveCeiling). Kişisel veri yoktur.
+/// Status: "Retryable" (geçici neden; yeniden uygulanabilir) veya "Rejected" (kalıcı). ErrorCode: Finance hata kodu (ör. Finance.PlayerRestricted, Finance.TableInsufficient, Finance.AmountAboveCeiling). Kişisel veri yoktur.
 /// </summary>
 public sealed record HandResultRejectedV1(
     Guid EventId,
@@ -17,7 +17,8 @@ public sealed record HandResultRejectedV1(
     string TableCode,
     string Currency,
     decimal ChipDelta,
-    string ErrorCode) : IAuditableEvent
+    string ErrorCode,
+    string Status = "Rejected") : IAuditableEvent
 {
     public string Summary => $"El sonucu reddedildi: {TableCode} {ChipDelta} {Currency} ({ErrorCode})";
 }

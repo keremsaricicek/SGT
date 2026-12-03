@@ -15,7 +15,8 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                 schema: "finance",
                 table: "vault_ledger_entries",
                 columns: new[] { "tenant_id", "instrument", "currency" },
-                filter: "account = 'Vault'");
+                filter: "account = 'Vault'")
+                .Annotation("Npgsql:IndexInclude", new[] { "amount" }); // yalnız dizin taraması (heap'e inmeden toplam)
         }
 
         /// <inheritdoc />

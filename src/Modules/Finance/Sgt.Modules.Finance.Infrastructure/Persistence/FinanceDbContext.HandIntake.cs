@@ -11,9 +11,19 @@ public sealed partial class FinanceDbContext
     {
         modelBuilder.Entity<RejectedHandRow>(e =>
         {
-            e.ToTable("rejected_hand_results", t => t.HasCheckConstraint("ck_rejected_hand_results_currency", $"currency IN {Currencies}"));
+            e.ToTable("rejected_hand_results", t =>
+            {
+                t.HasCheckConstraint("ck_rejected_hand_results_currency", $"currency IN {Currencies}");
+                t.HasCheckConstraint("ck_rejected_hand_results_status", "status IN ('Retryable','Rejected','Applied')");
+                t.HasCheckConstraint("ck_rejected_hand_results_resolved", "(status <> 'Retryable' OR resolved_at IS NULL) AND (status <> 'Applied' OR (resolved_at IS NOT NULL AND resolved_by IS NOT NULL))");
+                t.HasCheckConstraint("ck_rejected_hand_results_bet", "bet IS NULL OR bet > 0");
+            });
             e.HasKey(r => new { r.TenantId, r.RequestId });
-            e.HasIndex(r => new { r.TenantId, r.RejectedAt });
+            e.HasIndex(r => new { r.TenantId, r.Status, r.RejectedAt }); // durum filtreli liste ve açık (Retryable) sayım
+            e.Property(r => r.Status).HasMaxLength(10);
+            e.Property(r => r.Bet).HasPrecision(18, 2);
+            e.Property(r => r.ResolvedTerminal).HasMaxLength(100);
+            e.Property(r => r.ResolvedReasonCode).HasMaxLength(50);
             e.Property(r => r.TableCode).HasMaxLength(20);
             e.Property(r => r.Currency).HasColumnType("character(3)");
             e.Property(r => r.ChipDelta).HasPrecision(18, 2);
@@ -51,4 +61,19 @@ internal sealed class RejectedHandRow
     public DateTimeOffset OccurredAt { get; set; }
 
     public DateTimeOffset RejectedAt { get; set; }
+
+    /// <summary>Retryable (varsayılan başlangıç, geçici neden) | Rejected | Applied; karar alanları yalnız Retryable'dan çıkarken yazılır.</summary>
+    public string Status { get; set; } = string.Empty;
+
+    public decimal? Bet { get; set; }
+
+    public Guid? ResolvedBy { get; set; }
+
+    public DateTimeOffset? ResolvedAt { get; set; }
+
+    public string? ResolvedTerminal { get; set; }
+
+    public string? ResolvedReasonCode { get; set; }
+
+    public Guid? ResolvedCorrelationId { get; set; }
 }

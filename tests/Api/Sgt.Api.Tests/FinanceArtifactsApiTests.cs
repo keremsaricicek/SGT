@@ -40,7 +40,7 @@ public sealed class FinanceArtifactsApiTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal("AwaitingApproval", (await requested.Content.ReadFromJsonAsync<CashCompPayoutResult>())!.Status);
         Assert.Equal(HttpStatusCode.Forbidden, self.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, approved.StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, twice.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, twice.StatusCode); // aynı onayın tekrarı idempotent; ikinci ödeme yok (aşağıda sayılır)
         Assert.Equal("Paid", (await bigAgain.Content.ReadFromJsonAsync<CashCompPayoutResult>())!.Status);
         Assert.Equal(HttpStatusCode.Forbidden, byManager.StatusCode);
         Assert.Contains(parallel, r => r.StatusCode == HttpStatusCode.OK);
@@ -92,6 +92,38 @@ public sealed class FinanceArtifactsApiTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal(3_000m, after.MarkersIssued - before.MarkersIssued);
         Assert.Equal(1_000m, after.MarkerRepayments - before.MarkerRepayments);
         Assert.Equal(2_000m, after.CashCompPayouts - before.CashCompPayouts);
+    }
+
+    [Fact]
+    public async Task Daily_flows_follow_the_approval_day_not_the_request_day()
+    {
+        var (cashier, manager) = await Staff();
+        var player = await RegisterPlayer(cashier);
+        var shiftId = await OpenShift(cashier);
+        var beforeToday = await Flows(0);
+        var beforeYesterday = await Flows(-1);
+        var marker = (await (await cashier.PostAsJsonAsync("/api/v1/markers", new
+        {
+            requestId = Guid.NewGuid(), playerId = player, shiftId, currency = "TRY", amount = 7_000m, dueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(10)).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), note = "Marker", reasonCode = "MARKER",
+        })).Content.ReadFromJsonAsync<IdResponse>())!.Id;
+        await using (var connection = await Open())
+        {
+            // Dün gece istek, bugün onay: isteği dünkü güne al (Pending iken; test düzeneği).
+            await new NpgsqlCommand($"UPDATE finance.player_account_transactions SET requested_at = requested_at - interval '1 day' WHERE id = '{marker}'", connection).ExecuteNonQueryAsync();
+        }
+
+        await manager.PostAsJsonAsync($"/api/v1/markers/{marker}/decision", new { approve = true, reasonCode = "MARKER" });
+
+        Assert.Equal(7_000m, (await Flows(0)).MarkersIssued - beforeToday.MarkersIssued);
+        Assert.Equal(0m, (await Flows(-1)).MarkersIssued - beforeYesterday.MarkersIssued);
+    }
+
+    private async Task<Sgt.Modules.Finance.Contracts.CageFlowTotals> Flows(int dayOffset)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        var clock = scope.ServiceProvider.GetRequiredService<IClock>();
+        var summary = await scope.ServiceProvider.GetRequiredService<Sgt.Modules.Finance.Contracts.IDailyCageQuery>().For(ApiFactory.Tenant, BusinessDay.For(clock.LocalToday().AddDays(dayOffset)), default);
+        return summary.Flows?.SingleOrDefault(f => f.Currency == "TRY") ?? new Sgt.Modules.Finance.Contracts.CageFlowTotals("TRY", 0, 0, 0, 0, 0, 0, 0);
     }
 
     [Fact]

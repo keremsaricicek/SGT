@@ -13,7 +13,7 @@ public sealed partial class FinanceDbContext
         {
             e.ToTable("cash_comp_payouts", t =>
             {
-                t.HasCheckConstraint("ck_cash_comp_payouts_amount", "amount > 0 AND try_amount > 0 AND try_rate > 0");
+                t.HasCheckConstraint("ck_cash_comp_payouts_amount", "amount > 0 AND try_amount > 0 AND try_rate > 0 AND try_amount = round(amount * try_rate, 2)");
                 t.HasCheckConstraint("ck_cash_comp_payouts_currency", $"currency IN {Currencies}");
                 t.HasCheckConstraint("ck_cash_comp_payouts_kind", "kind IN ('Cashback','Cash')");
                 t.HasCheckConstraint("ck_cash_comp_payouts_status", "status IN ('Pending','AwaitingApproval','Paid')");

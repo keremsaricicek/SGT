@@ -99,6 +99,10 @@ public static class FinanceInfrastructureModule
         services.AddScoped<IQueryHandler<ListSettingProposalsQuery, SettingProposalPage>, ListSettingProposalsHandler>();
         services.AddIntegrationEventType<FacilitySettingChangedV1>();
         services.AddScoped<IRejectedHandRepository, RejectedHandRepository>();
+        services.AddScoped<IRejectedHandQuery, RejectedHandQuery>();
+        services.AddScoped<IQueryHandler<ListRejectedHandsQuery, RejectedHandPage>, ListRejectedHandsHandler>();
+        services.AddScoped<ICommandHandler<ReapplyHandResultCommand>, ReapplyHandResultHandler>();
+        services.AddIntegrationEventType<HandResultReappliedV1>();
         services.AddScoped<IIntegrationEventHandler<PlayerChipsChangedV1>, HandResultConsumer>();
         services.AddIntegrationEventType<PlayerChipsChangedV1>();
         services.AddIntegrationEventType<HandResultRejectedV1>();

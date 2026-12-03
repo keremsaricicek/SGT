@@ -71,6 +71,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("account.cashout", Product.SPlus, ["execute"]),
         new("account.discount", Product.SPlus, ["request", "approve"]),
         new("account.reconciliation", Product.SPlus, []),
+        new("account.handrejects", Product.SPlus, ["reapply"]),
 
         // Marker ve kripto (Spec 018)
         new("marker.issue", Product.SPlus, ["request", "approve"]),

@@ -20,6 +20,7 @@ public sealed partial class FinanceDbContext
                 t.HasCheckConstraint("ck_facility_setting_proposals_scope", $"scope IN {Scopes}");
                 t.HasCheckConstraint("ck_facility_setting_proposals_status", "status IN ('Pending','Approved','Rejected')");
                 t.HasCheckConstraint("ck_facility_setting_proposals_base", "base_version >= 0");
+                t.HasCheckConstraint("ck_facility_setting_proposals_bounds", "NOT jsonb_path_exists(document::jsonb, '$.** ? (@.type() == \"number\" && @ > 1000000000)')"); // ayar sayısal üst sınırı (1 milyar)
                 t.HasCheckConstraint("ck_facility_setting_proposals_document", "jsonb_typeof(document::jsonb) = 'object'");
                 t.HasCheckConstraint("ck_facility_setting_proposals_pending", "(status = 'Pending') = (decided_by IS NULL)");
                 t.HasCheckConstraint("ck_facility_setting_proposals_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
@@ -45,6 +46,7 @@ public sealed partial class FinanceDbContext
             {
                 t.HasCheckConstraint("ck_facility_setting_versions_scope", $"scope IN {Scopes}");
                 t.HasCheckConstraint("ck_facility_setting_versions_version", "version >= 1");
+                t.HasCheckConstraint("ck_facility_setting_versions_bounds", "NOT jsonb_path_exists(document::jsonb, '$.** ? (@.type() == \"number\" && @ > 1000000000)')");
             });
             e.HasKey(v => new { v.TenantId, v.Scope, v.Version });
             e.HasIndex(v => new { v.TenantId, v.ProposalId }).IsUnique();
