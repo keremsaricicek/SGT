@@ -19,6 +19,9 @@ public interface IPlayerAccountPolicyProvider
     Task<PlayerAccountPolicy> Get(TenantId tenantId, CancellationToken ct);
 }
 
+/// <summary>NetFlow: buy-in − cash-out (chip/plak). Discounted: onaylı ve bekleyen discount toplamı.</summary>
+public sealed record AccountFlow(decimal NetFlow, decimal Discounted);
+
 public sealed record AccountBalanceView(string Instrument, string Currency, decimal Amount);
 
 public sealed record AccountMovementView(string Holder, string Instrument, string Currency, decimal Amount);
@@ -61,10 +64,10 @@ public interface IPlayerAccountQuery
     Task<IReadOnlyList<AccountTransactionView>> List(TenantId tenantId, Guid playerId, AccountTransactionFilter filter, CancellationToken ct);
 
     /// <summary>
-    /// Aralıkta net akış: buy-in − cash-out (chip/plak) − discount (onaylı ve bekleyen; <paramref name="excludeId"/> hariç).
-    /// Discount tabanı için kullanılır; yalnız verilen aralığı okur.
+    /// Aralıkta akış: buy-in − cash-out (chip/plak) ve verilmiş/bekleyen discount toplamı (<paramref name="excludeId"/> hariç).
+    /// Discount tavanı için kullanılır; yalnız verilen aralığı okur.
     /// </summary>
-    Task<decimal> NetFlow(TenantId tenantId, Guid playerId, string currency, DateTimeOffset from, DateTimeOffset to, Guid? excludeId, CancellationToken ct);
+    Task<AccountFlow> Flow(TenantId tenantId, Guid playerId, string currency, DateTimeOffset from, DateTimeOffset to, Guid? excludeId, CancellationToken ct);
 
     Task<AccountReconciliation> Reconcile(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
 }

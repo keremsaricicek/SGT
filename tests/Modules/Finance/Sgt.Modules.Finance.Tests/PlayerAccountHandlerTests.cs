@@ -84,7 +84,7 @@ public sealed class PlayerAccountHandlerTests
     [Fact]
     public async Task KK6_restriction_blocks_discount_approval_too_but_rejection_is_allowed()
     {
-        _query.Flow = 10_000m;
+        _query.NetFlowValue = 10_000m;
         var id = (await RequestDiscount(Guid.NewGuid(), 3_000m)).Value;
         _players.Restricted = true;
 
@@ -103,11 +103,11 @@ public sealed class PlayerAccountHandlerTests
     [Fact]
     public async Task KK5_discount_uses_the_business_day_net_loss_and_pending_requests_consume_the_ceiling()
     {
-        _query.Flow = 10_000m; // buy-in 10.000, hâlâ masada hiçbir şey yok → net kayıp 10.000, tavan 3.000
+        _query.NetFlowValue = 10_000m; // buy-in 10.000, hâlâ masada hiçbir şey yok → net kayıp 10.000, tavan 3.000
 
         var first = await RequestDiscount(Guid.NewGuid(), 2_000m);
-        _query.Flow = 8_000m; // bekleyen 2.000 akıştan düşüldü (port bunu yapar) → net kayıp 8.000, tavan 2.400
-        var second = await RequestDiscount(Guid.NewGuid(), 2_400.01m);
+        _query.Discounted = 2_000m; // bekleyen 2.000 tavanı tüketir: kalan 3.000 − 2.000 = 1.000
+        var second = await RequestDiscount(Guid.NewGuid(), 1_000.01m);
 
         Assert.True(first.IsSuccess);
         Assert.Equal(FinanceErrors.AmountAboveCeiling, second.Error);
@@ -117,7 +117,7 @@ public sealed class PlayerAccountHandlerTests
     [Fact]
     public async Task KK5_decision_needs_a_different_user_and_excludes_itself_from_the_loss_base()
     {
-        _query.Flow = 10_000m;
+        _query.NetFlowValue = 10_000m;
         var id = (await RequestDiscount(Guid.NewGuid(), 3_000m)).Value;
         var repeat = await RequestDiscount(id, 3_000m);
 
@@ -133,9 +133,9 @@ public sealed class PlayerAccountHandlerTests
     [Fact]
     public async Task KK5_approval_rereads_the_loss_and_refuses_when_the_player_has_won_since()
     {
-        _query.Flow = 10_000m;
+        _query.NetFlowValue = 10_000m;
         var id = (await RequestDiscount(Guid.NewGuid(), 3_000m)).Value;
-        _query.Flow = 5_000m; // ara dönemde değişti: tavan 1.500
+        _query.NetFlowValue = 5_000m; // ara dönemde değişti: tavan 1.500
 
         Assert.Equal(FinanceErrors.AmountAboveCeiling, (await Decide(id, true, Checker)).Error);
         Assert.Equal(0m, (await _repo.GetAccount(Tenant, PlayerId, default)).Balance(Instrument.Cash, "TRY"));
@@ -144,7 +144,7 @@ public sealed class PlayerAccountHandlerTests
     [Fact]
     public async Task KK4_cash_out_of_the_discount_cash_balance_pays_from_the_drawer()
     {
-        _query.Flow = 10_000m;
+        _query.NetFlowValue = 10_000m;
         var id = (await RequestDiscount(Guid.NewGuid(), 3_000m)).Value;
         await Decide(id, true, Checker);
 
@@ -218,7 +218,9 @@ public sealed class PlayerAccountHandlerTests
 
     private sealed class Query : IPlayerAccountQuery
     {
-        public decimal Flow { get; set; }
+        public decimal NetFlowValue { get; set; }
+
+        public decimal Discounted { get; set; }
 
         public Guid? LastExclude { get; private set; }
 
@@ -236,10 +238,10 @@ public sealed class PlayerAccountHandlerTests
             return Task.FromResult<IReadOnlyList<AccountTransactionView>>([]);
         }
 
-        public Task<decimal> NetFlow(TenantId tenantId, Guid playerId, string currency, DateTimeOffset from, DateTimeOffset to, Guid? excludeId, CancellationToken ct)
+        public Task<AccountFlow> Flow(TenantId tenantId, Guid playerId, string currency, DateTimeOffset from, DateTimeOffset to, Guid? excludeId, CancellationToken ct)
         {
             LastExclude = excludeId;
-            return Task.FromResult(Flow);
+            return Task.FromResult(new AccountFlow(NetFlowValue, Discounted));
         }
 
         public Task<AccountReconciliation> Reconcile(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct)

@@ -40,7 +40,7 @@ public sealed class PlayerAccount
     public decimal Balance(Instrument instrument, string currency) =>
         _balances.TryGetValue((instrument, currency), out var amount) ? amount : 0m;
 
-    /// <summary>Net kayıp: işlem akışından (buy-in − cash-out − discount) masadaki chip ve plak düşülür; negatifse 0.</summary>
+    /// <summary>Net kayıp: işlem akışından (buy-in − cash-out) masadaki chip ve plak düşülür; negatifse 0. Discount düşülmez.</summary>
     public decimal NetLoss(decimal flow, string currency) =>
         Math.Max(0m, flow - Balance(Instrument.Chips, currency) - Balance(Instrument.Plaque, currency));
 
@@ -147,11 +147,12 @@ public sealed class PlayerAccount
     }
 
     /// <summary>
-    /// Discount isteği (KK5). lossBase: bu hesabın iş gününde net kaybı (<see cref="NetLoss"/>); tavan oranı politikadandır.
+    /// Discount isteği (KK5). lossBase: bu hesabın iş gününde net kaybı (<see cref="NetLoss"/>); granted: aynı gün verilmiş ve bekleyen
+    /// discount toplamı. İzin verilen toplam = oran × net kayıp; istek kalanı aşamaz.
     /// Her zaman dört gözlüdür: karar <see cref="DecideDiscount"/> ile verilir.
     /// </summary>
     public Result<PlayerAccountTransaction> RequestDiscount(
-        Guid id, string currency, decimal amount, string? note, decimal lossBase, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
+        Guid id, string currency, decimal amount, string? note, decimal lossBase, decimal granted, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(audit);
@@ -166,7 +167,7 @@ public sealed class PlayerAccount
             return FinanceErrors.NoteRequired;
         }
 
-        if (amount > policy.MaxDiscount(lossBase))
+        if (amount > policy.MaxDiscount(lossBase) - granted)
         {
             return FinanceErrors.AmountAboveCeiling;
         }
@@ -175,14 +176,14 @@ public sealed class PlayerAccount
     }
 
     public Result DecideDiscount(
-        PlayerAccountTransaction discount, bool approve, decimal lossBase, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
+        PlayerAccountTransaction discount, bool approve, decimal lossBase, decimal granted, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(discount);
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(audit);
         return discount.PlayerId != PlayerId || discount.TenantId != TenantId
             ? FinanceErrors.AccountTransactionNotFound
-            : discount.DecideDiscount(this, approve, lossBase, policy, audit, at);
+            : discount.DecideDiscount(this, approve, lossBase, granted, policy, audit, at);
     }
 
     internal void Apply(IEnumerable<AccountLedgerEntry> entries)

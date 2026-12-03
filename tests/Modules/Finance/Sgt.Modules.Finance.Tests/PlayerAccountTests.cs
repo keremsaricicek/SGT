@@ -142,16 +142,16 @@ public sealed class PlayerAccountTests
         var shift = CashierShiftTests.OpenShift();
         var account = Account();
         var loss = account.NetLoss(10_000m, "TRY");
-        var request = account.RequestDiscount(Guid.NewGuid(), "TRY", 3_000m, "Kayıp iadesi", loss, Policy, By(Maker), Now).Value;
+        var request = account.RequestDiscount(Guid.NewGuid(), "TRY", 3_000m, "Kayıp iadesi", loss, 0m, Policy, By(Maker), Now).Value;
 
         Assert.Equal(0m, account.Balance(Instrument.Cash, "TRY"));
         Assert.Empty(request.Entries);
-        Assert.Equal(FourEyesDecision.SameUser, account.DecideDiscount(request, true, loss, Policy, By(Maker), Now).Error);
-        Assert.True(account.DecideDiscount(request, true, loss, Policy, By(Checker), Now).IsSuccess);
+        Assert.Equal(FourEyesDecision.SameUser, account.DecideDiscount(request, true, loss, 0m, Policy, By(Maker), Now).Error);
+        Assert.True(account.DecideDiscount(request, true, loss, 0m, Policy, By(Checker), Now).IsSuccess);
         Assert.Equal(3_000m, account.Balance(Instrument.Cash, "TRY"));
         AssertBalanced(request);
         Assert.Equal(30m, request.DiscountPercent);
-        Assert.Equal(FourEyesDecision.AlreadyDecided, account.DecideDiscount(request, true, loss, Policy, By(Checker), Now).Error);
+        Assert.Equal(FourEyesDecision.AlreadyDecided, account.DecideDiscount(request, true, loss, 0m, Policy, By(Checker), Now).Error);
 
         var cashOut = account.CashOut(Guid.NewGuid(), shift, Instrument.Cash, "TRY", 3_000m, Policy, Cashier(), Now).Value;
         Assert.Equal(0m, account.Balance(Instrument.Cash, "TRY"));
@@ -164,15 +164,25 @@ public sealed class PlayerAccountTests
     {
         var account = Account();
 
-        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RequestDiscount(Guid.NewGuid(), "TRY", 3_000.01m, "x", 10_000m, Policy, By(Maker), Now).Error);
-        Assert.Equal(FinanceErrors.NoteRequired, account.RequestDiscount(Guid.NewGuid(), "TRY", 1m, " ", 10_000m, Policy, By(Maker), Now).Error);
+        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RequestDiscount(Guid.NewGuid(), "TRY", 3_000.01m, "x", 10_000m, 0m, Policy, By(Maker), Now).Error);
+        Assert.Equal(FinanceErrors.NoteRequired, account.RequestDiscount(Guid.NewGuid(), "TRY", 1m, " ", 10_000m, 0m, Policy, By(Maker), Now).Error);
 
-        var request = account.RequestDiscount(Guid.NewGuid(), "TRY", 3_000m, "x", 10_000m, Policy, By(Maker), Now).Value;
+        var request = account.RequestDiscount(Guid.NewGuid(), "TRY", 3_000m, "x", 10_000m, 0m, Policy, By(Maker), Now).Value;
         // Onayda net kayıp azaldıysa (oyuncu kazandı) tavan yeniden hesaplanır.
-        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.DecideDiscount(request, true, 9_000m, Policy, By(Checker), Now).Error);
+        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.DecideDiscount(request, true, 9_000m, 0m, Policy, By(Checker), Now).Error);
         Assert.Equal(0m, account.Balance(Instrument.Cash, "TRY"));
-        Assert.True(account.DecideDiscount(request, false, 9_000m, Policy, By(Checker), Now).IsSuccess);
+        Assert.True(account.DecideDiscount(request, false, 9_000m, 0m, Policy, By(Checker), Now).IsSuccess);
         Assert.Equal(DecisionStatus.Rejected, request.Decision.Status);
+    }
+
+    [Fact]
+    public void KK5_granted_and_pending_discounts_consume_the_remaining_ceiling()
+    {
+        var account = Account();
+
+        Assert.True(account.RequestDiscount(Guid.NewGuid(), "TRY", 2_000m, "x", 10_000m, 1_000m, Policy, By(Maker), Now).IsSuccess);
+        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RequestDiscount(Guid.NewGuid(), "TRY", 2_000.01m, "x", 10_000m, 1_000m, Policy, By(Maker), Now).Error);
+        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RequestDiscount(Guid.NewGuid(), "TRY", 0.01m, "x", 10_000m, 3_000m, Policy, By(Maker), Now).Error);
     }
 
     [Fact]
@@ -204,7 +214,7 @@ public sealed class PlayerAccountTests
 
         Assert.Equal(FinanceErrors.AmountAboveCeiling, account.BuyIn(Guid.NewGuid(), CashierShiftTests.OpenShift(), Instrument.Chips, "TRY", 1_000.01m, tight, Cashier(), Now).Error);
         Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RecordHand(Guid.NewGuid(), "BJ-1", "TRY", -1_000.01m, tight, By(Maker), Now).Error);
-        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RequestDiscount(Guid.NewGuid(), "TRY", 1_001m, "x", 100_000m, tight, By(Maker), Now).Error);
+        Assert.Equal(FinanceErrors.AmountAboveCeiling, account.RequestDiscount(Guid.NewGuid(), "TRY", 1_001m, "x", 100_000m, 0m, tight, By(Maker), Now).Error);
         Assert.Equal(FinanceErrors.AmountAboveCeiling, account.BuyIn(Guid.NewGuid(), CashierShiftTests.OpenShift(), Instrument.Chips, "EUR", 1m, tight, Cashier(), Now).Error);
     }
 

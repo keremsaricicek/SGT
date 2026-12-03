@@ -137,7 +137,7 @@ internal sealed class PlayerAccountQuery(FinanceDbContext db) : IPlayerAccountQu
             o.DecidedBy, o.DecidedAt, o.SecondApprovalRequired, o.DiscountPercent, o.LossBase)).ToList();
     }
 
-    public async Task<decimal> NetFlow(
+    public async Task<AccountFlow> Flow(
         TenantId tenantId, Guid playerId, string currency, DateTimeOffset from, DateTimeOffset to, Guid? excludeId, CancellationToken ct)
     {
         var window = db.PlayerTransactions.AsNoTracking()
@@ -149,7 +149,7 @@ internal sealed class PlayerAccountQuery(FinanceDbContext db) : IPlayerAccountQu
         var discounts = await window
             .Where(t => t.Kind == nameof(AccountTransactionKind.Discount) && t.Status != nameof(DecisionStatus.Rejected) && (excludeId == null || t.Id != excludeId))
             .SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
-        return buyIns - cashOuts - discounts;
+        return new AccountFlow(buyIns - cashOuts, discounts);
     }
 
     public async Task<AccountReconciliation> Reconcile(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct)

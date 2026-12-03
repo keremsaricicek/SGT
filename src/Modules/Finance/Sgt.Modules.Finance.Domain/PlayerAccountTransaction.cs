@@ -157,7 +157,7 @@ public sealed class PlayerAccountTransaction
         && string.Equals(Note, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), StringComparison.Ordinal);
 
     /// <summary>Discount kararı. Onayda tavan, net kayıp ve hesap yeniden okunur (dört göz onayda da denetler).</summary>
-    internal Result DecideDiscount(PlayerAccount account, bool approve, decimal lossBase, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
+    internal Result DecideDiscount(PlayerAccount account, bool approve, decimal lossBase, decimal granted, PlayerAccountPolicy policy, AuditContext audit, DateTimeOffset at)
     {
         if (Kind != AccountTransactionKind.Discount)
         {
@@ -172,7 +172,7 @@ public sealed class PlayerAccountTransaction
 
         if (approve)
         {
-            if (policy.IsAboveCeiling(Currency, Amount) || Amount > policy.MaxDiscount(lossBase))
+            if (policy.IsAboveCeiling(Currency, Amount) || Amount > policy.MaxDiscount(lossBase) - granted)
             {
                 return FinanceErrors.AmountAboveCeiling;
             }

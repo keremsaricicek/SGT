@@ -23,8 +23,9 @@ discount (kayıp iadesi) alır. Kasa, hesap ve masa her an mutabık olmalıdır.
   BuyIn · PlaqueExchange · HandResult · CashOut · Discount.
 - **Politika (tesis ayarı, güvenli varsayılan):** tek işlem tavanı (TRY 5.000.000; EUR/GBP/USD 150.000) ve discount tavanı
   = oyuncunun net kaybının **%30'u** (`IPlayerAccountPolicyProvider`; yönetim ekranı sonraki spec).
-- **Net kayıp (discount tabanı):** iş gününde (BusinessCalendar, Asia/Famagusta) oyuncunun buy-in toplamı − cash-out toplamı −
-  verilmiş/bekleyen discount − hesapta kalan chip ve plak; negatifse 0. Para birimi bazındadır.
+- **Net kayıp (discount tabanı):** iş gününde (BusinessCalendar, Asia/Famagusta) oyuncunun buy-in toplamı − chip/plak cash-out toplamı −
+  hesapta kalan chip ve plak; negatifse 0. Para birimi bazındadır. Discount düşülmez; izin verilen toplam discount = oran × net kayıp,
+  aynı gün verilmiş ve bekleyen discount toplamı bundan çıkarılır (kalan tavan).
 
 ## Kabul kriterleri
 - KK1 **Buy-in** (`account.buyin:record`, açık vardiyanın sahibi kasiyer): tutar > 0, en çok 2 ondalık, TRY/EUR/GBP/USD, hedef araç
@@ -36,9 +37,9 @@ discount (kayıp iadesi) alır. Kasa, hesap ve masa her an mutabık olmalıdır.
 - KK4 **Cash-out** (`account.cashout:execute`, vardiya sahibi kasiyer): araç Chips, Plaque veya Cash. Chip/plak çekmeceye döner,
   çekmeceden nakit çıkar (Drawer Cash −X, Outside Cash +X); Cash bakiyesinde House Cash +X. Çekmecede nakit yetmezse reddedilir.
 - KK5 **Discount** (`account.discount:request` / `account.discount:approve`): her zaman dört gözlü; isteyen onaylayamaz. İstekte ve onayda
-  tutar, net kayıbın tesis oranı (varsayılan %30) tavanını aşamaz (aşarsa `AmountAboveCeiling`); not zorunlu. Onayda tavan, net kayıp
+  tutar, kalan discount tavanını (tesis oranı, varsayılan %30 × net kayıp − verilmiş/bekleyen discount) aşamaz (aşarsa `AmountAboveCeiling`); not zorunlu. Onayda tavan, net kayıp
   ve oyuncu kısıtı yeniden okunur. Onaylanınca Player Cash +D, House Cash −D yazılır (nakit cash-out ile ödenir). Bekleyen discount
-  tavanı tüketir (aynı kayıp için ikinci istek tavanı aşamaz). Kullanılan oran ve net kayıp istekte saklanır ve olaya yazılır.
+  tavanı tüketir (aynı kayıp için toplam discount %30'u aşamaz). Kullanılan oran ve net kayıp istekte saklanır ve olaya yazılır.
 - KK6 **Kısıtlı oyuncu** (`IPlayerStatusQuery`, CasinoPlayer Contracts): değer veren işlemler (buy-in, plak bozdurma, el sonucu kazancı,
   discount talep ve onay) engellidir (`PlayerRestricted`). **İstisna:** mevcut bakiyeyi nakde çevirme (cash-out) ve el sonucu kaybı
   (zaten olmuş bir oyunun hesaba işlenmesi) serbesttir. Testli.

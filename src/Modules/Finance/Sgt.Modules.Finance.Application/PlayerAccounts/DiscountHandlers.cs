@@ -14,12 +14,13 @@ public sealed record DecideDiscountCommand(TenantId TenantId, Guid TransactionId
 /// <summary>Net kayıp (discount tabanı) iş günü içinde hesaplanır; kısıtlı oyuncuya discount verilmez.</summary>
 internal static class DiscountBase
 {
-    public static async Task<decimal> NetLoss(
+    public static async Task<(decimal Loss, decimal Granted)> Read(
         IPlayerAccountQuery query, PlayerAccount account, string currency, Guid? excludeId, IClock clock, CancellationToken ct)
     {
         var day = BusinessDay.For(clock.LocalToday());
-        var flow = await query.NetFlow(account.TenantId, account.PlayerId, currency.Trim().ToUpperInvariant(), day.Start, day.End, excludeId, ct);
-        return account.NetLoss(flow, currency.Trim().ToUpperInvariant());
+        var c = currency.Trim().ToUpperInvariant();
+        var flow = await query.Flow(account.TenantId, account.PlayerId, c, day.Start, day.End, excludeId, ct);
+        return (account.NetLoss(flow.NetFlow, c), flow.Discounted);
     }
 }
 
@@ -51,9 +52,9 @@ public sealed class RequestDiscountHandler(
         }
 
         var account = await accounts.GetAccount(command.TenantId, command.PlayerId, ct);
-        var lossBase = await DiscountBase.NetLoss(query, account, command.Currency, null, clock, ct);
+        var (lossBase, granted) = await DiscountBase.Read(query, account, command.Currency, null, clock, ct);
         var request = account.RequestDiscount(
-            command.RequestId, command.Currency, command.Amount, command.Note, lossBase, await policies.Get(command.TenantId, ct), command.Audit, clock.UtcNow);
+            command.RequestId, command.Currency, command.Amount, command.Note, lossBase, granted, await policies.Get(command.TenantId, ct), command.Audit, clock.UtcNow);
         if (request.IsFailure)
         {
             return request.Error;
@@ -95,8 +96,8 @@ public sealed class DecideDiscountHandler(
         }
 
         var account = await accounts.GetAccount(command.TenantId, discount.PlayerId, ct);
-        var lossBase = await DiscountBase.NetLoss(query, account, discount.Currency, discount.Id, clock, ct);
-        var decided = account.DecideDiscount(discount, command.Approve, lossBase, await policies.Get(command.TenantId, ct), command.Audit, clock.UtcNow);
+        var (lossBase, granted) = await DiscountBase.Read(query, account, discount.Currency, discount.Id, clock, ct);
+        var decided = account.DecideDiscount(discount, command.Approve, lossBase, granted, await policies.Get(command.TenantId, ct), command.Audit, clock.UtcNow);
         if (decided.IsFailure)
         {
             return decided;
