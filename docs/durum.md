@@ -13,13 +13,12 @@ logo (`design/marka/`), kararlar belgesi, skill'ler (find-skills, security-audit
 - Ertelenenler: ana kasa bakiye=defter kontrolü, saklama/arşiv notu, `note` maskeleme, günlük kasa özetine (011) oyuncu hesabı/marker/kripto,
   web `gen:api` yenileme, tesis ayarı ekranı (tavan/eşik/kur/discount), demo rolleri + `docs/s-plus-ekranlar.md`.
 
-## Kaybolan iş (hâlâ yapılacak)
-- **Oyuncu kolu:** spec 020 geçmiş/host/konum araması, 021 belge yükleme, 022 doğrudan comp, 023 giriş kontrolü + `ICardReader`,
-  024 kısıtlamalar, 025 loyalty kuralları, 026 tercih kartı + doğum günü. Mobil: comp talep/onay ekranları kaldırılacaktı.
-- Salon (D) ve altyapı (izleme, tarama, anahtar yenileme, yedek, k6) yarımdı.
+- Oyuncu kolu 020–026 + denetim düzeltmeleri bitti (belge saklama, nakit comp → Finance kaydı, kural sürümü, gen:api yenilendi).
+  Açık: belge imha süreci (sonra), nakit comp fiilî ödemesi (spec 019'da), zamanlayıcılar (doğum günü, puan son kullanma), asgari yaş ayarı dört gözsüz.
+- Şu an çalışan (03.12): GamingFloor 027–029 (inspector el sonu, canlı chip, RFID adaptörü) + Finance 019 (nakit comp ödemesi, günlük özet, tutarlılık, tesis ayarı).
 
 ## Sıradaki işler (bu sırayla, tek ajan, Sonnet)
-1. (bitti: 015–018) → 2. oyuncu/comp/kısıtlama/giriş (020–026) → 3. inspector + canlı chip takibi + RFID adaptörü
+1. (bitti: 015–026) → 3. (çalışıyor) inspector + canlı chip takibi + RFID adaptörü
 → 4. salon (D) → 5. F&B → 6. muhasebe → 7. İK → 8. otel → 9. asistan → raporlar/NEXIO.
 
 ## Sahip kararları bekleyen (varsayılan yanında)
