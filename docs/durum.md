@@ -6,27 +6,32 @@ Yeni oturum önce bunu, sonra `CLAUDE.md` ve `docs/kararlar.md` bölüm 9a–9g'
 Biten ve gönderilen: tasarım dili + 14 web ekranı, mobil uygulama (salt görüntü), demo ortamı (spec 012), yatırımcı sunumu,
 logo (`design/marka/`), kararlar belgesi, skill'ler (find-skills, security-audit, unslop-anything, better-*).
 
-## Kaybolan iş (hiç gönderilmemişti; yeniden yapılacak)
-- **Kasa kolu:** spec 015 ana kasa, 016 kasiyer devri, 017 OYUNCU HESABI (nakit/plak/chip, buy-in, el sonucu, cash-out, discount, mutabakat),
-  018 marker + kripto kaydı. Denetçi bulguları `docs/para-kodu-kontrol-listesi.md` içinde.
+## Yapıldı (03.12.2026, dal `faz0/proje-paketi`, hepsi gönderildi)
+- Kod haritası `graphify-out/` (yalnız src).
+- Kasa kolu: spec 015 ana kasa, 016 kasiyer devri, 017 oyuncu hesabı, 018 marker + kripto. Finans + veri denetimi yapıldı, bulgular kapatıldı
+  (`docs/denetim/2026-12-03-*015-018.md`). **Teknik lider (para kodu) onayı bekliyor;** onaysız ana dala birleşmez.
+- Ertelenenler: ana kasa bakiye=defter kontrolü, saklama/arşiv notu, `note` maskeleme, günlük kasa özetine (011) oyuncu hesabı/marker/kripto,
+  web `gen:api` yenileme, tesis ayarı ekranı (tavan/eşik/kur/discount), demo rolleri + `docs/s-plus-ekranlar.md`.
+
+## Kaybolan iş (hâlâ yapılacak)
 - **Oyuncu kolu:** spec 020 geçmiş/host/konum araması, 021 belge yükleme, 022 doğrudan comp, 023 giriş kontrolü + `ICardReader`,
   024 kısıtlamalar, 025 loyalty kuralları, 026 tercih kartı + doğum günü. Mobil: comp talep/onay ekranları kaldırılacaktı.
 - Salon (D) ve altyapı (izleme, tarama, anahtar yenileme, yedek, k6) yarımdı.
 
 ## Sıradaki işler (bu sırayla, tek ajan, Sonnet)
-1. Oyuncu hesabı + kasa (015–018) → 2. oyuncu/comp/kısıtlama/giriş (020–026) → 3. inspector + canlı chip takibi + RFID adaptörü
+1. (bitti: 015–018) → 2. oyuncu/comp/kısıtlama/giriş (020–026) → 3. inspector + canlı chip takibi + RFID adaptörü
 → 4. salon (D) → 5. F&B → 6. muhasebe → 7. İK → 8. otel → 9. asistan → raporlar/NEXIO.
 
 ## Sahip kararları bekleyen (varsayılan yanında)
 - Discount tavanı %30, tesise göre ayarlanır mı? · tahsil edilemeyen marker silme (sonra)
+- **Yeni:** inspector el sonucuna dört göz istenir mi? (şimdilik yok; yalnız masa stoğu kontrolü + eşik üstü uyarı olayı)
 - Kısıtlı oyuncunun sonuç kaydı: engelli (gevşetilebilir) · casino kara listesi girişte: yalnız uyarı
 - Asgari yaş 21 (tesise göre 18/21) · host comp verebilir mi: evet (demo)
 - Comp tavanları ve onay eşikleri: ben varsayılan koyarım, sahibe gösteririm.
 Teknik lider sahiptir; para koduna onay ondan. RFID marka, NEXIO, vergi kuralları: sahip söyleyene kadar sorulmaz.
 
 ## Token tasarrufu ve hızlı bitirme (ince ayar; sahip önceliği)
-1. **İlk iş: kod haritası.** `graphify-out/` yok. Yeni oturumda önce `/graphify src --no-viz` (yalnız kod; ağaç ayrıştırma LLM harcamaz) çalıştır,
-   `graphify-out/GRAPH_REPORT.md` + `graph.json` repoya commit et. CLI kurulu değilse skill'in kurulum adımını izle; kurulamazsa sahibe söyle.
+1. **Kod haritası** `graphify-out/` hazır (03.12). Her ajan önce onu kullanır.
    Her ajan promptuna: "önce `graphify-out/GRAPH_REPORT.md`/`graphify query` ile yeri bul; yalnız dokunacağın dosyaları `offset/limit` ile oku; klasör tarama yok."
    Büyük iş bitince `/graphify . --update` ile haritayı yenile ve commit et.
 2. **Bağlam paketi:** her ajan promptu = hedef spec yolu + dokunacağı 3–6 dosya + 1 örnek dilim yolu + kontrol listesi yolu. Başka okuma yok.
