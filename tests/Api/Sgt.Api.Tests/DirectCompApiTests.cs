@@ -35,6 +35,34 @@ public sealed class DirectCompApiTests(ApiFactory api) : IClassFixture<ApiFactor
     }
 
     [Fact]
+    public async Task Cash_comp_becomes_a_pending_finance_payout_once_and_it_is_append_only()
+    {
+        var (host, _) = await Staff();
+        var player = await Register(host);
+        var cash = await Give(host, player, "Cash", 800m);
+        var food = await Give(host, player, "Food", 100m);
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+
+        long count = 0;
+        for (var i = 0; i < 60 && count == 0; i++)
+        {
+            await using var q = new NpgsqlCommand($"SELECT count(*) FROM finance.cash_comp_payouts WHERE comp_id = '{cash}' AND status = 'Pending' AND amount = 800 AND currency = 'TRY'", connection);
+            count = (long)(await q.ExecuteScalarAsync())!;
+            if (count == 0)
+            {
+                await Task.Delay(500);
+            }
+        }
+
+        await using var none = new NpgsqlCommand($"SELECT count(*) FROM finance.cash_comp_payouts WHERE comp_id = '{food}'", connection);
+        Assert.Equal(1, count);
+        Assert.Equal(0L, await none.ExecuteScalarAsync());
+        await AssertRejected(connection, "DELETE FROM finance.cash_comp_payouts");
+        await AssertRejected(connection, "UPDATE finance.cash_comp_payouts SET status = 'Pending'");
+    }
+
+    [Fact]
     public async Task Ceiling_and_idempotency_and_bad_input()
     {
         var (host, _) = await Staff();

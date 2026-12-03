@@ -90,6 +90,7 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
         ConfigureVault(modelBuilder);
         ConfigurePlayerAccounts(modelBuilder);
         ConfigureMarkersCrypto(modelBuilder);
+        ConfigureCashComps(modelBuilder);
 
         modelBuilder.Entity<ClosingCountRow>(e =>
         {

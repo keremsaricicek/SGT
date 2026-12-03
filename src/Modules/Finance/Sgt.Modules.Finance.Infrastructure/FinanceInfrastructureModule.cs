@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.Finance.Application.Cage;
+using Sgt.Modules.Finance.Application.CashComps;
 using Sgt.Modules.Finance.Application.Crypto;
 using Sgt.Modules.Finance.Application.Markers;
 using Sgt.Modules.Finance.Application.Ports;
@@ -10,6 +11,7 @@ using Sgt.Modules.Finance.Application.PlayerAccounts;
 using Sgt.Modules.Finance.Application.Treasury;
 using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.Finance.Infrastructure.Persistence;
+using Sgt.Modules.Loyalty.Contracts;
 
 namespace Sgt.Modules.Finance.Infrastructure;
 
@@ -83,6 +85,10 @@ public static class FinanceInfrastructureModule
         services.AddScoped<ICommandHandler<RequestCryptoPurchaseCommand, Guid>, RequestCryptoPurchaseHandler>();
         services.AddScoped<ICommandHandler<DecideCryptoPurchaseCommand>, DecideCryptoPurchaseHandler>();
         services.AddScoped<IQueryHandler<ListCryptoPurchasesQuery, CryptoPurchasePage>, ListCryptoPurchasesHandler>();
+        services.AddScoped<ICashCompPayoutRepository, CashCompPayoutRepository>();
+        services.AddScoped<IFinanceInbox, FinanceInbox>();
+        services.AddScoped<IIntegrationEventHandler<CashCompGrantedV1>, CashCompGrantedHandler>();
+        services.AddIntegrationEventType<CashCompGrantedV1>();
         services.AddIntegrationEventType<MarkerChangedV1>();
         services.AddIntegrationEventType<CryptoPurchaseChangedV1>();
         return services;
