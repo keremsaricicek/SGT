@@ -25,6 +25,23 @@ internal sealed class FakePlayers : IPlayerRepository
     public Task<Player?> FindByActiveCard(TenantId tenantId, CardNumber number, CancellationToken ct) =>
         Task.FromResult(_items.SingleOrDefault(p => p.TenantId == tenantId && p.ActiveCard?.Number == number));
 
+    public Task<IReadOnlyList<PlayerLight>> GetLight(TenantId tenantId, IReadOnlyCollection<Guid> playerIds, CancellationToken ct)
+    {
+        GetLightCalls++;
+        return Task.FromResult<IReadOnlyList<PlayerLight>>(_items
+            .Where(p => p.TenantId == tenantId && playerIds.Contains(p.Id.Value))
+            .Select(ToLight).ToList());
+    }
+
+    public Task<PlayerLight?> FindLightByActiveCard(TenantId tenantId, CardNumber number, CancellationToken ct) =>
+        Task.FromResult(_items.Where(p => p.TenantId == tenantId && p.ActiveCard?.Number == number).Select(ToLight).SingleOrDefault());
+
+    /// <summary>Hafif okuma çağrı sayısı (toplu okumanın tek çağrı olduğunu sınamak için).</summary>
+    public int GetLightCalls { get; private set; }
+
+    private static PlayerLight ToLight(Player p) =>
+        new(p.Id.Value, p.Number.Value, p.Restrictions.Select(r => new RestrictionLight(r.Type, r.Until, r.RemovedAt)).ToList());
+
     public Task<bool> CardInUse(TenantId tenantId, CardNumber number, CancellationToken ct) =>
         Task.FromResult(_items.Any(p => p.TenantId == tenantId && p.Cards.Any(c => c.Number == number)));
 

@@ -120,7 +120,8 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                     terminal = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     reason_code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                     correlation_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                    at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    currency = table.Column<string>(type: "character(3)", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -142,6 +143,19 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                 columns: new[] { "tenant_id", "code" },
                 unique: true);
 
+            // Günlük/aralık okumaları (kiracı, zaman); tablo başına el sonucu toplamı (HandResultSince) için (kiracı, masa, başlangıç).
+            migrationBuilder.CreateIndex(
+                name: "ix_chip_entries_tenant_id_at",
+                schema: "gaming_floor",
+                table: "chip_entries",
+                columns: new[] { "tenant_id", "at" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_ratings_tenant_id_table_id_started_at",
+                schema: "gaming_floor",
+                table: "ratings",
+                columns: new[] { "tenant_id", "table_id", "started_at" });
+
             migrationBuilder.CreateIndex(
                 name: "ix_chip_entries_rating_id",
                 schema: "gaming_floor",
@@ -156,6 +170,7 @@ ALTER TABLE gaming_floor.ratings ADD CONSTRAINT ck_ratings_chips CHECK (opening_
 ALTER TABLE gaming_floor.casino_terminals ADD CONSTRAINT ck_casino_terminals_code
     CHECK (code = upper(btrim(code)) AND char_length(code) BETWEEN 2 AND 100 AND code NOT LIKE 'IP:%');
 ALTER TABLE gaming_floor.casino_terminals ADD CONSTRAINT ck_casino_terminals_kind CHECK (kind IN ('Tablet', 'TablePc'));
+ALTER TABLE gaming_floor.chip_entries ADD CONSTRAINT ck_chip_entries_currency CHECK (currency IN ('TRY','EUR','GBP','USD'));
 ALTER TABLE gaming_floor.chip_entries ADD CONSTRAINT ck_chip_entries_kind CHECK (kind IN ('Hand', 'Adjustment'));
 ALTER TABLE gaming_floor.chip_entries ADD CONSTRAINT ck_chip_entries_amounts
     CHECK (((kind = 'Hand' AND bet > 0) OR (kind = 'Adjustment' AND bet = 0 AND chip_delta <> 0)) AND chips_after >= 0 AND total_bet_after >= 0 AND hand_number >= 0);
@@ -210,6 +225,11 @@ DROP TRIGGER IF EXISTS chip_entries_append_only ON gaming_floor.chip_entries;");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS gaming_floor.reject_chip_entry_mutation();");
             migrationBuilder.Sql("ALTER TABLE gaming_floor.ratings DROP CONSTRAINT IF EXISTS ck_ratings_seat, DROP CONSTRAINT IF EXISTS ck_ratings_chips;");
             migrationBuilder.Sql("ALTER TABLE gaming_floor.table_sessions DROP CONSTRAINT IF EXISTS ck_table_sessions_opening_stock;");
+
+            migrationBuilder.DropIndex(
+                name: "ix_ratings_tenant_id_table_id_started_at",
+                schema: "gaming_floor",
+                table: "ratings");
 
             migrationBuilder.DropIndex(
                 name: "ix_ratings_table_id_seat",

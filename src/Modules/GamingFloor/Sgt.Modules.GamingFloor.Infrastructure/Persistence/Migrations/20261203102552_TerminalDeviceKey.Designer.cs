@@ -144,6 +144,11 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("correlation_id");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
                     b.Property<int>("HandNumber")
                         .HasColumnType("integer")
                         .HasColumnName("hand_number");
@@ -184,6 +189,9 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RatingId")
                         .HasDatabaseName("ix_chip_entries_rating_id");
+
+                    b.HasIndex("TenantId", "At")
+                        .HasDatabaseName("ix_chip_entries_tenant_id_at");
 
                     b.ToTable("chip_entries", "gaming_floor");
                 });
@@ -485,6 +493,9 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "TableId")
                         .HasDatabaseName("ix_ratings_tenant_id_table_id")
                         .HasFilter("finished_at IS NULL");
+
+                    b.HasIndex("TenantId", "TableId", "StartedAt")
+                        .HasDatabaseName("ix_ratings_tenant_id_table_id_started_at");
 
                     b.ToTable("ratings", "gaming_floor");
                 });

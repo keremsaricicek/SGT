@@ -43,7 +43,9 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
         });
         var tableId = (await table.Content.ReadFromJsonAsync<IdResponse>())!.Id;
         await admin.PostAsJsonAsync($"/api/v1/floor/tables/{tableId}/open", new { reasonCode = "OPEN", openingStock = 100_000m });
-        var rating = await admin.PostAsJsonAsync("/api/v1/floor/ratings", new { tableId, playerId = player.PlayerId, seat = 4, openingChips = 5_000m, reasonCode = "RATE" });
+        var noDevice = await Send(admin, "/api/v1/floor/ratings", new { tableId, playerId = player.PlayerId, seat = 4, openingChips = 5_000m, reasonCode = "RATE" }, terminal, null);
+        Assert.Equal(HttpStatusCode.Forbidden, noDevice.StatusCode); // başlangıç chip'i cihaz kapısından geçer (F8)
+        var rating = await Send(admin, "/api/v1/floor/ratings", new { tableId, playerId = player.PlayerId, seat = 4, openingChips = 5_000m, reasonCode = "RATE" }, terminal, key);
         var ratingId = (await rating.Content.ReadFromJsonAsync<IdResponse>())!.Id;
         var requestId = Guid.NewGuid();
 
@@ -76,7 +78,9 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
         Assert.Equal(800m, seat.TotalWagered);
         Assert.Equal(2, seat.HandCount);
 
-        var finish = await admin.PostAsJsonAsync($"/api/v1/floor/ratings/{ratingId}/finish-from-hands", new { reasonCode = "RATE" });
+        var finishNoDevice = await Send(admin, $"/api/v1/floor/ratings/{ratingId}/finish-from-hands", new { reasonCode = "RATE" }, terminal, null);
+        Assert.Equal(HttpStatusCode.Forbidden, finishNoDevice.StatusCode);
+        var finish = await Send(admin, $"/api/v1/floor/ratings/{ratingId}/finish-from-hands", new { reasonCode = "RATE" }, terminal, key);
         var afterFinish = await Hand(admin, ratingId, Guid.NewGuid(), terminal, 300m, 10m, key);
         Assert.Equal(HttpStatusCode.NoContent, finish.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, afterFinish.StatusCode);
@@ -119,6 +123,18 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
         await Assert.ThrowsAnyAsync<Exception>(() => migrator.MigrateAsync("20261026102244_OutboxTenantScope"));
     }
 
+    private static Task<HttpResponseMessage> Send(HttpClient client, string url, object body, string terminal, string? key)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        message.Headers.Add("X-Terminal", terminal);
+        if (key is not null)
+        {
+            message.Headers.Add("X-Terminal-Key", key);
+        }
+
+        return client.SendAsync(message);
+    }
+
     private static Task<HttpResponseMessage> Hand(HttpClient client, Guid ratingId, Guid requestId, string terminal, decimal bet, decimal delta, string? key)
     {
         var message = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/floor/ratings/{ratingId}/hands")
@@ -148,8 +164,8 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
     }
 
     private static string Insert(Guid tenant, Guid rating, Guid request, string kind, decimal bet, decimal delta, decimal after) =>
-        $@"INSERT INTO gaming_floor.chip_entries (tenant_id, request_id, id, rating_id, kind, bet, chip_delta, chips_after, total_bet_after, hand_number, actor_id, terminal, reason_code, correlation_id, at)
-           VALUES ('{tenant}', '{request}', '{Guid.NewGuid()}', '{rating}', '{kind}', {bet}, {delta}, {after}, {bet}, 1, '{Guid.NewGuid()}', 'TAB', 'HAND', '{Guid.NewGuid()}', now())";
+        $@"INSERT INTO gaming_floor.chip_entries (tenant_id, request_id, id, rating_id, kind, bet, chip_delta, chips_after, total_bet_after, hand_number, actor_id, terminal, reason_code, correlation_id, at, currency)
+           VALUES ('{tenant}', '{request}', '{Guid.NewGuid()}', '{rating}', '{kind}', {bet}, {delta}, {after}, {bet}, 1, '{Guid.NewGuid()}', 'TAB', 'HAND', '{Guid.NewGuid()}', now(), 'TRY')";
 
     private async Task Execute(string sql)
     {

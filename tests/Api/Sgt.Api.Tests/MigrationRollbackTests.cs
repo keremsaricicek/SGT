@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sgt.Modules.CasinoPlayer.Infrastructure.Persistence;
 using Sgt.Modules.Finance.Infrastructure.Persistence;
+using Sgt.Modules.GamingFloor.Infrastructure.Persistence;
 using Sgt.Modules.Loyalty.Infrastructure.Persistence;
 
 namespace Sgt.Api.Tests;
@@ -24,6 +25,27 @@ public sealed class MigrationRollbackTests(ApiFactory api) : IClassFixture<ApiFa
     {
         await RoundTrip<FinanceDbContext>("20261203040709_AddMarkersAndCrypto");
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'finance' AND table_name = 'cash_comp_payouts'"));
+    }
+
+    [Fact]
+    public async Task Finance_all_unmerged_migrations_roll_back_to_the_merged_baseline_and_forward_with_the_new_objects()
+    {
+        await RoundTrip<FinanceDbContext>("20261026102237_OutboxTenantScope");
+
+        Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'finance' AND indexname = 'ix_player_account_transactions_tenant_id_decided_at'"));
+        Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'finance' AND indexname = 'ix_vault_ledger_entries_tenant_id_instrument_currency' AND indexdef LIKE '%INCLUDE (amount)%'"));
+        Assert.Equal(2L, await Scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'finance' AND table_name = 'rejected_hand_results' AND column_name IN ('status', 'kind')"));
+        Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_constraint WHERE conname = 'ck_cash_comp_payouts_amount' AND pg_get_constraintdef(oid) LIKE '%round%'"));
+        Assert.Equal(2L, await Scalar("SELECT count(*) FROM pg_constraint WHERE conname IN ('ck_facility_setting_versions_bounds', 'ck_facility_setting_proposals_bounds')"));
+    }
+
+    [Fact]
+    public async Task GamingFloor_inspector_migrations_roll_back_and_forward_with_currency_and_indexes()
+    {
+        await RoundTrip<FloorDbContext>("20261026102244_OutboxTenantScope");
+
+        Assert.Equal(1L, await Scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'gaming_floor' AND table_name = 'chip_entries' AND column_name = 'currency'"));
+        Assert.Equal(2L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'gaming_floor' AND indexname IN ('ix_chip_entries_tenant_id_at', 'ix_ratings_tenant_id_table_id_started_at')"));
     }
 
     [Fact]

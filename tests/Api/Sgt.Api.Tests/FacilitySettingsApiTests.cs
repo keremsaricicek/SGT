@@ -177,7 +177,10 @@ public sealed class FacilitySettingsApiTests(ApiFactory api) : IClassFixture<Api
     private async Task Deliver(PlayerChipsChangedV1 e)
     {
         await using var scope = api.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IIntegrationEventHandler<PlayerChipsChangedV1>>().Handle(e, default);
+        foreach (var handler in scope.ServiceProvider.GetServices<IIntegrationEventHandler<PlayerChipsChangedV1>>()) // el sonucu ve chip getirme tüketicileri
+        {
+            await handler.Handle(e, default);
+        }
     }
 
     private static PlayerChipsChangedV1 Event(Guid player, decimal delta) => new(

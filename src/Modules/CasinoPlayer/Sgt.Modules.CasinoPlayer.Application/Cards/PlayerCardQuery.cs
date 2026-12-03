@@ -5,7 +5,7 @@ using Sgt.Modules.CasinoPlayer.Domain;
 
 namespace Sgt.Modules.CasinoPlayer.Application.Cards;
 
-/// <summary>Kart UID'sinden oyuncuyu çözer (Spec 023). Kart değeri hata/log metnine girmez.</summary>
+/// <summary>Kart UID'sinden oyuncuyu çözer (Spec 023); hafif okuma, oyuncu aggregate'i yüklenmez. Kart değeri hata/log metnine girmez.</summary>
 public sealed class PlayerCardQuery(IPlayerRepository players, IClock clock) : IPlayerCardQuery
 {
     public async Task<PlayerCardMatchDto?> FindByCard(TenantId tenantId, string cardUid, CancellationToken ct)
@@ -16,9 +16,9 @@ public sealed class PlayerCardQuery(IPlayerRepository players, IClock clock) : I
             return null;
         }
 
-        var player = await players.FindByActiveCard(tenantId, number.Value, ct);
+        var player = await players.FindLightByActiveCard(tenantId, number.Value, ct);
         return player is null
             ? null
-            : new PlayerCardMatchDto(player.Id.Value, player.Number.Value, player.IsRestricted(clock.UtcNow));
+            : new PlayerCardMatchDto(player.Id, player.Number, player.IsRestricted(clock.UtcNow));
     }
 }

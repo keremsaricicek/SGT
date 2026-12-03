@@ -32,6 +32,24 @@ public sealed class RestrictionTests
     }
 
     [Fact]
+    public async Task Statuses_of_many_players_are_read_in_one_light_query_and_missing_players_are_omitted()
+    {
+        var a = await Register("K9");
+        var b = await Register("K10");
+        await Add(b, RestrictionType.Banned);
+        var before = _players.GetLightCalls;
+
+        var query = new PlayerStatusQuery(_players, _clock);
+        var statuses = await query.GetStatuses(PlayerTests.Tenant, [a.Value, b.Value, Guid.NewGuid(), a.Value], default);
+
+        Assert.Equal(before + 1, _players.GetLightCalls);
+        Assert.Equal(2, statuses.Count);
+        Assert.False(statuses[a.Value].IsRestricted);
+        Assert.True(statuses[b.Value].IsRestricted);
+        Assert.Empty(await query.GetStatuses(PlayerTests.Tenant, [], default));
+    }
+
+    [Fact]
     public async Task KK3_status_without_restrictions_is_clean()
     {
         var id = await Register("K2");

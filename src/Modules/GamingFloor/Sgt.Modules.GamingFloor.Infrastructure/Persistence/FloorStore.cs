@@ -52,11 +52,11 @@ internal static class FloorMapping
         r.KeyHash = t.KeyHash;
     }
 
-    public static ChipEntryRow ToRow(TenantId tenantId, ChipEntry e) => new()
+    public static ChipEntryRow ToRow(TenantId tenantId, string currency, ChipEntry e) => new()
     {
         TenantId = tenantId.Value, RequestId = e.RequestId, Id = e.Id, RatingId = e.RatingId, Kind = e.Kind.ToString(), Bet = e.Bet,
         ChipDelta = e.ChipDelta, ChipsAfter = e.ChipsAfter, TotalBetAfter = e.TotalBetAfter, HandNumber = e.HandNumber,
-        ActorId = e.Audit.Actor.Value, Terminal = e.Audit.Terminal, ReasonCode = e.Audit.Reason.Value, CorrelationId = e.Audit.CorrelationId, At = e.At,
+        ActorId = e.Audit.Actor.Value, Terminal = e.Audit.Terminal, ReasonCode = e.Audit.Reason.Value, CorrelationId = e.Audit.CorrelationId, At = e.At, Currency = currency,
     };
 
     public static ChipEntry ToDomain(ChipEntryRow r) => new(
@@ -264,7 +264,7 @@ internal sealed class FloorUnitOfWork(FloorDbContext db, TrackedFloor tracked, I
             Publish(rating.TenantId, rating.PendingChanges, rating);
             foreach (var entry in rating.PendingEntries)
             {
-                db.ChipEntries.Add(FloorMapping.ToRow(rating.TenantId, entry));
+                db.ChipEntries.Add(FloorMapping.ToRow(rating.TenantId, rating.Currency, entry));
                 db.Set<OutboxMessage>().Add(serializer.ToOutbox(FloorMapping.ToEvent(rating, entry)));
             }
         }

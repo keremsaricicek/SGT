@@ -38,15 +38,21 @@ public sealed class RecordChipAdjustmentHandler(DeviceGate gate, ITableRepositor
     }
 }
 
-public sealed record FinishRatingFromHandsCommand(TenantId TenantId, Guid RatingId, AuditContext Audit);
+public sealed record FinishRatingFromHandsCommand(TenantId TenantId, Guid RatingId, AuditContext Audit, string? DeviceKey = null);
 
-/// <summary>Rating'i el kayıtlarından bitirir: ortalama bahis, sonuç ve süre sistemce hesaplanır (Spec 027 KK6).</summary>
-public sealed class FinishRatingFromHandsHandler(ITableRepository tables, IRatingRepository ratings, IFloorUnitOfWork unitOfWork, IClock clock)
+/// <summary>Rating'i el kayıtlarından bitirir: ortalama bahis, sonuç ve süre sistemce hesaplanır (Spec 027 KK6). Kayıtlı cihazdan, cihaz sırrıyla (DeviceGate).</summary>
+public sealed class FinishRatingFromHandsHandler(DeviceGate gate, ITableRepository tables, IRatingRepository ratings, IFloorUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<FinishRatingFromHandsCommand>
 {
     public async Task<Result> Handle(FinishRatingFromHandsCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        var device = await gate.Ensure(command.TenantId, command.Audit, command.DeviceKey, ct);
+        if (device.IsFailure)
+        {
+            return device.Error;
+        }
+
         var rating = await ratings.Get(command.TenantId, command.RatingId, ct);
         var table = rating is null ? null : await tables.Get(command.TenantId, rating.TableId, ct);
         if (rating is null || table is null)

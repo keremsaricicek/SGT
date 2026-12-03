@@ -84,8 +84,22 @@ internal static class FloorFakes
 
         public Dictionary<string, Guid> Cards { get; } = [];
 
-        public Task<PlayerStatusDto?> GetStatus(TenantId tenantId, Guid playerId, CancellationToken ct) =>
-            Task.FromResult<PlayerStatusDto?>(new PlayerStatusDto(playerId, "P000001", Restricted));
+        /// <summary>Tek tek GetStatus çağrıları (N+1'i sınamak için); toplu okuma bunu artırmaz.</summary>
+        public int SingleCalls { get; private set; }
+
+        public int BatchCalls { get; private set; }
+
+        public Task<PlayerStatusDto?> GetStatus(TenantId tenantId, Guid playerId, CancellationToken ct)
+        {
+            SingleCalls++;
+            return Task.FromResult<PlayerStatusDto?>(new PlayerStatusDto(playerId, "P000001", Restricted));
+        }
+
+        public Task<IReadOnlyDictionary<Guid, PlayerStatusDto>> GetStatuses(TenantId tenantId, IReadOnlyCollection<Guid> playerIds, CancellationToken ct)
+        {
+            BatchCalls++;
+            return Task.FromResult<IReadOnlyDictionary<Guid, PlayerStatusDto>>(playerIds.Distinct().ToDictionary(id => id, id => new PlayerStatusDto(id, "P000001", Restricted)));
+        }
 
         public Task<Guid?> FindPlayerByCard(TenantId tenantId, string cardUid, CancellationToken ct) =>
             Task.FromResult<Guid?>(Cards.TryGetValue(cardUid, out var id) ? id : null);

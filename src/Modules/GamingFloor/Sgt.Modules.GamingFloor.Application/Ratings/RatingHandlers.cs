@@ -7,7 +7,30 @@ using Sgt.Modules.GamingFloor.Domain;
 namespace Sgt.Modules.GamingFloor.Application.Ratings;
 
 /// <summary>Seat (1-12) ve OpeningChips isteğe bağlıdır (Spec 027 KK7).</summary>
-public sealed record StartRatingCommand(TenantId TenantId, Guid TableId, Guid PlayerId, AuditContext Audit, int? Seat = null, decimal OpeningChips = 0m);
+public sealed record StartRatingCommand(
+    TenantId TenantId, Guid TableId, Guid PlayerId, AuditContext Audit, int? Seat = null, decimal OpeningChips = 0m, string? DeviceKey = null);
+
+/// <summary>
+/// Başlangıç chip'i (OpeningChips) sıfırdan büyükse değer bildirir: yalnız kayıtlı cihazdan, cihaz sırrıyla (DeviceGate, Finans denetimi F8) başlatılabilir.
+/// Chip'siz başlatma (masa başı oturtma) cihaz kapısına takılmaz.
+/// </summary>
+public sealed class DeviceGatedStartRatingHandler(Devices.DeviceGate gate, StartRatingHandler inner) : ICommandHandler<StartRatingCommand, Guid>
+{
+    public async Task<Result<Guid>> Handle(StartRatingCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.OpeningChips > 0m)
+        {
+            var device = await gate.Ensure(command.TenantId, command.Audit, command.DeviceKey, ct);
+            if (device.IsFailure)
+            {
+                return device.Error;
+            }
+        }
+
+        return await inner.Handle(command, ct);
+    }
+}
 
 /// <summary>Rating başlatır (Spec 007 KK3).</summary>
 public sealed class StartRatingHandler(
@@ -142,13 +165,8 @@ public sealed class ListRunningRatingsHandler(IRatingRepository ratings, IPlayer
     public async Task<IReadOnlyList<RunningRatingView>> Handle(ListRunningRatingsQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var views = new List<RunningRatingView>();
-        foreach (var r in await ratings.Running(query.TenantId, query.TableId, ct))
-        {
-            var player = await players.GetStatus(query.TenantId, r.PlayerId, ct);
-            views.Add(new RunningRatingView(r.Id, r.PlayerId, player?.PlayerNumber, r.TableId, r.TableCode, r.StartedAt));
-        }
-
-        return views;
+        var running = await ratings.Running(query.TenantId, query.TableId, ct);
+        var statuses = await players.GetStatuses(query.TenantId, running.Select(r => r.PlayerId).ToList(), ct);
+        return running.Select(r => new RunningRatingView(r.Id, r.PlayerId, statuses.GetValueOrDefault(r.PlayerId)?.PlayerNumber, r.TableId, r.TableCode, r.StartedAt)).ToList();
     }
 }

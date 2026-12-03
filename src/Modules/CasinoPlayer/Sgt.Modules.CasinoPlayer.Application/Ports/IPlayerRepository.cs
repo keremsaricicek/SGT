@@ -18,6 +18,14 @@ public interface IPlayerRepository
     /// <summary>Aktif (iptal edilmemiş) kartın sahibi; yoksa null.</summary>
     Task<Player?> FindByActiveCard(TenantId tenantId, CardNumber number, CancellationToken ct);
 
+    /// <summary>
+    /// Hafif okuma (durum ve kart çözümü için): yalnız kimlik, numara ve kısıtlar; belge, kart, şifreli alan çözümü ve satır izleme yoktur. Olmayanlar dönmez.
+    /// </summary>
+    Task<IReadOnlyList<PlayerLight>> GetLight(TenantId tenantId, IReadOnlyCollection<Guid> playerIds, CancellationToken ct);
+
+    /// <summary>Aktif kartın sahibi, hafif okumayla; yoksa null.</summary>
+    Task<PlayerLight?> FindLightByActiveCard(TenantId tenantId, CardNumber number, CancellationToken ct);
+
     Task<bool> CardInUse(TenantId tenantId, CardNumber number, CancellationToken ct);
 
     /// <summary>Oyuncu no, kart no, belge no (tam) veya ad/soyad başlangıcı (KK5).</summary>

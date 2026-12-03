@@ -52,7 +52,8 @@ public static class GamingFloorInfrastructureModule
         services.AddScoped<ICommandHandler<DefineTableCommand, Guid>, DefineTableHandler>();
         services.AddScoped<OpenTableSessionHandler>();
         services.AddScoped<CloseTableSessionHandler>();
-        services.AddScoped<ICommandHandler<StartRatingCommand, Guid>, StartRatingHandler>();
+        services.AddScoped<StartRatingHandler>();
+        services.AddScoped<ICommandHandler<StartRatingCommand, Guid>, DeviceGatedStartRatingHandler>();
         services.AddScoped<ICommandHandler<FinishRatingCommand>, FinishRatingHandler>();
         services.AddScoped<ICommandHandler<CorrectRatingCommand>, CorrectRatingHandler>();
         services.AddScoped<IQueryHandler<ListRunningRatingsQuery, IReadOnlyList<RunningRatingView>>, ListRunningRatingsHandler>();

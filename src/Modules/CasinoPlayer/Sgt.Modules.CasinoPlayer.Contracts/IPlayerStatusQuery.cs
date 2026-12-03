@@ -14,6 +14,24 @@ public interface IPlayerStatusQuery
 {
     /// <summary>Oyuncu yoksa null.</summary>
     Task<PlayerStatusDto?> GetStatus(TenantId tenantId, Guid playerId, CancellationToken ct);
+
+    /// <summary>
+    /// Birçok oyuncunun durumu tek okumada (N+1 yok); olmayanlar sonuçta yer almaz. Varsayılan gerçekleme tek tek sorar; asıl gerçekleme tek sorgu yapar.
+    /// </summary>
+    async Task<IReadOnlyDictionary<Guid, PlayerStatusDto>> GetStatuses(TenantId tenantId, IReadOnlyCollection<Guid> playerIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(playerIds);
+        var result = new Dictionary<Guid, PlayerStatusDto>();
+        foreach (var id in playerIds.Distinct())
+        {
+            if (await GetStatus(tenantId, id, ct) is { } status)
+            {
+                result[id] = status;
+            }
+        }
+
+        return result;
+    }
 }
 
 /// <summary>Oyuncu üzerinde bir işlem yapıldı. Özet yalnızca oyuncu numarası içerir (KK11).</summary>

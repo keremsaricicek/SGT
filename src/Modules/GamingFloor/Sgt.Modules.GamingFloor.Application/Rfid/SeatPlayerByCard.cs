@@ -33,6 +33,6 @@ public sealed class SeatPlayerByCardHandler(
             return FloorErrors.CardNotRecognized;
         }
 
-        return await start.Handle(new StartRatingCommand(command.TenantId, command.TableId, playerId.Value, command.Audit, command.Seat, command.OpeningChips), ct);
+        return await start.Handle(new StartRatingCommand(command.TenantId, command.TableId, playerId.Value, command.Audit, command.Seat, command.OpeningChips, command.DeviceKey), ct);
     }
 }

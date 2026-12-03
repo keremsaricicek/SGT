@@ -64,6 +64,26 @@ internal sealed class PlayerRepository(PlayerDbContext db, PlayerMapping mapping
         return playerId is { } id ? await Get(tenantId, new PlayerId(id), ct) : null;
     }
 
+    public async Task<IReadOnlyList<PlayerLight>> GetLight(TenantId tenantId, IReadOnlyCollection<Guid> playerIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(playerIds);
+        var rows = await db.Players.AsNoTracking()
+            .Where(p => p.TenantId == tenantId.Value && playerIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Number, Restrictions = p.Restrictions.Select(r => new { r.Type, r.Until, r.RemovedAt }).ToList() })
+            .ToListAsync(ct);
+        return rows.Select(p => new PlayerLight(
+            p.Id, p.Number, p.Restrictions.Select(r => new RestrictionLight(Enum.Parse<RestrictionType>(r.Type), r.Until, r.RemovedAt)).ToList())).ToList();
+    }
+
+    public async Task<PlayerLight?> FindLightByActiveCard(TenantId tenantId, CardNumber number, CancellationToken ct)
+    {
+        var playerId = await db.Cards
+            .Where(c => c.TenantId == tenantId.Value && c.Number == number.Value && c.CancelledAt == null)
+            .Select(c => (Guid?)c.PlayerId)
+            .SingleOrDefaultAsync(ct);
+        return playerId is { } id ? (await GetLight(tenantId, [id], ct)).SingleOrDefault() : null;
+    }
+
     public Task<bool> CardInUse(TenantId tenantId, CardNumber number, CancellationToken ct) =>
         db.Cards.AnyAsync(c => c.TenantId == tenantId.Value && c.Number == number.Value, ct);
 

@@ -166,8 +166,8 @@ public sealed class InspectorTests
         await Hand(ratingId, Guid.NewGuid(), 150m, -25m);
         _clock.UtcNow = T0.AddHours(2);
 
-        var result = await new FinishRatingFromHandsHandler(_tables, _ratings, _unitOfWork, _clock)
-            .Handle(new FinishRatingFromHandsCommand(Tenant, ratingId, Audit()), default);
+        var result = await new FinishRatingFromHandsHandler(Gate, _tables, _ratings, _unitOfWork, _clock)
+            .Handle(new FinishRatingFromHandsCommand(Tenant, ratingId, Audit(), KeyOf("TAB-01")), default);
 
         Assert.True(result.IsSuccess);
         var rating = _ratings.Items.Single();
@@ -181,11 +181,36 @@ public sealed class InspectorTests
     public async Task KK6_finish_from_hands_without_hands_fails()
     {
         var (_, ratingId) = await Seated(opening: 100m);
+        await Register("TAB-01");
 
-        var result = await new FinishRatingFromHandsHandler(_tables, _ratings, _unitOfWork, _clock)
-            .Handle(new FinishRatingFromHandsCommand(Tenant, ratingId, Audit()), default);
+        var result = await new FinishRatingFromHandsHandler(Gate, _tables, _ratings, _unitOfWork, _clock)
+            .Handle(new FinishRatingFromHandsCommand(Tenant, ratingId, Audit(), KeyOf("TAB-01")), default);
 
         Assert.Equal(FloorErrors.NoHandsRecorded, result.Error);
+    }
+
+    [Fact]
+    public async Task Finish_from_hands_and_starting_with_opening_chips_need_a_registered_device_but_chipless_start_does_not()
+    {
+        var (tableId, ratingId) = await Seated(opening: 100m);
+        await Register("TAB-01");
+        await Hand(ratingId, Guid.NewGuid(), 100m, 100m);
+
+        var unregistered = await new FinishRatingFromHandsHandler(Gate, _tables, _ratings, _unitOfWork, _clock)
+            .Handle(new FinishRatingFromHandsCommand(Tenant, ratingId, Audit("PC-9")), default);
+        var wrongKey = await new FinishRatingFromHandsHandler(Gate, _tables, _ratings, _unitOfWork, _clock)
+            .Handle(new FinishRatingFromHandsCommand(Tenant, ratingId, Audit(), "wrong"), default);
+        Assert.Equal(FloorErrors.DeviceNotRegistered, unregistered.Error);
+        Assert.Equal(FloorErrors.DeviceNotRegistered, wrongKey.Error);
+        Assert.True(_ratings.Items.First().IsRunning);
+
+        var gated = new DeviceGatedStartRatingHandler(Gate, new StartRatingHandler(_tables, _ratings, _players, _unitOfWork, _clock));
+        var chips = await gated.Handle(new StartRatingCommand(Tenant, tableId, Guid.NewGuid(), Audit("PC-9"), 5, 500m), default);
+        var chipless = await gated.Handle(new StartRatingCommand(Tenant, tableId, Guid.NewGuid(), Audit("PC-9"), 6, 0m), default);
+        var withKey = await gated.Handle(new StartRatingCommand(Tenant, tableId, Guid.NewGuid(), Audit(), 7, 500m, KeyOf("TAB-01")), default);
+        Assert.Equal(FloorErrors.DeviceNotRegistered, chips.Error);
+        Assert.True(chipless.IsSuccess);
+        Assert.True(withKey.IsSuccess);
     }
 
     [Fact]
@@ -234,6 +259,25 @@ public sealed class InspectorTests
         Assert.Equal(1_250m, seat.ChipsInFront);
         Assert.Equal(300m, seat.TotalWagered);
         Assert.Equal(2, seat.HandCount);
+    }
+
+    [Fact]
+    public async Task Live_view_and_running_list_read_player_statuses_in_one_batch_not_per_seat()
+    {
+        var tableId = await OpenTable("BJ-23");
+        foreach (var seat in new[] { 1, 2, 3, 4, 5 })
+        {
+            await Start(tableId, Guid.NewGuid(), seat, 100m);
+        }
+
+        var view = (await new GetTableChipsHandler(_tables, _ratings, _players).Handle(new GetTableChipsQuery(Tenant, tableId), default))!;
+        var running = await new ListRunningRatingsHandler(_ratings, _players).Handle(new ListRunningRatingsQuery(Tenant, tableId), default);
+
+        Assert.Equal(5, view.Players.Count);
+        Assert.All(view.Players, p => Assert.Equal("P000001", p.PlayerNumber));
+        Assert.Equal(5, running.Count);
+        Assert.Equal(2, _players.BatchCalls);
+        Assert.Equal(0, _players.SingleCalls - 5); // yalnız Start içindeki 5 tek okuma
     }
 
     [Fact]

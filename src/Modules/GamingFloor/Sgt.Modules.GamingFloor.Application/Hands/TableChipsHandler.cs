@@ -29,12 +29,10 @@ public sealed class GetTableChipsHandler(ITableRepository tables, IRatingReposit
         }
 
         var session = table.OpenSession;
-        var seats = new List<SeatChipsView>();
-        foreach (var r in (await ratings.Running(query.TenantId, table.Id, ct)).OrderBy(r => r.Seat ?? int.MaxValue).ThenBy(r => r.StartedAt))
-        {
-            var player = await players.GetStatus(query.TenantId, r.PlayerId, ct);
-            seats.Add(new SeatChipsView(r.Id, r.Seat, r.PlayerId, player?.PlayerNumber, r.OpeningChips, r.ChipsInFront, r.TotalBet, r.HandCount, r.StartedAt, r.LastEntryAt));
-        }
+        var running = (await ratings.Running(query.TenantId, table.Id, ct)).OrderBy(r => r.Seat ?? int.MaxValue).ThenBy(r => r.StartedAt).ToList();
+        var statuses = await players.GetStatuses(query.TenantId, running.Select(r => r.PlayerId).ToList(), ct); // koltuk başına değil, tek okuma
+        var seats = running.Select(r => new SeatChipsView(
+            r.Id, r.Seat, r.PlayerId, statuses.GetValueOrDefault(r.PlayerId)?.PlayerNumber, r.OpeningChips, r.ChipsInFront, r.TotalBet, r.HandCount, r.StartedAt, r.LastEntryAt)).ToList();
 
         var houseResult = session is null ? 0m : -await ratings.HandResultSince(query.TenantId, table.Id, session.OpenedAt, ct);
         return new TableChipsView(table.Id, table.Code, table.Currency, table.IsOpen, session?.OpeningStock ?? 0m, houseResult, seats);

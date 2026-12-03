@@ -82,9 +82,9 @@ public static class GamingFloorEndpoints
             .RequirePermission("live.table_session:close")
             .ProducesNoContentCommand();
 
-        api.MapPost("/ratings", async (StartRatingRequest body, IRequestContext request, ICommandHandler<StartRatingCommand, Guid> handler, CancellationToken ct) =>
+        api.MapPost("/ratings", async (StartRatingRequest body, [FromHeader(Name = DeviceKeyHeader)] string? deviceKey, IRequestContext request, ICommandHandler<StartRatingCommand, Guid> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new StartRatingCommand(request.TenantId, body.TableId, body.PlayerId, audit, body.Seat, body.OpeningChips ?? 0m), ct))
+                (await handler.Handle(new StartRatingCommand(request.TenantId, body.TableId, body.PlayerId, audit, body.Seat, body.OpeningChips ?? 0m, deviceKey), ct))
                 .ToHttp(id => Results.Created($"/api/v1/floor/ratings/{id}", new CreatedId(id)))))
             .RequirePermission("live.rating:start")
             .ProducesCreatedCommand();
@@ -110,9 +110,9 @@ public static class GamingFloorEndpoints
             .Produces<HandRecordedView>(StatusCodes.Status200OK)
             .ProducesCommandProblems();
 
-        api.MapPost("/ratings/{ratingId:guid}/finish-from-hands", async (Guid ratingId, FloorReasonRequest body, IRequestContext request, ICommandHandler<FinishRatingFromHandsCommand> handler, CancellationToken ct) =>
+        api.MapPost("/ratings/{ratingId:guid}/finish-from-hands", async (Guid ratingId, FloorReasonRequest body, [FromHeader(Name = DeviceKeyHeader)] string? deviceKey, IRequestContext request, ICommandHandler<FinishRatingFromHandsCommand> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new FinishRatingFromHandsCommand(request.TenantId, ratingId, audit), ct)).ToHttp()))
+                (await handler.Handle(new FinishRatingFromHandsCommand(request.TenantId, ratingId, audit, deviceKey), ct)).ToHttp()))
             .RequirePermission("live.rating:finish")
             .ProducesNoContentCommand();
 

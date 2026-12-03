@@ -66,6 +66,7 @@ public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : D
             e.Property(r => r.TotalBet).HasPrecision(18, 2);
             e.Property(r => r.HandResult).HasPrecision(18, 2);
             e.HasIndex(r => new { r.TableId, r.Seat }).IsUnique().HasFilter("finished_at IS NULL AND seat IS NOT NULL");
+            e.HasIndex(r => new { r.TenantId, r.TableId, r.StartedAt }); // masa oturumundan beri el sonucu toplamı (HandResultSince)
             e.Property(r => r.Version).IsRowVersion();
             e.HasMany(r => r.Corrections).WithOne().HasForeignKey(c => c.RatingId);
         });
@@ -88,7 +89,9 @@ public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : D
             e.ToTable("chip_entries");
             e.HasKey(c => new { c.TenantId, c.RequestId });
             e.HasIndex(c => c.RatingId);
+            e.HasIndex(c => new { c.TenantId, c.At }); // günlük/aralık okuması
             e.Property(c => c.Kind).HasMaxLength(20);
+            e.Property(c => c.Currency).HasColumnType("character(3)"); // rating'in para birimi (bu satırı okuyan para birimini rating'e bağlamadan görsün)
             e.Property(c => c.Bet).HasPrecision(18, 2);
             e.Property(c => c.ChipDelta).HasPrecision(18, 2);
             e.Property(c => c.ChipsAfter).HasPrecision(18, 2);
@@ -390,4 +393,6 @@ internal sealed class ChipEntryRow
     public Guid CorrelationId { get; set; }
 
     public DateTimeOffset At { get; set; }
+
+    public string Currency { get; set; } = string.Empty;
 }
