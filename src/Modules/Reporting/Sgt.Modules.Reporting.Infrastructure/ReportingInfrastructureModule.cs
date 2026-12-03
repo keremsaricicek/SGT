@@ -27,7 +27,7 @@ public static class ReportingInfrastructureModule
         services.AddIntegrationEventType<ManagementAlertRaisedV1>();
 
         services.AddSingleton<ReportCache>();
-        services.AddScoped<ILiveFloorSource, UnavailableLiveFloorSource>();
+        services.AddScoped<ILiveFloorSource, GamingFloorLiveSource>();
         services.AddScoped<ITargetRepository, TargetRepository>();
         services.AddScoped<IReportingOutbox, ReportingOutbox>();
         services.AddScoped<IReportingUnitOfWork, ReportingUnitOfWork>();

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.GamingFloor.Contracts;
 using Sgt.Modules.Reporting.Application.Ports;
 using Sgt.Modules.Reporting.Domain;
 
@@ -114,10 +115,28 @@ internal sealed class ReportingUnitOfWork(ReportingDbContext db) : IReportingUni
     }
 }
 
-/// <summary>Salon anlık verisini sağlayan modül sözleşmesi henüz yok: boş döner, ekran "salon verisi yok" gösterir (Spec 030 KK4).</summary>
-internal sealed class UnavailableLiveFloorSource : ILiveFloorSource
+/// <summary>Salon anlık görüntüsünü GamingFloor Contracts sorgusundan kurar (Spec 030 KK4); masalar sayfa sayfa okunur.</summary>
+internal sealed class GamingFloorLiveSource(ILiveFloorQuery query) : ILiveFloorSource
 {
-    public Task<LiveFloorSnapshot?> Snapshot(TenantId tenantId, CancellationToken ct) => Task.FromResult<LiveFloorSnapshot?>(null);
+    private const int PageSize = 200;
+    private const int MaxTables = 1000;
+
+    public async Task<LiveFloorSnapshot?> Snapshot(TenantId tenantId, CancellationToken ct)
+    {
+        var tables = new List<LiveTableState>();
+        for (var page = 1; tables.Count < MaxTables; page++)
+        {
+            var result = await query.OpenTables(tenantId, page, PageSize, ct);
+            tables.AddRange(result.Items.Select(t => new LiveTableState(t.TableCode, t.Currency, t.Seats, t.Players, t.ChipsInFront, t.PlayedAmount)));
+            if (result.Items.Count == 0 || tables.Count >= result.Total)
+            {
+                break;
+            }
+        }
+
+        var slots = await query.Slots(tenantId, ct);
+        return new LiveFloorSnapshot(tables, slots.Total, slots.Playing, slots.Idle, slots.Offline);
+    }
 }
 
 internal sealed class DesignTimeFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<ReportingDbContext>

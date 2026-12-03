@@ -44,6 +44,7 @@ public static class GamingFloorInfrastructureModule
         services.TryAddSingleton<DeviceFailureTracker>();
         services.AddScoped<IPlayerLocationQuery, PlayerLocationQuery>();
         services.AddScoped<IDailyFloorQuery, DailyFloorQuery>();
+        services.AddScoped<ILiveFloorQuery, LiveFloorQuery>();
         services.AddScoped<ISlotMachineRepository, SlotMachineRepository>();
         services.AddScoped<IFloorEvents, FloorEvents>();
         services.AddScoped<IFloorInbox, FloorInbox>();

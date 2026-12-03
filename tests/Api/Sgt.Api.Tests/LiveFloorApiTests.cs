@@ -26,7 +26,7 @@ public sealed class LiveFloorApiTests(ApiFactory api) : IClassFixture<ApiFactory
 
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, badPage.StatusCode);
-        Assert.False(view!.FloorAvailable); // salon verisini sağlayan modül sözleşmesi henüz yok
+        Assert.True(view!.FloorAvailable);
         Assert.False(view.IsStale);
         Assert.True(view.UpdatedAt > DateTimeOffset.UtcNow.AddMinutes(-1));
     }
