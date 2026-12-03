@@ -619,6 +619,173 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.FacilitySettingProposalRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BaseVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("base_version");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("document");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("RequestCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_correlation_id");
+
+                    b.Property<string>("RequestReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("request_reason_code");
+
+                    b.Property<string>("RequestTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("request_terminal");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<int?>("ResultVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("result_version");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("scope");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_facility_setting_proposals");
+
+                    b.HasIndex("TenantId", "RequestedAt", "Id")
+                        .HasDatabaseName("ix_facility_setting_proposals_tenant_id_requested_at_id");
+
+                    b.HasIndex("TenantId", "Scope", "Status")
+                        .HasDatabaseName("ix_facility_setting_proposals_tenant_id_scope_status");
+
+                    b.ToTable("facility_setting_proposals", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_facility_setting_proposals_base", "base_version >= 0");
+
+                            t.HasCheckConstraint("ck_facility_setting_proposals_document", "jsonb_typeof(document::jsonb) = 'object'");
+
+                            t.HasCheckConstraint("ck_facility_setting_proposals_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
+
+                            t.HasCheckConstraint("ck_facility_setting_proposals_pending", "(status = 'Pending') = (decided_by IS NULL)");
+
+                            t.HasCheckConstraint("ck_facility_setting_proposals_result", "(status = 'Approved') = (result_version IS NOT NULL) AND (result_version IS NULL OR result_version = base_version + 1)");
+
+                            t.HasCheckConstraint("ck_facility_setting_proposals_scope", "scope IN ('Vault','PlayerAccount','Marker','Crypto','CompPayout')");
+
+                            t.HasCheckConstraint("ck_facility_setting_proposals_status", "status IN ('Pending','Approved','Rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.FacilitySettingVersionRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Scope")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("scope");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<DateTimeOffset>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid>("ApprovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("document");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposal_id");
+
+                    b.HasKey("TenantId", "Scope", "Version")
+                        .HasName("pk_facility_setting_versions");
+
+                    b.HasIndex("TenantId", "ProposalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_facility_setting_versions_tenant_id_proposal_id");
+
+                    b.ToTable("facility_setting_versions", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_facility_setting_versions_scope", "scope IN ('Vault','PlayerAccount','Marker','Crypto','CompPayout')");
+
+                            t.HasCheckConstraint("ck_facility_setting_versions_version", "version >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.LedgerEntryRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1212,6 +1379,82 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.RejectedHandRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<decimal>("ChipDelta")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("chip_delta");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("ErrorCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RejectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rejected_at");
+
+                    b.Property<string>("TableCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("table_code");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("TenantId", "RequestId")
+                        .HasName("pk_rejected_hand_results");
+
+                    b.HasIndex("TenantId", "RejectedAt")
+                        .HasDatabaseName("ix_rejected_hand_results_tenant_id_rejected_at");
+
+                    b.ToTable("rejected_hand_results", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_rejected_hand_results_currency", "currency IN ('TRY','EUR','GBP','USD')");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.ShiftRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1591,6 +1834,16 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_shift_closing_counts_cashier_shifts_shift_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.FacilitySettingVersionRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Finance.Infrastructure.Persistence.FacilitySettingProposalRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_facility_setting_versions_facility_setting_proposals_tenant");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.LedgerEntryRow", b =>

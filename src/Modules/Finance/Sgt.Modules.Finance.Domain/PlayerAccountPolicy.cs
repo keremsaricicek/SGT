@@ -1,3 +1,5 @@
+using Sgt.BuildingBlocks;
+
 namespace Sgt.Modules.Finance.Domain;
 
 /// <summary>
@@ -7,11 +9,23 @@ namespace Sgt.Modules.Finance.Domain;
 /// </summary>
 public sealed record PlayerAccountPolicy(
     IReadOnlyDictionary<string, decimal> SingleOperationCeiling, decimal DiscountCeilingPercent, IReadOnlyDictionary<string, decimal> HandWinDailyWarning)
+    : IValidatablePolicy
 {
     public static PlayerAccountPolicy Default { get; } = new(
         new Dictionary<string, decimal> { ["TRY"] = 5_000_000m, ["EUR"] = 150_000m, ["GBP"] = 150_000m, ["USD"] = 150_000m },
         30m,
         new Dictionary<string, decimal> { ["TRY"] = 10_000_000m, ["EUR"] = 300_000m, ["GBP"] = 300_000m, ["USD"] = 300_000m });
+
+    public Result Validate()
+    {
+        if (DiscountCeilingPercent is < 0m or > 100m)
+        {
+            return FinanceErrors.InvalidSetting("Discount tavanı yüzdesi 0–100 arasında olmalıdır.");
+        }
+
+        var ceiling = PolicyChecks.Amounts(SingleOperationCeiling, "Tek işlem tavanı", allowZero: false);
+        return ceiling.IsFailure ? ceiling : PolicyChecks.Amounts(HandWinDailyWarning, "El sonucu günlük uyarı eşiği", allowZero: false);
+    }
 
     internal bool IsAboveCeiling(string currency, decimal amount) =>
         !SingleOperationCeiling.TryGetValue(currency, out var ceiling) || amount > ceiling;

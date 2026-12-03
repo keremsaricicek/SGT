@@ -82,12 +82,6 @@ internal static class MarkerMapping
         c.RepaymentAmount, c.OutstandingAfter, m.ShiftId);
 }
 
-internal sealed class DefaultMarkerPolicyProvider : IMarkerPolicyProvider
-{
-    // Tesis ayarı yönetimi sonraki spec'te; o zamana dek güvenli varsayılan.
-    public Task<MarkerPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(MarkerPolicy.Default);
-}
-
 internal sealed class MarkerExposureQuery(FinanceDbContext db) : IMarkerExposureQuery
 {
     public async Task<decimal> OpenDebt(TenantId tenantId, Guid playerId, string currency, CancellationToken ct) =>
@@ -203,11 +197,6 @@ internal static class CryptoMapping
     public static CryptoPurchaseChangedV1 ToEvent(CryptoPurchase p, CryptoChange c) => new(
         c.Id, c.Audit.CorrelationId, c.OccurredAt, p.TenantId, c.Audit, p.Id, p.PlayerId, c.Kind.ToString(), p.Network, p.TxReference, p.CryptoAmount, p.Rate,
         p.Currency, p.Amount, c.Kind == CryptoChangeKind.Approved ? p.ApprovedTryEquivalent ?? p.TryEquivalent : p.TryEquivalent, p.Target.ToString(), p.ShiftId);
-}
-
-internal sealed class DefaultCryptoPolicyProvider : ICryptoPolicyProvider
-{
-    public Task<CryptoPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(CryptoPolicy.Default);
 }
 
 internal sealed class CryptoPurchaseQuery(FinanceDbContext db) : ICryptoPurchaseQuery

@@ -79,11 +79,6 @@ internal static class CashCompMapping
         c.Id, c.Audit.CorrelationId, c.OccurredAt, p.TenantId, c.Audit, p.CompId, p.PlayerId, c.Kind.ToString(), p.Amount.Currency, p.Amount.Amount, p.TryAmount, c.ShiftId);
 }
 
-internal sealed class DefaultCompPayoutPolicyProvider : ICompPayoutPolicyProvider
-{
-    public Task<CompPayoutPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(CompPayoutPolicy.Default);
-}
-
 internal sealed class CashCompPayoutQuery(FinanceDbContext db) : ICashCompPayoutQuery
 {
     public async Task<IReadOnlyList<CashCompPayoutView>> List(TenantId tenantId, CashCompPayoutFilter filter, CancellationToken ct)

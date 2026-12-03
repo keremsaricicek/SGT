@@ -27,6 +27,8 @@ internal sealed class TrackedShifts
     public Dictionary<CryptoPurchase, CryptoPurchaseRow?> CryptoPurchases { get; } = [];
 
     public Dictionary<CashCompPayout, CashCompPayoutRow?> Payouts { get; } = [];
+
+    public Dictionary<FacilitySettingProposal, FacilitySettingProposalRow?> SettingProposals { get; } = [];
 }
 
 internal static class FinanceMapping
@@ -273,12 +275,6 @@ internal static class VaultMapping
         op.ShiftId, op.SecondApprovalRequired, op.Lines.Select(l => new VaultLineDto(l.Instrument.ToString(), l.Currency, l.Amount)).ToList());
 }
 
-internal sealed class DefaultVaultPolicyProvider : IVaultPolicyProvider
-{
-    // Tesis ayarı yönetimi sonraki spec'te; o zamana dek güvenli varsayılan (düşük tavan, her dış işlem dört gözlü).
-    public Task<VaultPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(VaultPolicy.Default);
-}
-
 internal sealed class VaultQuery(FinanceDbContext db) : IVaultQuery
 {
     public async Task<IReadOnlyList<DrawerAmount>> Stock(TenantId tenantId, CancellationToken ct)
@@ -460,6 +456,23 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
             }
 
             payout.ClearPendingChanges();
+        }
+
+        foreach (var (proposal, existing) in tracked.SettingProposals.ToList())
+        {
+            var row = existing ?? db.SettingProposals.Add(new FacilitySettingProposalRow()).Entity;
+            tracked.SettingProposals[proposal] = row;
+            SettingsMapping.CopyTo(proposal, row);
+            foreach (var change in proposal.PendingChanges)
+            {
+                db.Set<OutboxMessage>().Add(serializer.ToOutbox(SettingsMapping.ToEvent(proposal, change)));
+                if (change.Kind == SettingChangeKind.Approved)
+                {
+                    db.SettingVersions.Add(SettingsMapping.ToVersion(proposal, change));
+                }
+            }
+
+            proposal.ClearPendingChanges();
         }
 
         foreach (var (account, rows) in tracked.Accounts.Values)

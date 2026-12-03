@@ -206,7 +206,7 @@ public sealed class PlayerAccountHandlerTests
         Assert.Equal(TimeSpan.FromDays(GetReconciliationHandler.MaxDays), _query.LastTo - _query.LastFrom);
     }
 
-    private sealed class Repo : IPlayerAccountRepository
+    internal sealed class Repo : IPlayerAccountRepository
     {
         private readonly Dictionary<Guid, PlayerAccount> _accounts = [];
 
@@ -244,7 +244,7 @@ public sealed class PlayerAccountHandlerTests
         public void Add(CashierShift shift) => Items.Add(shift);
     }
 
-    private sealed class Players : IPlayerStatusQuery
+    internal sealed class Players : IPlayerStatusQuery
     {
         public bool Restricted { get; set; }
 
@@ -252,7 +252,7 @@ public sealed class PlayerAccountHandlerTests
             Task.FromResult<PlayerStatusDto?>(playerId == PlayerId ? new PlayerStatusDto(playerId, "P-1", Restricted) : null);
     }
 
-    private sealed class Policy : IPlayerAccountPolicyProvider
+    internal sealed class Policy : IPlayerAccountPolicyProvider
     {
         public Task<PlayerAccountPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(PlayerAccountPolicy.Default);
     }
@@ -264,7 +264,7 @@ public sealed class PlayerAccountHandlerTests
         public Task<decimal> OpenDebt(TenantId tenantId, Guid playerId, string currency, CancellationToken ct) => Task.FromResult(Debt);
     }
 
-    private sealed class Query : IPlayerAccountQuery
+    internal sealed class Query : IPlayerAccountQuery
     {
         public decimal TableStock { get; set; } = 1_000_000m;
 
@@ -314,7 +314,7 @@ public sealed class PlayerAccountHandlerTests
         }
     }
 
-    private sealed class Uow : IFinanceUnitOfWork
+    internal sealed class Uow : IFinanceUnitOfWork
     {
         public int Commits { get; private set; }
 
@@ -325,7 +325,7 @@ public sealed class PlayerAccountHandlerTests
         }
     }
 
-    private sealed class Clock : IClock
+    internal sealed class Clock : IClock
     {
         public DateTimeOffset UtcNow => CashierShiftTests.Now;
     }

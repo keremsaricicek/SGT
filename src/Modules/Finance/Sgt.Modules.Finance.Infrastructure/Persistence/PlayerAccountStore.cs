@@ -99,12 +99,6 @@ internal static class PlayerAccountMapping
         tx.Entries.Select(e => new AccountLineDto(e.Holder.ToString(), e.Instrument.ToString(), e.Currency, e.Amount)).ToList());
 }
 
-internal sealed class DefaultPlayerAccountPolicyProvider : IPlayerAccountPolicyProvider
-{
-    // Tesis ayarı yönetimi sonraki spec'te; o zamana dek güvenli varsayılan (düşük tavan, discount en çok %30).
-    public Task<PlayerAccountPolicy> Get(TenantId tenantId, CancellationToken ct) => Task.FromResult(PlayerAccountPolicy.Default);
-}
-
 internal sealed class PlayerAccountQuery(FinanceDbContext db) : IPlayerAccountQuery
 {
     public async Task<IReadOnlyList<DrawerAmount>> Balances(TenantId tenantId, Guid playerId, CancellationToken ct)

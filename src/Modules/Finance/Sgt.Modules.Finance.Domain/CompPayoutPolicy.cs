@@ -1,3 +1,5 @@
+using Sgt.BuildingBlocks;
+
 namespace Sgt.Modules.Finance.Domain;
 
 /// <summary>
@@ -6,11 +8,22 @@ namespace Sgt.Modules.Finance.Domain;
 /// Günlük limit: bir kasiyerin iş gününde ödediği toplam (TRY karşılığı).
 /// </summary>
 public sealed record CompPayoutPolicy(IReadOnlyDictionary<string, decimal> SingleOperationCeiling, decimal ApprovalThresholdTry, decimal DailyUserLimitTry)
+    : IValidatablePolicy
 {
     public static CompPayoutPolicy Default { get; } = new(
         new Dictionary<string, decimal> { ["TRY"] = 500_000m, ["EUR"] = 15_000m, ["GBP"] = 15_000m, ["USD"] = 15_000m },
         25_000m,
         500_000m);
+
+    public Result Validate()
+    {
+        if (ApprovalThresholdTry < 0m || DailyUserLimitTry <= 0m || decimal.Round(ApprovalThresholdTry, 2) != ApprovalThresholdTry || decimal.Round(DailyUserLimitTry, 2) != DailyUserLimitTry)
+        {
+            return FinanceErrors.InvalidSetting("Onay eşiği negatif olamaz, günlük limit sıfırdan büyük olmalıdır (en çok 2 ondalık).");
+        }
+
+        return PolicyChecks.Amounts(SingleOperationCeiling, "Tek ödeme tavanı", allowZero: false);
+    }
 
     internal bool IsAboveCeiling(string currency, decimal amount) =>
         !SingleOperationCeiling.TryGetValue(currency, out var ceiling) || amount > ceiling;

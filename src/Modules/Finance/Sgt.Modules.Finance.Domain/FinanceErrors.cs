@@ -59,4 +59,9 @@ public static class FinanceErrors
     public static readonly Error CashCompShiftMismatch = new("Finance.CashCompShiftMismatch", "Ödeme isteği başka bir vardiyada yapılmış.", ErrorKind.Conflict);
     public static readonly Error DailyPayoutLimit = new("Finance.DailyPayoutLimit", "Kasiyerin günlük nakit comp ödeme limiti aşılıyor.", ErrorKind.Conflict);
     public static readonly Error CannotReversePayout = new("Finance.CannotReversePayout", "Nakit comp ödemesi ters çevrilemez.", ErrorKind.Conflict);
+    public static readonly Error SettingNotFound = new("Finance.SettingNotFound", "Ayar değişikliği isteği bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error SettingChanged = new("Finance.SettingChanged", "Ayar, istek yapıldıktan sonra değişti; güncel sürümle yeniden önerin.", ErrorKind.Conflict);
+    public static readonly Error SettingNoteRequired = new("Finance.SettingNoteRequired", "Ayar değişikliği için gerekçe notu zorunludur (kişisel veri yazmayın).");
+
+    public static Error InvalidSetting(string detail) => new("Finance.InvalidSetting", $"Ayar geçersiz: {detail}");
 }

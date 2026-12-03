@@ -1,3 +1,5 @@
+using Sgt.BuildingBlocks;
+
 namespace Sgt.Modules.Finance.Domain;
 
 /// <summary>
@@ -10,6 +12,7 @@ public sealed record CryptoPolicy(
     IReadOnlyDictionary<string, decimal> SingleOperationCeiling,
     IReadOnlyDictionary<string, decimal> ReferenceRatesTry,
     decimal MaxRateDeviationPercent)
+    : IValidatablePolicy
 {
     public static CryptoPolicy Default { get; } = new(
         new HashSet<string>(StringComparer.Ordinal) { "BTC", "ETH", "USDT-TRC20", "USDT-ERC20", "USDC-ERC20", "LTC" },
@@ -19,6 +22,26 @@ public sealed record CryptoPolicy(
             ["BTC"] = 3_000_000m, ["ETH"] = 120_000m, ["USDT-TRC20"] = 40m, ["USDT-ERC20"] = 40m, ["USDC-ERC20"] = 40m, ["LTC"] = 4_000m,
         },
         5m);
+
+    public Result Validate()
+    {
+        if (Networks is null || Networks.Count == 0 || Networks.Any(n => string.IsNullOrWhiteSpace(n) || !string.Equals(n, n.Trim().ToUpperInvariant(), StringComparison.Ordinal)))
+        {
+            return FinanceErrors.InvalidSetting("En az bir kripto ağı gerekir; ağ kodları BÜYÜK HARF olmalıdır.");
+        }
+
+        if (MaxRateDeviationPercent is <= 0m or > 50m)
+        {
+            return FinanceErrors.InvalidSetting("Kur sapması yüzdesi 0'dan büyük ve en çok 50 olmalıdır.");
+        }
+
+        if (ReferenceRatesTry is null || Networks.Any(n => !ReferenceRatesTry.TryGetValue(n, out var rate) || rate <= 0m) || ReferenceRatesTry.Keys.Any(k => !Networks.Contains(k)))
+        {
+            return FinanceErrors.InvalidSetting("Her ağ için sıfırdan büyük bir referans kur gerekir; ağ dışı kur yazılamaz.");
+        }
+
+        return PolicyChecks.Amounts(SingleOperationCeiling, "Tek işlem tavanı", allowZero: false);
+    }
 
     internal bool IsAboveCeiling(string currency, decimal amount) =>
         !SingleOperationCeiling.TryGetValue(currency, out var ceiling) || amount > ceiling;

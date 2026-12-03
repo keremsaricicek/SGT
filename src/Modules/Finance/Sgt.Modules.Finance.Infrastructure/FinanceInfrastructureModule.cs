@@ -8,9 +8,11 @@ using Sgt.Modules.Finance.Application.Crypto;
 using Sgt.Modules.Finance.Application.Markers;
 using Sgt.Modules.Finance.Application.Ports;
 using Sgt.Modules.Finance.Application.PlayerAccounts;
+using Sgt.Modules.Finance.Application.Settings;
 using Sgt.Modules.Finance.Application.Treasury;
 using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.Finance.Infrastructure.Persistence;
+using Sgt.Modules.GamingFloor.Contracts;
 using Sgt.Modules.Loyalty.Contracts;
 
 namespace Sgt.Modules.Finance.Infrastructure;
@@ -47,7 +49,7 @@ public static class FinanceInfrastructureModule
         services.AddScoped<IQueryHandler<GetMyOpenShiftQuery, Guid?>, GetMyOpenShiftHandler>();
 
         services.AddScoped<IVaultRepository, VaultRepository>();
-        services.AddScoped<IVaultPolicyProvider, DefaultVaultPolicyProvider>();
+        services.AddScoped<IVaultPolicyProvider, StoredVaultPolicyProvider>();
         services.AddScoped<IVaultQuery, VaultQuery>();
         services.AddScoped<ICommandHandler<RequestVaultOperationCommand, Guid>, RequestVaultOperationHandler>();
         services.AddScoped<ICommandHandler<DecideVaultOperationCommand>, DecideVaultOperationHandler>();
@@ -56,7 +58,7 @@ public static class FinanceInfrastructureModule
         services.AddScoped<IQueryHandler<ListVaultOperationsQuery, VaultOperationPage>, ListVaultOperationsHandler>();
 
         services.AddScoped<IPlayerAccountRepository, PlayerAccountRepository>();
-        services.AddScoped<IPlayerAccountPolicyProvider, DefaultPlayerAccountPolicyProvider>();
+        services.AddScoped<IPlayerAccountPolicyProvider, StoredPlayerAccountPolicyProvider>();
         services.AddScoped<IPlayerAccountQuery, PlayerAccountQuery>();
         services.AddScoped<PlayerAccountOperation>();
         services.AddScoped<BuyInHandler>();
@@ -71,7 +73,7 @@ public static class FinanceInfrastructureModule
 
         services.AddScoped<AccountSession>();
         services.AddScoped<IMarkerRepository, MarkerRepository>();
-        services.AddScoped<IMarkerPolicyProvider, DefaultMarkerPolicyProvider>();
+        services.AddScoped<IMarkerPolicyProvider, StoredMarkerPolicyProvider>();
         services.AddScoped<IMarkerQuery, MarkerQuery>();
         services.AddScoped<IMarkerExposureQuery, MarkerExposureQuery>();
         services.AddScoped<ICommandHandler<RequestMarkerCommand, Guid>, RequestMarkerHandler>();
@@ -81,13 +83,25 @@ public static class FinanceInfrastructureModule
 
         services.AddScoped<TryValuation>();
         services.AddScoped<ICryptoPurchaseRepository, CryptoPurchaseRepository>();
-        services.AddScoped<ICryptoPolicyProvider, DefaultCryptoPolicyProvider>();
+        services.AddScoped<ICryptoPolicyProvider, StoredCryptoPolicyProvider>();
         services.AddScoped<ICryptoPurchaseQuery, CryptoPurchaseQuery>();
         services.AddScoped<ICommandHandler<RequestCryptoPurchaseCommand, Guid>, RequestCryptoPurchaseHandler>();
         services.AddScoped<ICommandHandler<DecideCryptoPurchaseCommand>, DecideCryptoPurchaseHandler>();
         services.AddScoped<IQueryHandler<ListCryptoPurchasesQuery, CryptoPurchasePage>, ListCryptoPurchasesHandler>();
         services.AddScoped<ICashCompPayoutRepository, CashCompPayoutRepository>();
-        services.AddScoped<ICompPayoutPolicyProvider, DefaultCompPayoutPolicyProvider>();
+        services.AddScoped<ICompPayoutPolicyProvider, StoredCompPayoutPolicyProvider>();
+        services.AddScoped<StoredPolicies>();
+        services.AddScoped<IFacilitySettingRepository, FacilitySettingRepository>();
+        services.AddScoped<IFacilitySettingQuery, FacilitySettingQuery>();
+        services.AddScoped<ICommandHandler<ProposeSettingCommand, Guid>, ProposeSettingHandler>();
+        services.AddScoped<ICommandHandler<DecideSettingCommand>, DecideSettingHandler>();
+        services.AddScoped<IQueryHandler<GetFacilitySettingsQuery, FacilitySettings>, GetFacilitySettingsHandler>();
+        services.AddScoped<IQueryHandler<ListSettingProposalsQuery, SettingProposalPage>, ListSettingProposalsHandler>();
+        services.AddIntegrationEventType<FacilitySettingChangedV1>();
+        services.AddScoped<IRejectedHandRepository, RejectedHandRepository>();
+        services.AddScoped<IIntegrationEventHandler<PlayerChipsChangedV1>, HandResultConsumer>();
+        services.AddIntegrationEventType<PlayerChipsChangedV1>();
+        services.AddIntegrationEventType<HandResultRejectedV1>();
         services.AddScoped<ICashCompPayoutQuery, CashCompPayoutQuery>();
         services.AddScoped<CompPayoutGate>();
         services.AddScoped<ICommandHandler<PayCashCompCommand, CashCompPayoutResult>, PayCashCompHandler>();

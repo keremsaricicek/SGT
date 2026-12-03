@@ -115,6 +115,7 @@ public static class FinanceEndpoints
         app.MapMarkerEndpoints();
         app.MapCryptoEndpoints();
         app.MapCashCompEndpoints();
+        app.MapSettingsEndpoints();
         return app;
     }
 
