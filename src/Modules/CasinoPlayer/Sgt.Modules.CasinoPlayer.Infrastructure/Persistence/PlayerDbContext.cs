@@ -12,6 +12,8 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
 
     internal DbSet<PlayerCardRow> Cards => Set<PlayerCardRow>();
 
+    internal DbSet<BirthdayNoticeRow> BirthdayNotices => Set<BirthdayNoticeRow>();
+
     internal DbSet<PlayerHistoryRow> History => Set<PlayerHistoryRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -34,6 +36,11 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
             e.Property(p => p.Nationality).HasMaxLength(2);
             e.Property(p => p.DocumentType).HasMaxLength(20);
             e.Property(p => p.DocumentIndex).HasMaxLength(64);
+            e.Property(p => p.PrefDrink).HasMaxLength(100);
+            e.Property(p => p.PrefTable).HasMaxLength(100);
+            e.Property(p => p.PrefDealer).HasMaxLength(100);
+            e.Property(p => p.PrefSmoking).HasMaxLength(20);
+            e.Property(p => p.PrefNotes).HasMaxLength(300);
             e.Property(p => p.Version).IsRowVersion();
             e.HasMany(p => p.Cards).WithOne().HasForeignKey(c => c.PlayerId);
             e.HasMany(p => p.Restrictions).WithOne().HasForeignKey(r => r.PlayerId);
@@ -68,6 +75,12 @@ public sealed class PlayerDbContext(DbContextOptions<PlayerDbContext> options) :
             e.Property(d => d.ContentType).HasMaxLength(50);
             e.Property(d => d.Sha256).HasMaxLength(64);
             e.Property(d => d.StorageKey).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<BirthdayNoticeRow>(e =>
+        {
+            e.ToTable("birthday_notices");
+            e.HasKey(n => new { n.TenantId, n.PlayerId, n.Year });
         });
 
         modelBuilder.Entity<PlayerHistoryRow>(e =>
@@ -115,6 +128,16 @@ internal sealed class PlayerRow
     public string DocumentIndex { get; set; } = string.Empty;
 
     public string? PhoneCipher { get; set; }
+
+    public string? PrefDrink { get; set; }
+
+    public string? PrefTable { get; set; }
+
+    public string? PrefDealer { get; set; }
+
+    public string PrefSmoking { get; set; } = nameof(Domain.SmokingPreference.NoPreference);
+
+    public string? PrefNotes { get; set; }
 
     /// <summary>Sorumlu host (kullanıcı).</summary>
     public Guid? HostId { get; set; }
@@ -192,6 +215,20 @@ internal sealed class PlayerDocumentRow
     public Guid? ArchivedBy { get; set; }
 
     public DateTimeOffset? ArchivedAt { get; set; }
+}
+
+/// <summary>Yıl başına oyuncu başına tek doğum günü bildirimi (Spec 026 KK5); birleşik anahtar tekrarı engeller.</summary>
+internal sealed class BirthdayNoticeRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid PlayerId { get; set; }
+
+    public int Year { get; set; }
+
+    public Guid EventId { get; set; }
+
+    public DateTimeOffset PublishedAt { get; set; }
 }
 
 /// <summary>Oyuncu geçmişi satırı; yalnızca eklenir (DB tetikleyicisi UPDATE/DELETE'i reddeder).</summary>

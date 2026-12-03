@@ -3,11 +3,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
+using Sgt.Modules.CasinoPlayer.Application.Birthdays;
 using Sgt.Modules.CasinoPlayer.Application.Cards;
 using Sgt.Modules.CasinoPlayer.Application.Documents;
 using Sgt.Modules.CasinoPlayer.Application.History;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Location;
+using Sgt.Modules.CasinoPlayer.Application.Preferences;
 using Sgt.Modules.CasinoPlayer.Application.Profile;
 using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 using Sgt.Modules.CasinoPlayer.Application.Search;
@@ -29,6 +31,11 @@ public sealed record PlayerReasonRequest(string ReasonCode);
 
 /// <summary>Belge yükleme; içerik base64'tür (en çok 5 MB dosya).</summary>
 public sealed record UploadDocumentRequest(PlayerDocumentKind Kind, string FileName, string ContentType, string ContentBase64, string ReasonCode);
+
+public sealed record UpdatePreferencesRequest(string? Drink, string? Table, string? Dealer, SmokingPreference Smoking, string? Notes, string ReasonCode);
+
+/// <summary>Date verilmezse bugün (işletme günü).</summary>
+public sealed record PublishBirthdaysRequest(DateOnly? Date, string ReasonCode);
 
 /// <summary>HostUserId null ise host kaldırılır.</summary>
 public sealed record AssignHostRequest(Guid? HostUserId, string ReasonCode);
@@ -158,6 +165,32 @@ public static class CasinoPlayerEndpoints
                 (await handler.Handle(new ArchivePlayerDocumentCommand(request.TenantId, new PlayerId(playerId), documentId, audit), ct)).ToHttp()))
             .RequirePermission("player.documents:archive")
             .ProducesNoContentCommand();
+
+        api.MapGet("/{playerId:guid}/preferences", async (Guid playerId, IRequestContext request, IQueryHandler<GetPlayerPreferencesQuery, Result<PreferencesView>> handler, CancellationToken ct) =>
+            (await handler.Handle(new GetPlayerPreferencesQuery(request.TenantId, new PlayerId(playerId)), ct)).ToHttp(Results.Ok))
+            .RequirePermission("player.preferences:view")
+            .Produces<PreferencesView>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapPut("/{playerId:guid}/preferences", async (Guid playerId, UpdatePreferencesRequest body, IRequestContext request, ICommandHandler<UpdatePlayerPreferencesCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new UpdatePlayerPreferencesCommand(
+                    request.TenantId, new PlayerId(playerId), new PlayerPreferences(body.Drink, body.Table, body.Dealer, body.Smoking, body.Notes), audit), ct)).ToHttp()))
+            .RequirePermission("player.preferences:edit")
+            .ProducesNoContentCommand();
+
+        api.MapGet("/birthdays", async (DateOnly from, int days, IRequestContext request, IQueryHandler<ListUpcomingBirthdaysQuery, Result<IReadOnlyList<UpcomingBirthdayView>>> handler, CancellationToken ct) =>
+            (await handler.Handle(new ListUpcomingBirthdaysQuery(request.TenantId, from, days), ct)).ToHttp(Results.Ok))
+            .RequirePermission("player.birthdays:view")
+            .Produces<IReadOnlyList<UpcomingBirthdayView>>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapPost("/birthdays/publish", async (PublishBirthdaysRequest body, IRequestContext request, IClock clock, ICommandHandler<PublishBirthdaysCommand, BirthdaysPublished> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new PublishBirthdaysCommand(request.TenantId, body.Date ?? clock.LocalToday(), audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("player.birthdays:publish")
+            .Produces<BirthdaysPublished>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
 
         return app;
     }

@@ -2,12 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.CasinoPlayer.Application.Birthdays;
 using Sgt.Modules.CasinoPlayer.Application.Cards;
 using Sgt.Modules.CasinoPlayer.Application.Documents;
 using Sgt.Modules.CasinoPlayer.Application.History;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
 using Sgt.Modules.CasinoPlayer.Application.Location;
 using Sgt.Modules.CasinoPlayer.Application.Ports;
+using Sgt.Modules.CasinoPlayer.Application.Preferences;
 using Sgt.Modules.CasinoPlayer.Application.Profile;
 using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 using Sgt.Modules.CasinoPlayer.Application.Search;
@@ -28,6 +30,7 @@ public static class CasinoPlayerInfrastructureModule
 
         services.AddOutbox<PlayerDbContext>("CasinoPlayer");
         services.AddIntegrationEventType<PlayerChangedV1>();
+        services.AddIntegrationEventType<PlayerBirthdayV1>();
 
         services.AddScoped<PlayerMapping>();
         services.AddScoped<TrackedPlayers>();
@@ -36,6 +39,7 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<IPlayerStatusQuery, PlayerStatusQuery>();
         services.AddSingleton<IPlayerDocumentStore>(new FileSystemPlayerDocumentStore(
             documentRoot ?? Path.Combine(AppContext.BaseDirectory, "data", "player-documents")));
+        services.AddScoped<IBirthdayJournal, BirthdayJournal>();
         services.AddScoped<IHostPortfolioQuery, HostPortfolioQuery>();
         services.AddScoped<IPlayerHistoryReader, PlayerHistoryReader>();
         services.AddScoped<IPlayerLocationSource, TablePlayerLocationSource>();
@@ -58,6 +62,10 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<IQueryHandler<ListPlayerDocumentsQuery, Result<IReadOnlyList<DocumentView>>>, ListPlayerDocumentsHandler>();
         services.AddScoped<IQueryHandler<ListPlayerRestrictionsQuery, Result<IReadOnlyList<RestrictionHistoryView>>>, ListPlayerRestrictionsHandler>();
         services.AddScoped<IQueryHandler<ListActiveRestrictionsQuery, IReadOnlyList<ActiveRestrictionView>>, ListActiveRestrictionsHandler>();
+        services.AddScoped<ICommandHandler<UpdatePlayerPreferencesCommand>, UpdatePlayerPreferencesHandler>();
+        services.AddScoped<IQueryHandler<GetPlayerPreferencesQuery, Result<PreferencesView>>, GetPlayerPreferencesHandler>();
+        services.AddScoped<ICommandHandler<PublishBirthdaysCommand, BirthdaysPublished>, PublishBirthdaysHandler>();
+        services.AddScoped<IQueryHandler<ListUpcomingBirthdaysQuery, Result<IReadOnlyList<UpcomingBirthdayView>>>, ListUpcomingBirthdaysHandler>();
         return services;
     }
 

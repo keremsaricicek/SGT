@@ -27,6 +27,8 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("player.history", Product.SPlus, []),
         new("player.restrictions", Product.SPlus, ["add", "remove"]),
         new("player.host", Product.SPlus, ["assign"]),
+        new("player.preferences", Product.SPlus, ["edit"]),
+        new("player.birthdays", Product.SPlus, ["publish"]),
         new("player.documents", Product.SPlus, ["upload", "download", "archive"]),
 
         // Canlı oyun

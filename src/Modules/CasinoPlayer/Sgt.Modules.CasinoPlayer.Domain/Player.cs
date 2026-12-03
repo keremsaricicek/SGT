@@ -34,6 +34,8 @@ public sealed class Player
 
     public IReadOnlyList<PlayerRestriction> Restrictions => _restrictions;
 
+    public PlayerPreferences Preferences { get; private set; } = PlayerPreferences.Empty;
+
     public IReadOnlyList<PlayerDocument> Documents => _documents;
 
     /// <summary>Sorumlu host (kullanıcı); atanmamışsa null (Spec 020).</summary>
@@ -59,13 +61,14 @@ public sealed class Player
     public static Player Restore(
         PlayerId id, TenantId tenantId, PlayerNumber number, PlayerDetails details,
         IEnumerable<PlayerCard> cards, IEnumerable<PlayerRestriction> restrictions, UserId? hostId = null,
-        IEnumerable<PlayerDocument>? documents = null)
+        IEnumerable<PlayerDocument>? documents = null, PlayerPreferences? preferences = null)
     {
         var player = new Player(id, tenantId, number, details);
         player._cards.AddRange(cards);
         player._restrictions.AddRange(restrictions);
         player.HostId = hostId;
         player._documents.AddRange(documents ?? []);
+        player.Preferences = preferences ?? PlayerPreferences.Empty;
         return player;
     }
 
@@ -147,6 +150,21 @@ public sealed class Player
 
         restriction.Remove(audit.Actor, at);
         Record(PlayerChangeKind.RestrictionRemoved, restriction.Type.ToString(), audit, at);
+        return Result.Success();
+    }
+
+    public Result UpdatePreferences(PlayerPreferences preferences, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        ArgumentNullException.ThrowIfNull(audit);
+        var normalized = preferences.Normalize();
+        if (normalized.IsFailure)
+        {
+            return normalized.Error;
+        }
+
+        Preferences = normalized.Value;
+        Record(PlayerChangeKind.PreferencesUpdated, string.Empty, audit, at);
         return Result.Success();
     }
 

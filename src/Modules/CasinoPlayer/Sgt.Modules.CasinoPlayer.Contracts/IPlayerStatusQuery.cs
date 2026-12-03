@@ -38,3 +38,17 @@ public interface IHostPortfolioQuery
 {
     Task<IReadOnlyList<HostPlayerDto>> PlayersOf(TenantId tenantId, Guid hostUserId, CancellationToken ct);
 }
+
+/// <summary>
+/// Oyuncunun doğum günü (Spec 026 KK4). EventId (tenant, oyuncu, yıl)dan deterministiktir; kişisel veri taşımaz.
+/// Loyalty host hatırlatması ve comp önerisi bunu tüketir.
+/// </summary>
+public sealed record PlayerBirthdayV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    Guid PlayerId,
+    string PlayerNumber,
+    DateOnly Date,
+    Guid? HostUserId) : IIntegrationEvent;

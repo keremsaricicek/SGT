@@ -1,15 +1,17 @@
 using System.Net;
 using System.Net.Http.Json;
 using Npgsql;
+using Sgt.Modules.CasinoPlayer.Application.Birthdays;
 using Sgt.Modules.CasinoPlayer.Application.Documents;
 using Sgt.Modules.CasinoPlayer.Application.History;
 using Sgt.Modules.CasinoPlayer.Application.Hosts;
+using Sgt.Modules.CasinoPlayer.Application.Preferences;
 using Sgt.Modules.CasinoPlayer.Application.Profile;
 using Sgt.Modules.CasinoPlayer.Application.Restrictions;
 
 namespace Sgt.Api.Tests;
 
-/// <summary>Spec 020, 021, 024: geçmiş, host, belge ve kısıt uçları ile DB korumaları.</summary>
+/// <summary>Spec 020, 021, 024, 026: geçmiş, host, belge ve kısıt uçları ile DB korumaları.</summary>
 public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
     private static readonly byte[] Pdf = [.. "%PDF-1.7 gizli-icerik-123"u8];
@@ -169,6 +171,53 @@ public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<Api
         await Assert.ThrowsAsync<PostgresException>(() => edit.ExecuteNonQueryAsync());
     }
 
+    [Fact]
+    public async Task Preferences_are_saved_and_read_back()
+    {
+        var desk = await Desk();
+        var player = await Register(desk, "PREF-1");
+
+        var save = await desk.PutAsJsonAsync($"/api/v1/players/{player.PlayerId}/preferences",
+            new { drink = " Viski ", table = "BJ-2", dealer = (string?)null, smoking = "NonSmoker", notes = "sessiz", reasonCode = "HOST_NOTE" });
+        var read = await desk.GetFromJsonAsync<PreferencesView>($"/api/v1/players/{player.PlayerId}/preferences");
+        var tooLong = await desk.PutAsJsonAsync($"/api/v1/players/{player.PlayerId}/preferences",
+            new { drink = new string('x', 101), smoking = "NoPreference", reasonCode = "HOST_NOTE" });
+
+        Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
+        Assert.Equal(new PreferencesView("Viski", "BJ-2", null, "NonSmoker", "sessiz"), read);
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+    }
+
+    [Fact]
+    public async Task Birthday_job_publishes_once_per_year_and_lists_upcoming()
+    {
+        var desk = await Desk();
+        var day = new DateOnly(2026, 3, 14);
+        var response = await desk.PostAsJsonAsync("/api/v1/players", new
+        {
+            firstName = "Pasta", lastName = "Doğum", birthDate = "1991-03-14", nationality = "cy",
+            documentType = "Passport", documentNumber = $"BD-{Guid.NewGuid():N}", reasonCode = "NEW_PLAYER",
+        });
+        var player = (await response.Content.ReadFromJsonAsync<PlayerRegistered>())!;
+
+        var upcoming = await desk.GetFromJsonAsync<List<UpcomingBirthdayView>>($"/api/v1/players/birthdays?from={day:yyyy-MM-dd}&days=1");
+        var first = await desk.PostAsJsonAsync("/api/v1/players/birthdays/publish", new { date = day, reasonCode = "DAILY_JOB" });
+        var second = await desk.PostAsJsonAsync("/api/v1/players/birthdays/publish", new { date = day, reasonCode = "DAILY_JOB" });
+        var future = await desk.PostAsJsonAsync("/api/v1/players/birthdays/publish", new { date = "2999-01-01", reasonCode = "DAILY_JOB" });
+        var wide = await desk.GetAsync(new Uri($"/api/v1/players/birthdays?from={day:yyyy-MM-dd}&days=40", UriKind.Relative));
+
+        Assert.Contains(upcoming!, b => b.PlayerId == player.PlayerId);
+        Assert.Equal(1, (await first.Content.ReadFromJsonAsync<BirthdaysPublished>())!.Published);
+        Assert.Equal(0, (await second.Content.ReadFromJsonAsync<BirthdaysPublished>())!.Published);
+        Assert.Equal(HttpStatusCode.BadRequest, future.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, wide.StatusCode);
+
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await using var notices = new NpgsqlCommand($"SELECT count(*) FROM casino_player.birthday_notices WHERE player_id = '{player.PlayerId}'", connection);
+        Assert.Equal(1L, (long)(await notices.ExecuteScalarAsync())!);
+    }
+
     private async Task<HttpClient> Desk()
     {
         var admin = api.ClientFor(ApiFactory.SuperAdmin);
@@ -181,6 +230,7 @@ public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<Api
             "player.history:view", "player.locator:view", "player.host:view", "player.host:assign",
             "player.documents:view", "player.documents:upload", "player.documents:download", "player.documents:archive",
             "player.restrictions:view", "player.restrictions:add", "player.restrictions:remove",
+            "player.preferences:view", "player.preferences:edit", "player.birthdays:view", "player.birthdays:publish",
         })
         {
             await admin.PostAsJsonAsync($"/api/v1/identity/roles/{roleId}/permissions", new { permission = p, reasonCode = "TEST" });

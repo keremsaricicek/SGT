@@ -104,6 +104,34 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", "casino_player");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.BirthdayNoticeRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.HasKey("TenantId", "PlayerId", "Year")
+                        .HasName("pk_birthday_notices");
+
+                    b.ToTable("birthday_notices", "casino_player");
+                });
+
             modelBuilder.Entity("Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.PlayerCardRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -388,6 +416,32 @@ namespace Sgt.Modules.CasinoPlayer.Infrastructure.Persistence.Migrations
                     b.Property<string>("PhoneCipher")
                         .HasColumnType("text")
                         .HasColumnName("phone_cipher");
+
+                    b.Property<string>("PrefDealer")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("pref_dealer");
+
+                    b.Property<string>("PrefDrink")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("pref_drink");
+
+                    b.Property<string>("PrefNotes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("pref_notes");
+
+                    b.Property<string>("PrefSmoking")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("pref_smoking");
+
+                    b.Property<string>("PrefTable")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("pref_table");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
