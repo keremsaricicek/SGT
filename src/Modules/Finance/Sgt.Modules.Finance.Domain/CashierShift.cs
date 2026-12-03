@@ -260,6 +260,13 @@ public sealed class CashierShift
         return insufficient ? FinanceErrors.InsufficientDrawer : Result.Success();
     }
 
+    /// <summary>Çekmece işlemini yalnızca vardiyayı açan kasiyer yapabilir (Spec 017).</summary>
+    public Result CanOperate(AuditContext audit)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        return EnsureOperable(audit);
+    }
+
     internal void ApplyCustody(IEnumerable<CustodyEntry> entries) => _custody.AddRange(entries);
 
     public CageTransaction? FindTransaction(Guid transactionId) => _transactions.SingleOrDefault(t => t.Id == transactionId);

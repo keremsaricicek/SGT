@@ -31,4 +31,10 @@ public static class FinanceErrors
     public static readonly Error VaultOperationNotFound = new("Finance.VaultOperationNotFound", "Ana kasa işlemi bulunamadı.", ErrorKind.NotFound);
     public static readonly Error ShiftRequired = new("Finance.ShiftRequired", "Çekmece devri için vardiya gerekir.");
     public static readonly Error ShiftNotAllowed = new("Finance.ShiftNotAllowed", "Bu işlem türü vardiyaya bağlanamaz.");
+
+    public static readonly Error AccountInsufficient = new("Finance.AccountInsufficient", "Oyuncu hesabında bu işlem için yeterli bakiye yok.", ErrorKind.Conflict);
+    public static readonly Error TableRequired = new("Finance.TableRequired", "Masa kodu zorunludur (en çok 20 karakter, kişisel veri yazmayın).");
+    public static readonly Error InvalidInstrument = new("Finance.InvalidInstrument", "Bu işlem için araç geçersiz.");
+    public static readonly Error AccountTransactionNotFound = new("Finance.AccountTransactionNotFound", "Hesap işlemi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error NotADiscount = new("Finance.NotADiscount", "Bu işlem bir discount değil.", ErrorKind.NotFound);
 }
