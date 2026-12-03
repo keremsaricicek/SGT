@@ -1,0 +1,70 @@
+using Sgt.BuildingBlocks;
+using Sgt.Modules.Finance.Domain;
+
+namespace Sgt.Modules.Finance.Application.Ports;
+
+/// <summary>Oyuncu hesabı (Spec 017): hesap her zaman vardır (yoksa boş döner). Kayıtlar izlenir, commit'te yazılır.</summary>
+public interface IPlayerAccountRepository
+{
+    Task<PlayerAccount> GetAccount(TenantId tenantId, Guid playerId, CancellationToken ct);
+
+    Task<PlayerAccountTransaction?> GetTransaction(TenantId tenantId, Guid transactionId, CancellationToken ct);
+
+    void Add(PlayerAccountTransaction transaction);
+}
+
+/// <summary>Oyuncu hesabı tesis politikası (tavan, discount oranı); varsayılanı güvenlidir.</summary>
+public interface IPlayerAccountPolicyProvider
+{
+    Task<PlayerAccountPolicy> Get(TenantId tenantId, CancellationToken ct);
+}
+
+public sealed record AccountBalanceView(string Instrument, string Currency, decimal Amount);
+
+public sealed record AccountMovementView(string Holder, string Instrument, string Currency, decimal Amount);
+
+public sealed record AccountTransactionView(
+    Guid Id,
+    Guid PlayerId,
+    string Kind,
+    string Status,
+    string Instrument,
+    string Currency,
+    decimal Amount,
+    Guid? ShiftId,
+    string? TableCode,
+    string? Note,
+    DateTimeOffset RequestedAt,
+    Guid RequestedBy,
+    Guid? DecidedBy,
+    DateTimeOffset? DecidedAt,
+    bool SecondApprovalRequired,
+    decimal? DiscountPercent,
+    decimal? LossBase);
+
+public sealed record AccountTransactionFilter(AccountTransactionKind? Kind, DateTimeOffset? BeforeRequestedAt, Guid? BeforeId, int Take);
+
+/// <summary>Bir araç/para birimi için saklayıcı toplamları (aralıkta). Difference = tüm saklayıcıların toplamı; 0 olmalıdır.</summary>
+public sealed record ReconciliationLine(string Instrument, string Currency, decimal Player, decimal Drawer, decimal Table, decimal Outside, decimal House)
+{
+    public decimal Difference => Player + Drawer + Table + Outside + House;
+}
+
+public sealed record AccountReconciliation(
+    DateTimeOffset From, DateTimeOffset To, IReadOnlyList<ReconciliationLine> Lines, IReadOnlyList<AccountBalanceView> PlayerBalances, bool Balanced);
+
+/// <summary>Oyuncu hesabı okuma modeli: filtre ve sayfalama SQL'de, mutabakat tutarlı (RepeatableRead) okumada yapılır.</summary>
+public interface IPlayerAccountQuery
+{
+    Task<IReadOnlyList<DrawerAmount>> Balances(TenantId tenantId, Guid playerId, CancellationToken ct);
+
+    Task<IReadOnlyList<AccountTransactionView>> List(TenantId tenantId, Guid playerId, AccountTransactionFilter filter, CancellationToken ct);
+
+    /// <summary>
+    /// Aralıkta net akış: buy-in − cash-out (chip/plak) − discount (onaylı ve bekleyen; <paramref name="excludeId"/> hariç).
+    /// Discount tabanı için kullanılır; yalnız verilen aralığı okur.
+    /// </summary>
+    Task<decimal> NetFlow(TenantId tenantId, Guid playerId, string currency, DateTimeOffset from, DateTimeOffset to, Guid? excludeId, CancellationToken ct);
+
+    Task<AccountReconciliation> Reconcile(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
+}
