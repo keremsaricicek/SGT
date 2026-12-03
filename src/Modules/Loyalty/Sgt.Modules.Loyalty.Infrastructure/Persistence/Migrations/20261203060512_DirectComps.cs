@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -139,7 +139,9 @@ BEGIN
        OR NEW.tenant_id <> OLD.tenant_id OR NEW.id <> OLD.id OR NEW.player_id <> OLD.player_id OR NEW.kind <> OLD.kind
        OR NEW.currency <> OLD.currency OR NEW.amount <> OLD.amount OR NEW.description <> OLD.description
        OR NEW.requested_at <> OLD.requested_at OR NEW.requested_by <> OLD.requested_by
-       OR NEW.terminal <> OLD.terminal OR NEW.reason_code <> OLD.reason_code OR NEW.correlation_id <> OLD.correlation_id THEN
+       OR NEW.terminal <> OLD.terminal OR NEW.reason_code <> OLD.reason_code OR NEW.correlation_id <> OLD.correlation_id
+       OR (NEW.status = 'Rejected' AND (NEW.try_rate <> OLD.try_rate OR NEW.try_amount <> OLD.try_amount)) THEN
+        -- try_rate/try_amount yalnız ONAYDA değişebilir (kur onayda yeniden okunur); ret kararında sabittir.
         RAISE EXCEPTION 'loyalty.direct_comps yalnızca karar alanları değişebilir';
     END IF;
     RETURN NEW;

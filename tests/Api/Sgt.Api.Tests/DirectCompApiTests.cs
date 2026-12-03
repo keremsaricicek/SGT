@@ -128,6 +128,9 @@ public sealed class DirectCompApiTests(ApiFactory api) : IClassFixture<ApiFactor
         await AssertRejected(connection, $"UPDATE loyalty.direct_comps SET amount = 1 WHERE id = '{pending}'");
         await AssertRejected(connection, $"UPDATE loyalty.direct_comps SET description = 'x' WHERE id = '{pending}'");
         await AssertRejected(connection, $"UPDATE loyalty.direct_comps SET status = 'Approved', decided_by = requested_by, decided_at = now() WHERE id = '{pending}'");
+        // Ret kararında kur/TRY karşılığı değişemez (yalnız onayda kur yeniden okunur).
+        await AssertRejected(connection, $"UPDATE loyalty.direct_comps SET status = 'Rejected', decided_by = gen_random_uuid(), decided_at = now(), try_rate = try_rate + 1 WHERE id = '{pending}'");
+        await AssertRejected(connection, $"UPDATE loyalty.direct_comps SET status = 'Rejected', decided_by = gen_random_uuid(), decided_at = now(), try_amount = try_amount + 1 WHERE id = '{pending}'");
         await AssertRejected(connection, $"UPDATE loyalty.direct_comps SET status = 'Rejected' WHERE id = '{decided}'");
         await AssertRejected(connection, $"UPDATE loyalty.direct_comps SET try_amount = 1 WHERE id = '{decided}'");
         await AssertRejected(connection, $"UPDATE loyalty.direct_comps SET status = 'Rejected', decided_by = gen_random_uuid(), decided_at = now() WHERE id = '{granted}'");

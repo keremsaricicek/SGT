@@ -23,3 +23,9 @@ her görüntüleme denetime düşer. Spec 005 "belge taraması" kapsam dışıyd
 
 ## Kapsam dışı
 Virüs taraması, OCR, nesne depolama (S3) adaptörü, saklama süresi sonunda imha işi.
+
+## Sonraki iş
+Saklama/imha süreci: yasal saklama süresi dolan arşivli belgelerin dosyası yalnızca ayrı bir imha sürecinden silinir
+(ayrı yüksek yetki kodu + dört göz + denetim kaydı). Arşivleme dosyayı asla silmez. Yükleme hatasında öksüz dosya
+yalnızca satırın hiç yazılmadığı DB kontrolüyle kesinleşirse temizlenir. Belge kökü (`CasinoPlayer:DocumentRoot`)
+zorunlu yapılandırmadır ve yedek kapsamındadır.

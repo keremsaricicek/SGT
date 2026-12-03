@@ -43,6 +43,9 @@ internal sealed class PlayerRepository(PlayerDbContext db, PlayerMapping mapping
                 """)
             .ToListAsync(ct)).Single();
 
+    public Task<bool> DocumentRowExists(TenantId tenantId, Guid documentId, CancellationToken ct) =>
+        db.Set<PlayerDocumentRow>().AsNoTracking().AnyAsync(d => d.TenantId == tenantId.Value && d.Id == documentId, ct);
+
     public Task<bool> DocumentInUse(TenantId tenantId, DocumentType type, string number, PlayerId? except, CancellationToken ct)
     {
         var index = mapping.DocumentIndex(type, number);

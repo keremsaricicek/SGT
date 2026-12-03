@@ -28,6 +28,9 @@ public interface IPlayerRepository
     /// <summary>Tenant'taki aktif kısıtlar (en yeni önce); type verilirse yalnız o tür.</summary>
     Task<IReadOnlyList<ActiveRestrictionView>> ListActiveRestrictions(TenantId tenantId, RestrictionType? type, int take, CancellationToken ct);
 
+    /// <summary>Belge satırı veritabanında kalıcı olarak var mı (izlenen bellek durumuna değil, DB'ye bakar).</summary>
+    Task<bool> DocumentRowExists(TenantId tenantId, Guid documentId, CancellationToken ct);
+
     void Add(Player player);
 }
 

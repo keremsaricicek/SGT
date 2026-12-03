@@ -46,12 +46,30 @@ public sealed class UploadPlayerDocumentHandler(
         }
         catch
         {
-            // Kayıt yazılamadı: öksüz şifreli dosya bırakma (Veri denetimi bulgu 2). Anahtar rastgele olduğundan yeniden kullanılmaz.
-            await store.Delete(key, CancellationToken.None);
+            await DeleteIfRowSurelyAbsent(command.TenantId, documentId, key);
             throw;
         }
 
         return documentId;
+    }
+
+    /// <summary>
+    /// Öksüz şifreli dosyayı yalnızca satırın hiç yazılmadığı KESİN ise siler (Veri denetimi bulgu 2). Kontrol yapılamazsa
+    /// (DB erişilemez) dosya bırakılır: KYC belgesi yanlışlıkla silinmesin.
+    /// </summary>
+    private async Task DeleteIfRowSurelyAbsent(TenantId tenantId, Guid documentId, string key)
+    {
+        try
+        {
+            if (!await players.DocumentRowExists(tenantId, documentId, CancellationToken.None))
+            {
+                await store.Delete(key, CancellationToken.None);
+            }
+        }
+        catch (Exception)
+        {
+            // Belirsiz: dosyayı sakla; ayrı saklama/temizlik süreci karar verir.
+        }
     }
 }
 
@@ -124,8 +142,8 @@ public sealed class DownloadPlayerDocumentHandler(
 
 public sealed record ArchivePlayerDocumentCommand(TenantId TenantId, PlayerId PlayerId, Guid DocumentId, AuditContext Audit);
 
-/// <summary>Belgeyi arşivler; kayıt kalır (denetim), şifreli dosya DB işleminden SONRA silinir (içerik tutulmaz).</summary>
-public sealed class ArchivePlayerDocumentHandler(IPlayerRepository players, IPlayerUnitOfWork unitOfWork, IPlayerDocumentStore store, IClock clock)
+/// <summary>Belgeyi arşivler; kayıt ve şifreli dosya SAKLANIR (yasal saklama). İmha ayrı, yetkili süreçtir (sonraki iş).</summary>
+public sealed class ArchivePlayerDocumentHandler(IPlayerRepository players, IPlayerUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<ArchivePlayerDocumentCommand>
 {
     public async Task<Result> Handle(ArchivePlayerDocumentCommand command, CancellationToken ct)
@@ -144,8 +162,6 @@ public sealed class ArchivePlayerDocumentHandler(IPlayerRepository players, IPla
         }
 
         await unitOfWork.Commit(ct);
-        var storageKey = player.Documents.Single(d => d.Id == command.DocumentId).StorageKey;
-        await store.Delete(storageKey, ct);
         return Result.Success();
     }
 }

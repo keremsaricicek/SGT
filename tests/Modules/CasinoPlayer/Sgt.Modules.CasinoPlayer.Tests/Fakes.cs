@@ -46,6 +46,14 @@ internal sealed class FakePlayers : IPlayerRepository
 
     public FakeClock Clock { get; } = new();
 
+    /// <summary>DB'de belge satırı kalıcı mı (başarısız commit simülasyonunda false).</summary>
+    public bool DocumentRowsPersisted { get; set; } = true;
+
+    public bool DocumentRowLookupFails { get; set; }
+
+    public Task<bool> DocumentRowExists(TenantId tenantId, Guid documentId, CancellationToken ct) =>
+        DocumentRowLookupFails ? throw new InvalidOperationException("db down") : Task.FromResult(DocumentRowsPersisted);
+
     public void Add(Player player) => _items.Add(player);
 }
 

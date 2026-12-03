@@ -98,24 +98,24 @@ public sealed class DocumentTests
         var first = (await Upload(id, "a.pdf", "application/pdf", Pdf)).Value;
         await Upload(id, "b.pdf", "application/pdf", Pdf);
 
-        var archive = await new ArchivePlayerDocumentHandler(_players, _unitOfWork, _store, _clock).Handle(
+        var archive = await new ArchivePlayerDocumentHandler(_players, _unitOfWork, _clock).Handle(
             new ArchivePlayerDocumentCommand(PlayerTests.Tenant, id, first, PlayerTests.Audit()), default);
         var list = await new ListPlayerDocumentsHandler(_players).Handle(new ListPlayerDocumentsQuery(PlayerTests.Tenant, id), default);
 
         Assert.True(archive.IsSuccess);
         Assert.Equal("b.pdf", Assert.Single(list.Value).FileName);
         Assert.Equal(PlayerErrors.DocumentNotFound, (await Download(id, first)).Error);
-        Assert.Equal(["b.pdf"], list.Value.Select(d => d.FileName)); // arşivlenen belgenin dosyası temizlenir
-        Assert.Single(_store.Files);
-        Assert.Equal(PlayerErrors.DocumentNotFound, (await new ArchivePlayerDocumentHandler(_players, _unitOfWork, _store, _clock).Handle(
+        Assert.Equal(2, _store.Files.Count); // arşivlenen belgenin dosyası SAKLANIR (imha ayrı süreç)
+        Assert.Equal(PlayerErrors.DocumentNotFound, (await new ArchivePlayerDocumentHandler(_players, _unitOfWork, _clock).Handle(
             new ArchivePlayerDocumentCommand(PlayerTests.Tenant, id, first, PlayerTests.Audit()), default)).Error);
     }
 
     [Fact]
-    public async Task Failed_db_commit_leaves_no_orphan_file()
+    public async Task Failed_commit_removes_file_only_when_row_surely_absent()
     {
         var id = await Register("D8");
         _unitOfWork.Fail = true;
+        _players.DocumentRowsPersisted = false;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => Upload(id, "k.pdf", "application/pdf", Pdf));
 
@@ -123,15 +123,17 @@ public sealed class DocumentTests
     }
 
     [Fact]
-    public async Task Archive_keeps_file_when_commit_fails()
+    public async Task Failed_commit_keeps_file_when_row_exists_or_state_is_unknown()
     {
-        var id = await Register("D9");
-        var documentId = (await Upload(id, "k.pdf", "application/pdf", Pdf)).Value;
+        var id = await Register("D8b");
         _unitOfWork.Fail = true;
+        _players.DocumentRowsPersisted = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Upload(id, "a.pdf", "application/pdf", Pdf));
+        Assert.Single(_store.Files);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new ArchivePlayerDocumentHandler(_players, _unitOfWork, _store, _clock).Handle(
-            new ArchivePlayerDocumentCommand(PlayerTests.Tenant, id, documentId, PlayerTests.Audit()), default));
-
+        _store.Files.Clear();
+        _players.DocumentRowLookupFails = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Upload(id, "b.pdf", "application/pdf", Pdf));
         Assert.Single(_store.Files);
     }
 
