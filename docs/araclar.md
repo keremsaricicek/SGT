@@ -29,6 +29,10 @@ Arayüz denetimi (jakubkrehel/skills, MIT, 672ae44): better-interface, better-ui
 better-typography, better-accessibility, interface-review. Çelişkide `docs/kararlar.md` 9a kazanır (ör. köşe ≤3px, oval düğme yok).
 Tasarım token'ları: style-dictionary (tek JSON → CSS, XAML, Dart). İkonlar: Microsoft Fluent UI System Icons (MIT).
 Önerilmeyenler (21.11.2026): wpfui, tokens-studio, Lucide, Uno, ui-ux-pro-max, plugin87/ux-ui-agent-skills, awesome-cursorrules.
+find-skills (vercel-labs/skills, MIT): yeni iş çıkınca hazır skill arar; `skills.sh` bu ortamda ağ engelli, arama GitHub üzerinden yapılır.
+security-audit (cloudflare/security-audit-skill, MIT): çok aşamalı, doğrulamalı güvenlik denetimi (A9 ve para kodu için).
+unslop-anything (erkamyaman/unslop-anything, MIT): yapay zekâ görünümlü arayüzü bulur ve düzeltir (web, mobil, Windows ekranları).
+Üçü de 03.12.2026'da içerikleri okunarak kuruldu: yalnız yerel dosya işlemi, ağ/indirme/zararlı komut yok.
 Kaldırılanlar: BMAD ve ccpm (Spec Kit + Superpowers ile aynı işi yapıyordu).
 
 ## Spec Kit
