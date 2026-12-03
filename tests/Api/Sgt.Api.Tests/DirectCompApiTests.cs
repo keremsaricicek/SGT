@@ -69,6 +69,20 @@ public sealed class DirectCompApiTests(ApiFactory api) : IClassFixture<ApiFactor
     }
 
     [Fact]
+    public async Task Parallel_gives_by_the_same_user_cannot_exceed_daily_limit()
+    {
+        var (host, _) = await Staff();
+        var player = await Register(host);
+
+        // Varsayılan günlük toplam 10.000; her biri 3.000 (Pending) → en çok 3 tanesi sığar.
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+            host.PostAsJsonAsync("/api/v1/loyalty/direct-comps", Body(Guid.NewGuid(), player, "Room", 3_000m))));
+
+        Assert.Equal(3, results.Count(r => r.StatusCode == HttpStatusCode.Created));
+        Assert.All(results.Where(r => r.StatusCode != HttpStatusCode.Created), r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));
+    }
+
+    [Fact]
     public async Task Policy_change_is_four_eyes_and_changes_limits()
     {
         var (host, manager) = await Staff();

@@ -95,7 +95,7 @@ public sealed class DecideDirectCompHandler(
             rate = await rates.Rate(command.TenantId, comp.Amount.Currency, ct) ?? 0m;
         }
 
-        var ctx = await context.For(command.TenantId, comp.RequestedBy, ct);
+        var ctx = await context.ForRequestDay(command.TenantId, comp.RequestedBy, comp.RequestedAt, comp.Id, ct);
         var result = comp.Decide(command.Approve, rate, ctx.Policy, ctx.GivenTodayTry, command.Audit, ctx.Now);
         if (result.IsFailure)
         {

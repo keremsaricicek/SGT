@@ -20,7 +20,9 @@ doğrudan verir. Tek işlem tavanı, kullanıcı başına günlük toplam ve eş
 - KK1: `loyalty.comp:give` yetkilisi comp verir (tür, para birimi, tutar, açıklama zorunlu). TRY karşılığı ≤ eşik ise comp hemen
   **Granted** olur; eşik üstü ise **Pending** olur ve dördüncü göz bekler.
 - KK2: TRY karşılığı tek işlem tavanını aşan comp verilemez. Veren kullanıcının o iş günkü (Asia/Famagusta) etkin comp toplamı
-  ile bu comp günlük toplamı aşarsa verilemez.
+  ile bu comp günlük toplamı aşarsa verilemez. Günlük toplam **Pending + etkin** comp'ları sayar (Rejected hariç); onayda
+  comp'un kendi (talep) iş günü esas alınır ve comp kendini iki kez saymaz.
+  Aynı (tenant, veren, gün) için okuma+yazma `pg_advisory_xact_lock` ile serileştirilir; paralel istekler limiti aşamaz.
 - KK3: Pending comp'u, **başka** bir `loyalty.comp:approve` yetkilisi onaylar veya reddeder. Onayda kısıt, tavan, günlük toplam ve kur
   yeniden okunur; onay anındaki TRY karşılığı saklanır. Karar bir kez verilir.
 - KK4: Kısıtlı oyuncuya comp verilemez (`IPlayerStatusQuery`): hem vermede hem onayda. Oyuncu yoksa hata.

@@ -28,14 +28,24 @@ internal sealed class DirectCompRepository(LoyaltyDbContext db, TrackedLoyalty t
 
     public void Add(DirectComp comp) => tracked.DirectComps[comp] = null;
 
-    public async Task<decimal> EffectiveTotalTry(TenantId tenantId, UserId giver, BusinessDay day, CancellationToken ct)
+    public async Task<decimal> CommittedTotalTry(TenantId tenantId, UserId giver, BusinessDay day, Guid? excludeCompId, CancellationToken ct)
     {
-        var granted = nameof(DirectCompStatus.Granted);
-        var approved = nameof(DirectCompStatus.Approved);
+        var rejected = nameof(DirectCompStatus.Rejected);
         return await db.DirectComps.AsNoTracking()
             .Where(c => c.TenantId == tenantId.Value && c.RequestedBy == giver.Value && c.RequestedAt >= day.Start && c.RequestedAt < day.End
-                && (c.Status == granted || c.Status == approved))
+                && c.Status != rejected && (excludeCompId == null || c.Id != excludeCompId))
             .SumAsync(c => c.TryAmount, ct);
+    }
+
+    /// <summary>
+    /// Açık işlem başlatır ve (tenant, veren, gün) için pg_advisory_xact_lock alır: limit okuma ile yazma aynı kilit altında olur.
+    /// İşlem UnitOfWork.Commit'te tamamlanır; erken dönüşte kapsam sonunda geri alınır.
+    /// </summary>
+    public async Task LockGiverDay(TenantId tenantId, UserId giver, BusinessDay day, CancellationToken ct)
+    {
+        tracked.Transaction ??= await db.Database.BeginTransactionAsync(ct);
+        var key = $"loyalty.comp:{tenantId.Value:N}:{giver.Value:N}:{day.Date:yyyyMMdd}";
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
     }
 
     public async Task<IReadOnlyList<DirectComp>> List(TenantId tenantId, DirectCompPageRequest page, CancellationToken ct)

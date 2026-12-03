@@ -10,11 +10,19 @@ public sealed record CompContext(CompPolicy Policy, decimal GivenTodayTry, DateT
 
 public sealed class CompContextReader(ICompPolicyStore policies, IDirectCompRepository comps, IClock clock)
 {
-    public async Task<CompContext> For(TenantId tenantId, UserId giver, CancellationToken ct)
+    /// <summary>Verme: bugünün iş günü.</summary>
+    public Task<CompContext> For(TenantId tenantId, UserId giver, CancellationToken ct) =>
+        Load(tenantId, giver, BusinessDay.For(clock.LocalToday()), null, ct);
+
+    /// <summary>Onay: limit, talep gününe göre sayılır; comp kendini saymaz.</summary>
+    public Task<CompContext> ForRequestDay(TenantId tenantId, UserId giver, DateTimeOffset requestedAt, Guid compId, CancellationToken ct) =>
+        Load(tenantId, giver, BusinessDay.For(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(requestedAt, BusinessCalendar.TimeZone).DateTime)), compId, ct);
+
+    private async Task<CompContext> Load(TenantId tenantId, UserId giver, BusinessDay day, Guid? excludeCompId, CancellationToken ct)
     {
-        var now = clock.UtcNow;
-        var day = BusinessDay.For(clock.LocalToday());
-        return new CompContext(await policies.Current(tenantId, ct), await comps.EffectiveTotalTry(tenantId, giver, day, ct), now);
+        await comps.LockGiverDay(tenantId, giver, day, ct);
+        return new CompContext(
+            await policies.Current(tenantId, ct), await comps.CommittedTotalTry(tenantId, giver, day, excludeCompId, ct), clock.UtcNow);
     }
 }
 

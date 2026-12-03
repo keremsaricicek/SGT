@@ -61,6 +61,38 @@ public sealed class DirectCompTests
     }
 
     [Fact]
+    public async Task Pending_comps_count_toward_daily_total_and_approval_does_not_count_itself_twice()
+    {
+        var host = UserId.New();
+        var a = await GiveAs(host, 3_000m); // Pending
+        var b = await GiveAs(host, 3_000m); // Pending
+        var c = await GiveAs(host, 3_000m); // Pending
+        var d = await GiveAs(host, 3_000m); // 12.000 > 10.000
+
+        Assert.Equal(LoyaltyErrors.CompDailyLimitExceeded, d.Error);
+        Assert.True((await Decide().Handle(new DecideDirectCompCommand(Tenant, a.Value, true, Audit()), default)).IsSuccess);
+        Assert.True((await Decide().Handle(new DecideDirectCompCommand(Tenant, b.Value, true, Audit()), default)).IsSuccess);
+        Assert.True((await Decide().Handle(new DecideDirectCompCommand(Tenant, c.Value, true, Audit()), default)).IsSuccess);
+        Assert.True((await GiveAs(host, 1_000m)).IsSuccess); // 9.000 + 1.000 = tam limit
+        Assert.Equal(LoyaltyErrors.CompDailyLimitExceeded, (await GiveAs(host, 0.01m)).Error);
+    }
+
+    [Fact]
+    public async Task Approval_counts_the_day_the_comp_was_requested_not_today()
+    {
+        var comp = (await GiveAs(UserId.New(), 3_000m)).Value;
+        _comps.DaysQueried.Clear();
+        var old = DirectComp.Restore(Guid.NewGuid(), Tenant, Player, CompKind.Room, Money.Of(3_000m, "TRY"), 1m, 3_000m, "Oda",
+            Now.AddDays(-5), UserId.New(), DirectCompStatus.Pending, FourEyesDecision.Request(UserId.New()));
+        _comps.Add(old);
+
+        await Decide().Handle(new DecideDirectCompCommand(Tenant, old.Id, true, Audit()), default);
+
+        Assert.Equal(BusinessDay.For(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now.AddDays(-5), BusinessCalendar.TimeZone).DateTime)), _comps.DaysQueried.Single());
+        Assert.NotEqual(Guid.Empty, comp);
+    }
+
+    [Fact]
     public async Task KK3_second_person_decides_and_giver_cannot_and_only_once()
     {
         var host = UserId.New();
@@ -261,8 +293,16 @@ public sealed class DirectCompTests
 
         public void Add(DirectComp comp) => Items[comp.Id] = comp;
 
-        public Task<decimal> EffectiveTotalTry(TenantId tenantId, UserId giver, BusinessDay day, CancellationToken ct) =>
-            Task.FromResult(GivenToday.GetValueOrDefault(giver) + Items.Values.Where(c => c.RequestedBy == giver && c.IsEffective).Sum(c => c.TryAmount));
+        public List<BusinessDay> DaysQueried { get; } = [];
+
+        public Task<decimal> CommittedTotalTry(TenantId tenantId, UserId giver, BusinessDay day, Guid? excludeCompId, CancellationToken ct)
+        {
+            DaysQueried.Add(day);
+            return Task.FromResult(GivenToday.GetValueOrDefault(giver) + Items.Values
+                .Where(c => c.RequestedBy == giver && c.Id != excludeCompId && c.Status != DirectCompStatus.Rejected).Sum(c => c.TryAmount));
+        }
+
+        public Task LockGiverDay(TenantId tenantId, UserId giver, BusinessDay day, CancellationToken ct) => Task.CompletedTask;
 
         public Task<IReadOnlyList<DirectComp>> List(TenantId tenantId, DirectCompPageRequest page, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DirectComp>>(Items.Values

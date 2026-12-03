@@ -44,8 +44,17 @@ public interface IDirectCompRepository
 
     void Add(DirectComp comp);
 
-    /// <summary>Verenin o iş günü etkin (Granted/Approved) comp TRY toplamı; filtre SQL'de.</summary>
-    Task<decimal> EffectiveTotalTry(TenantId tenantId, UserId giver, BusinessDay day, CancellationToken ct);
+    /// <summary>
+    /// Verenin o iş günü Pending + etkin (Granted/Approved) comp TRY toplamı (Rejected hariç); filtre SQL'de.
+    /// excludeCompId: onaylanan comp kendini iki kez saymasın.
+    /// </summary>
+    Task<decimal> CommittedTotalTry(TenantId tenantId, UserId giver, BusinessDay day, Guid? excludeCompId, CancellationToken ct);
+
+    /// <summary>
+    /// (tenant, veren, gün) için işlem boyunca süren kilit alır; limit okuma ile yazma arasındaki yarışı serileştirir.
+    /// Kilit Commit (veya kapsam sonu) ile bırakılır.
+    /// </summary>
+    Task LockGiverDay(TenantId tenantId, UserId giver, BusinessDay day, CancellationToken ct);
 }
 
 public sealed record DirectCompPageRequest(Guid? PlayerId, DirectCompStatus? Status, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);

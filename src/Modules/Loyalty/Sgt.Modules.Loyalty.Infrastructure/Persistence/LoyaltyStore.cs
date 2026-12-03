@@ -20,6 +20,8 @@ internal sealed class TrackedLoyalty
 
     public Dictionary<CompPolicyProposal, CompPolicyProposalRow?> Proposals { get; } = [];
 
+    public Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? Transaction { get; set; }
+
     public List<IIntegrationEvent> ExtraEvents { get; } = [];
 }
 
@@ -177,6 +179,12 @@ internal sealed class LoyaltyUnitOfWork(LoyaltyDbContext db, TrackedLoyalty trac
         try
         {
             await db.SaveChangesAsync(ct);
+            if (tracked.Transaction is { } transaction)
+            {
+                await transaction.CommitAsync(ct);
+                await transaction.DisposeAsync();
+                tracked.Transaction = null;
+            }
         }
         catch (DbUpdateConcurrencyException e)
         {
