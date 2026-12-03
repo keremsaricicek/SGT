@@ -15,7 +15,15 @@ export type DocumentType = Schemas["DocumentType"];
 export type RestrictionType = Schemas["RestrictionType"];
 
 export const DOCUMENT_TYPES: readonly DocumentType[] = ["NationalId", "Passport", "DriverLicense"];
-export const RESTRICTION_TYPES: readonly RestrictionType[] = ["Banned", "SelfExcluded"];
+export const RESTRICTION_TYPES: readonly RestrictionType[] = ["Banned", "SelfExcluded", "Blacklisted"];
 
 /** Arama terimi sunucuda en az 2 karakter olmalıdır (SearchPlayersHandler). */
 export const MIN_SEARCH_LENGTH = 2;
+
+export type PlayerHistoryEntry = Schemas["PlayerHistoryEntry"];
+export type PlayerHistoryPage = Schemas["PlayerHistoryPage"];
+export type PlayerDocument = Schemas["DocumentView"];
+export type PlayerDocumentKind = Schemas["PlayerDocumentKind"];
+export type UploadDocumentInput = Schemas["UploadDocumentRequest"];
+export type RestrictionHistory = Schemas["RestrictionHistoryView"];
+export const DOCUMENT_KINDS: readonly PlayerDocumentKind[] = ["Identity", "ProofOfAddress", "SourceOfFunds", "Other"];

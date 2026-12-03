@@ -17,8 +17,10 @@ import type { TabItem } from "@/shared/ui/Tabs";
 import { Tabs } from "@/shared/ui/Tabs";
 import type { PlayerView } from "../api/types";
 import { usePlayer, usePlayerChange } from "../hooks/usePlayers";
+import { PlayerDocumentsTab } from "./PlayerDocumentsTab";
+import { PlayerHistoryTab, RestrictionHistoryTab } from "./PlayerHistoryTab";
 import { RestrictionsSection } from "./RestrictionsSection";
-import { SCREEN_PROFILE, SCREEN_RESTRICTIONS, SCREEN_SEARCH } from "./screens";
+import { SCREEN_DOCUMENTS, SCREEN_HISTORY, SCREEN_PROFILE, SCREEN_RESTRICTIONS, SCREEN_SEARCH } from "./screens";
 
 function ProfileSummary({ player }: { player: PlayerView }) {
   const { t, locale } = useI18n();
@@ -117,6 +119,15 @@ function DetailContent({ playerId }: { playerId: string }) {
         content: <RestrictionsSection playerId={playerId} restrictions={view.activeRestrictions} onChanged={player.reload} />,
       });
     }
+    if (policy.canView(SCREEN_RESTRICTIONS)) {
+      tabs.push({ id: "restriction-history", label: t("players.restrictionHistory"), flush: true, content: <RestrictionHistoryTab playerId={playerId} /> });
+    }
+    if (policy.canView(SCREEN_HISTORY)) {
+      tabs.push({ id: "history", label: t("players.history.title"), flush: true, content: <PlayerHistoryTab playerId={playerId} /> });
+    }
+    if (policy.canView(SCREEN_DOCUMENTS)) {
+      tabs.push({ id: "documents", label: t("players.documents.title"), flush: true, content: <PlayerDocumentsTab playerId={playerId} /> });
+    }
     if (cardForms.length > 0) {
       tabs.push({ id: "cards", label: t("players.cardOps"), content: <div className="columns">{cardForms}</div> });
     }
@@ -138,12 +149,20 @@ function DetailContent({ playerId }: { playerId: string }) {
         ) : null
       }
       actions={
-        policy.canView(SCREEN_SEARCH) ? (
-          <Link className="btn" href={routes.players}>
-            <Icon name="back" />
-            {t("common.back")}
-          </Link>
-        ) : null
+        <>
+          {policy.canView("account.player") ? (
+            <Link className="btn" href={routes.account(playerId)}>
+              <Icon name="wallet" />
+              {t("accounts.title")}
+            </Link>
+          ) : null}
+          {policy.canView(SCREEN_SEARCH) ? (
+            <Link className="btn" href={routes.players}>
+              <Icon name="back" />
+              {t("common.back")}
+            </Link>
+          ) : null}
+        </>
       }
     >
       <ProblemAlert error={player.error} />

@@ -14,8 +14,8 @@ export type ApiCall = (api: SgtApi) => Promise<unknown>;
 interface OperationFormProps {
   readonly submitLabel: string;
   readonly onCancel: () => void;
-  /** İşlem başarılı olunca (pencereyi kapat, listeyi yenile). */
-  readonly onDone: () => void;
+  /** İşlem başarılı olunca (pencereyi kapat, listeyi yenile); API sonucu (varsa) verilir. */
+  readonly onDone: (result?: unknown) => void;
   /** Alanlardan API çağrısını kurar; alanlar geçersizse null döner ve uyarı gösterilir. */
   readonly build: (reasonCode: string) => ApiCall | null;
   readonly children?: ReactNode;
@@ -25,7 +25,7 @@ interface OperationFormProps {
 export function OperationForm({ submitLabel, onCancel, onDone, build, children }: OperationFormProps) {
   const t = useT();
   const [invalid, setInvalid] = useState(false);
-  const mutation = useApiMutation((api, call: ApiCall) => call(api), () => onDone());
+  const mutation = useApiMutation((api, call: ApiCall) => call(api), (result) => onDone(result));
   return (
     <>
       <ActionForm

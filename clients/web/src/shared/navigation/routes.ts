@@ -18,6 +18,8 @@ export interface NavEntry {
 
 export const NAV_ENTRIES: readonly NavEntry[] = [
   { screen: "player.search", href: "/oyuncular", group: "players", icon: "person" },
+  { screen: "player.entry", href: "/giris-kontrol", group: "players", icon: "entry" },
+  { screen: "player.restrictions", href: "/kisitlamalar", group: "players", icon: "restricted" },
   { screen: "vault.stock", href: "/kasa/ana-kasa", group: "cage", icon: "vault" },
   { screen: "vault.transfer", href: "/kasa/devir", group: "cage", icon: "handshake" },
   { screen: "cage.comp_payout", href: "/kasa/comp-odeme", group: "cage", icon: "money" },
@@ -26,6 +28,8 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   { screen: "account.handrejects", href: "/reddedilen-eller", group: "cage", icon: "warning" },
   { screen: "marker.follow", href: "/marker", group: "cage", icon: "receipt" },
   { screen: "crypto.purchase", href: "/kripto", group: "cage", icon: "coins" },
+  { screen: "loyalty.comp", href: "/loyalty/comp", group: "loyalty", icon: "gift" },
+  { screen: "loyalty.rules", href: "/loyalty/kurallar", group: "loyalty", icon: "document" },
   { screen: "report.daily", href: "/raporlar/gunluk", group: "reports", icon: "report" },
   { screen: "admin.roles", href: "/yetki/roller", group: "admin", icon: "roles" },
   { screen: "admin.users", href: "/yetki/kullanicilar", group: "admin", icon: "people" },
@@ -49,6 +53,10 @@ export const routes = {
   vault: "/kasa/ana-kasa",
   drawerTransfer: "/kasa/devir",
   cashComps: "/kasa/comp-odeme",
+  entryCheck: "/giris-kontrol",
+  activeRestrictions: "/kisitlamalar",
+  comps: "/loyalty/comp",
+  loyaltyRules: "/loyalty/kurallar",
   accounts: "/hesap",
   account: (playerId: string) => `/hesap/${encodeURIComponent(playerId)}`,
   accountReconciliation: "/mutabakat",

@@ -16,7 +16,7 @@ import { usePlayerChange } from "../hooks/usePlayers";
 import { SCREEN_RESTRICTIONS } from "./screens";
 
 function restrictionLabel(t: ReturnType<typeof useI18n>["t"], type: string): string {
-  return type === "Banned" || type === "SelfExcluded" ? t(`players.restrictionType.${type}`) : type;
+  return type === "Banned" || type === "SelfExcluded" || type === "Blacklisted" ? t(`players.restrictionType.${type}`) : type;
 }
 
 function AddRestrictionForm({ playerId, onDone }: { playerId: string; onDone: () => void }) {

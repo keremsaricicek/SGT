@@ -1,0 +1,85 @@
+import type { Schemas, SgtApi } from "@/shared/api/client";
+
+export type DirectComp = Schemas["DirectCompView"];
+export type GiveCompInput = Schemas["GiveCompRequest"];
+export type CompPolicy = Schemas["CompPolicyView"];
+export type CompPolicyInput = Schemas["CompPolicyProposalRequest"];
+export type LoyaltyRules = Schemas["LoyaltyRulesView"];
+export type LoyaltyRulesInput = Schemas["LoyaltyRulesProposalRequest"];
+export type ExpiryInput = Schemas["ExpirePointsRequest"];
+export type ExpiryResult = Schemas["ExpiryResult"];
+
+export const COMP_KINDS = ["Food", "Room", "Transport", "Cashback", "Cash"] as const;
+export const COMP_STATUSES = ["Granted", "Pending", "Approved", "Rejected"] as const;
+const PAGE_SIZE = 50;
+
+export interface CompCursor {
+  readonly beforeAt: string;
+  readonly beforeId: string;
+}
+
+/** Sunucunun (beforeAt, beforeId) imleci tek metin imleç olarak taşınır; ortak imleçli liste kancası bununla çalışır. */
+export function encodeCompCursor(beforeAt: string, beforeId: string): string {
+  return JSON.stringify({ beforeAt, beforeId });
+}
+
+export function decodeCompCursor(cursor: string): CompCursor | null {
+  try {
+    const value = JSON.parse(cursor) as Partial<CompCursor>;
+    return typeof value.beforeAt === "string" && typeof value.beforeId === "string" ? { beforeAt: value.beforeAt, beforeId: value.beforeId } : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface DirectCompPageView {
+  readonly items: readonly DirectComp[];
+  readonly nextCursor: string | null;
+}
+
+/** Doğrudan comp ve loyalty kuralları/politikası (Spec 022, 025). Politika ve kural değişikliği öner/onayla (dört göz). */
+export interface LoyaltyService {
+  directComps(filter: { status?: string; cursor: string | null }): Promise<DirectCompPageView>;
+  giveComp(body: GiveCompInput): Promise<void>;
+  decideComp(compId: string, approve: boolean, reasonCode: string): Promise<void>;
+  policy(): Promise<CompPolicy>;
+  proposePolicy(body: CompPolicyInput): Promise<void>;
+  decidePolicy(proposalId: string, approve: boolean, reasonCode: string): Promise<void>;
+  rules(): Promise<LoyaltyRules>;
+  proposeRules(body: LoyaltyRulesInput): Promise<void>;
+  decideRules(proposalId: string, approve: boolean, reasonCode: string): Promise<void>;
+  expirePoints(body: ExpiryInput): Promise<ExpiryResult>;
+}
+
+export function createLoyaltyService(api: SgtApi): LoyaltyService {
+  const { client } = api;
+  const decision = (approve: boolean, reasonCode: string) => ({ approve, reasonCode });
+  return {
+    async directComps({ status, cursor }) {
+      const before = cursor ? decodeCompCursor(cursor) : null;
+      const page = await api.data<Schemas["DirectCompPage"]>(
+        client.GET("/api/v1/loyalty/direct-comps", {
+          params: { query: { ...(status ? { status } : {}), ...(before ?? {}), take: PAGE_SIZE } },
+        }),
+      );
+      const next = page.nextBeforeAt && page.nextBeforeId ? encodeCompCursor(page.nextBeforeAt, page.nextBeforeId) : null;
+      return { items: page.items, nextCursor: next };
+    },
+    giveComp: (body) => api.done(client.POST("/api/v1/loyalty/direct-comps", { body })),
+    decideComp: (compId, approve, reasonCode) =>
+      api.done(client.POST("/api/v1/loyalty/direct-comps/{compId}/decision", { params: { path: { compId } }, body: decision(approve, reasonCode) })),
+    policy: () => api.data<CompPolicy>(client.GET("/api/v1/loyalty/comp-policy")),
+    proposePolicy: (body) => api.done(client.POST("/api/v1/loyalty/comp-policy/proposals", { body })),
+    decidePolicy: (proposalId, approve, reasonCode) =>
+      api.done(
+        client.POST("/api/v1/loyalty/comp-policy/proposals/{proposalId}/decision", { params: { path: { proposalId } }, body: decision(approve, reasonCode) }),
+      ),
+    rules: () => api.data<LoyaltyRules>(client.GET("/api/v1/loyalty/rules")),
+    proposeRules: (body) => api.done(client.POST("/api/v1/loyalty/rules/proposals", { body })),
+    decideRules: (proposalId, approve, reasonCode) =>
+      api.done(
+        client.POST("/api/v1/loyalty/rules/proposals/{proposalId}/decision", { params: { path: { proposalId } }, body: decision(approve, reasonCode) }),
+      ),
+    expirePoints: (body) => api.data<ExpiryResult>(client.POST("/api/v1/loyalty/jobs/expire-points", { body })),
+  };
+}
