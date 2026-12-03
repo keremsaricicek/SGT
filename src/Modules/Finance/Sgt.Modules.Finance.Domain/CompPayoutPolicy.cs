@@ -17,9 +17,9 @@ public sealed record CompPayoutPolicy(IReadOnlyDictionary<string, decimal> Singl
 
     public Result Validate()
     {
-        if (ApprovalThresholdTry < 0m || DailyUserLimitTry <= 0m || decimal.Round(ApprovalThresholdTry, 2) != ApprovalThresholdTry || decimal.Round(DailyUserLimitTry, 2) != DailyUserLimitTry)
+        if (ApprovalThresholdTry < 0m || ApprovalThresholdTry > PolicyChecks.MaxAmount || DailyUserLimitTry <= 0m || DailyUserLimitTry > PolicyChecks.MaxAmount || decimal.Round(ApprovalThresholdTry, 2) != ApprovalThresholdTry || decimal.Round(DailyUserLimitTry, 2) != DailyUserLimitTry)
         {
-            return FinanceErrors.InvalidSetting("Onay eşiği negatif olamaz, günlük limit sıfırdan büyük olmalıdır (en çok 2 ondalık).");
+            return FinanceErrors.InvalidSetting("Onay eşiği negatif olamaz, günlük limit sıfırdan büyük olmalıdır; ikisi de en çok 1 milyar, en çok 2 ondalık.");
         }
 
         return PolicyChecks.Amounts(SingleOperationCeiling, "Tek ödeme tavanı", allowZero: false);

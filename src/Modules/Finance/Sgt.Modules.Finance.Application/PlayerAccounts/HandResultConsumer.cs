@@ -25,7 +25,7 @@ public sealed class HandResultConsumer(RecordHandHandler hands, IRejectedHandRep
             return;
         }
 
-        var result = await hands.Handle(new RecordHandCommand(e.TenantId, e.RequestId, e.PlayerId, e.TableCode, e.Currency, e.ChipDelta, e.Audit), ct);
+        var result = await hands.Handle(new RecordHandCommand(e.TenantId, e.RequestId, e.PlayerId, e.TableCode, e.Currency, e.ChipDelta, e.Audit, e.Bet), ct);
         if (result.IsFailure && !await rejected.Exists(e.TenantId, e.RequestId, ct))
         {
             rejected.Add(new RejectedHandResult(

@@ -52,6 +52,11 @@ public sealed class FacilitySettingTests
     [InlineData(FacilityPolicyScope.Crypto, """{"networks":["BTC"],"singleOperationCeiling":{"TRY":1,"EUR":1,"GBP":1,"USD":1},"referenceRatesTry":{"ETH":5},"maxRateDeviationPercent":5}""")]
     [InlineData(FacilityPolicyScope.Crypto, """{"networks":["BTC"],"singleOperationCeiling":{"TRY":1,"EUR":1,"GBP":1,"USD":1},"referenceRatesTry":{"BTC":5},"maxRateDeviationPercent":0}""")]
     [InlineData(FacilityPolicyScope.CompPayout, """{"singleOperationCeiling":{"TRY":1,"EUR":1,"GBP":1,"USD":1},"approvalThresholdTry":-1,"dailyUserLimitTry":10}""")]
+    [InlineData(FacilityPolicyScope.CompPayout, """{"singleOperationCeiling":{"TRY":1,"EUR":1,"GBP":1,"USD":1},"approvalThresholdTry":1000000000000,"dailyUserLimitTry":10}""")] // üst sınır (F7)
+    [InlineData(FacilityPolicyScope.CompPayout, """{"singleOperationCeiling":{"TRY":1,"EUR":1,"GBP":1,"USD":1},"approvalThresholdTry":10,"dailyUserLimitTry":1000000000000}""")]
+    [InlineData(FacilityPolicyScope.Vault, """{"singleOperationCeiling":{"TRY":1000000000000,"EUR":1,"GBP":1,"USD":1},"externalApprovalThreshold":{"TRY":0,"EUR":0,"GBP":0,"USD":0}}""")]
+    [InlineData(FacilityPolicyScope.PlayerAccount, """{"singleOperationCeiling":{"TRY":1,"EUR":1,"GBP":1,"USD":1},"discountCeilingPercent":30,"handWinDailyWarning":{"TRY":1,"EUR":1,"GBP":1,"USD":1},"maxHandMultiple":0}""")]
+    [InlineData(FacilityPolicyScope.PlayerAccount, """{"singleOperationCeiling":{"TRY":1,"EUR":1,"GBP":1,"USD":1},"discountCeilingPercent":30,"handWinDailyWarning":{"TRY":1,"EUR":1,"GBP":1,"USD":1},"maxHandMultiple":100000}""")]
     [InlineData(FacilityPolicyScope.Vault, "not json")]
     [InlineData(FacilityPolicyScope.Vault, "[]")]
     public void Invalid_documents_are_rejected(FacilityPolicyScope scope, string document)

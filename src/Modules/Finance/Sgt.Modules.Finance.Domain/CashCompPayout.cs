@@ -209,6 +209,12 @@ public sealed class CashCompPayout
             return FinanceErrors.InvalidAmount;
         }
 
+        // TRY karşılığı eşik ve günlük limit kararlarının tabanıdır: olaydaki değere körü körüne güvenilmez (Finans denetimi F2).
+        if (decimal.Round(amount * tryRate, 2, MidpointRounding.AwayFromZero) != tryAmount || (string.Equals(currency.Trim(), "TRY", StringComparison.OrdinalIgnoreCase) && (tryRate != 1m || tryAmount != amount)))
+        {
+            return FinanceErrors.TryAmountMismatch;
+        }
+
         return new CashCompPayout(tenantId, compId, playerId, kind, Money.Of(amount, currency), tryRate, tryAmount, approvedBy, audit, grantedAt, receivedAt);
     }
 

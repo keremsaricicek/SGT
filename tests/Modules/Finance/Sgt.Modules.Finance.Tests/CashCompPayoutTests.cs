@@ -50,6 +50,29 @@ public sealed class CashCompPayoutTests
         Assert.Empty(_payouts.Items);
     }
 
+    [Theory]
+    [InlineData("EUR", 14_000, 35, 1)] // TRY karşılığı eşiği atlatmak için küçültülmüş
+    [InlineData("EUR", 100, 35, 3_501)] // kur x tutar ile uyuşmuyor
+    [InlineData("TRY", 100, 1, 101)] // TRY için TryAmount == Amount
+    [InlineData("TRY", 100, 2, 100)] // TRY için kur 1 olmalı
+    public void Receive_rejects_try_amount_that_does_not_match_amount_times_rate(string currency, decimal amount, decimal rate, decimal tryAmount)
+    {
+        var result = CashCompPayout.Receive(Tenant, Guid.NewGuid(), Guid.NewGuid(), "Cash", amount, currency, rate, tryAmount, null,
+            new AuditContext(UserId.New(), "HOST-1", ReasonCode.Of("COMP"), Guid.NewGuid()), Now, Now);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(FinanceErrors.TryAmountMismatch, result.Error);
+    }
+
+    [Fact]
+    public void Receive_accepts_rounded_amount_times_rate_with_away_from_zero()
+    {
+        var result = CashCompPayout.Receive(Tenant, Guid.NewGuid(), Guid.NewGuid(), "Cash", 10.01m, "EUR", 35.5m, 355.36m, null, // 355.355 -> 355.36
+            new AuditContext(UserId.New(), "HOST-1", ReasonCode.Of("COMP"), Guid.NewGuid()), Now, Now);
+
+        Assert.True(result.IsSuccess);
+    }
+
     private CashCompGrantedHandler Handler() => new(_payouts, _inbox, _unitOfWork, new FixedClock());
 
     private static CashCompGrantedV1 Event() => new(

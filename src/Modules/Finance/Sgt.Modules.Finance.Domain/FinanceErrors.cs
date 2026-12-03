@@ -52,6 +52,7 @@ public static class FinanceErrors
     public static readonly Error RateDeviation = new("Finance.RateDeviation", "İstenen kur piyasa (referans) kurundan izin verilen sapmayı aşıyor.", ErrorKind.Conflict);
     public static readonly Error DuplicateCryptoReference = new("Finance.DuplicateCryptoReference", "Bu ağ ve tx referansı daha önce kaydedilmiş.", ErrorKind.Conflict);
 
+    public static readonly Error TryAmountMismatch = new("Finance.TryAmountMismatch", "TRY karşılığı, tutar x kur ile (2 ondalığa, sıfırdan uzağa yuvarlanmış) uyuşmuyor.");
     public static readonly Error CashCompNotFound = new("Finance.CashCompNotFound", "Nakit comp ödeme kaydı bulunamadı.", ErrorKind.NotFound);
     public static readonly Error CashCompNotPayable = new("Finance.CashCompNotPayable", "Bu nakit comp bu durumda ödenemez (ödenmiş veya onay bekliyor).", ErrorKind.Conflict);
     public static readonly Error CashCompNotAwaiting = new("Finance.CashCompNotAwaiting", "Nakit comp ödemesi onay beklemiyor.", ErrorKind.Conflict);

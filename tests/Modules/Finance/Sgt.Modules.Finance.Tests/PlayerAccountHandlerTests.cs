@@ -37,8 +37,8 @@ public sealed class PlayerAccountHandlerTests
         new CashOutHandler(Operation(), _shifts, _exposure, new Clock()).Handle(
             new CageAccountCommand(Tenant, id, PlayerId, _shift.Id, source, "TRY", amount, Cashier()), default);
 
-    private Task<Result<AccountTransactionResult>> Hand(decimal delta) =>
-        new RecordHandHandler(Operation(), _query, new Clock()).Handle(new RecordHandCommand(Tenant, Guid.NewGuid(), PlayerId, "BJ-1", "TRY", delta, By(Maker)), default);
+    private Task<Result<AccountTransactionResult>> Hand(decimal delta, decimal? bet = null) =>
+        new RecordHandHandler(Operation(), _query, new Clock()).Handle(new RecordHandCommand(Tenant, Guid.NewGuid(), PlayerId, "BJ-1", "TRY", delta, By(Maker), bet), default);
 
     private Task<Result<Guid>> RequestDiscount(Guid id, decimal amount) =>
         new RequestDiscountHandler(_repo, _query, _players, new Policy(), _uow, new Clock()).Handle(
@@ -72,6 +72,23 @@ public sealed class PlayerAccountHandlerTests
         Assert.True(below.IsSuccess && reached.IsSuccess && loss.IsSuccess);
         var kinds = _repo.Transactions.Where(t => t.Kind == AccountTransactionKind.HandResult).Select(t => t.PendingChanges.Any(c => c.Kind == AccountChangeKind.Flagged)).ToList();
         Assert.Equal([false, true, false], kinds);
+    }
+
+    [Fact]
+    public async Task Hand_delta_far_above_the_bet_is_flagged_but_not_blocked_and_needs_no_second_approval()
+    {
+        await BuyIn(Guid.NewGuid(), 5_000m);
+        _query.TableStock = 99_000_000m;
+
+        var normal = await Hand(500m, bet: 10m); // 50 kat: sınırda, işaretlenmez
+        var winTooMuch = await Hand(1_000_000m, bet: 10m);
+        var lossTooMuch = await Hand(-600m, bet: 10m);
+        var unknownBet = await Hand(40m);
+
+        Assert.True(normal.IsSuccess && winTooMuch.IsSuccess && lossTooMuch.IsSuccess && unknownBet.IsSuccess);
+        Assert.All(new[] { normal, winTooMuch, lossTooMuch, unknownBet }, r => Assert.Equal("Approved", r.Value.Status));
+        var flagged = _repo.Transactions.Where(t => t.Kind == AccountTransactionKind.HandResult).Select(t => t.PendingChanges.Any(c => c.Kind == AccountChangeKind.Flagged)).ToList();
+        Assert.Equal([false, true, true, false], flagged);
     }
 
     [Fact]

@@ -14,7 +14,7 @@ public sealed record ExchangePlaqueCommand(
 
 /// <summary>El sonucu (Spec 017 KK3): Delta işaretlidir (kazanç +, kayıp −).</summary>
 public sealed record RecordHandCommand(
-    TenantId TenantId, Guid RequestId, Guid PlayerId, string? TableCode, string Currency, decimal Delta, AuditContext Audit);
+    TenantId TenantId, Guid RequestId, Guid PlayerId, string? TableCode, string Currency, decimal Delta, AuditContext Audit, decimal? Bet = null);
 
 /// <summary>Oyuncu nakit verir, hesabına chip/plak girer (Spec 017 KK1).</summary>
 public sealed class BuyInHandler(PlayerAccountOperation operation, IShiftRepository shifts, IClock clock)
@@ -88,13 +88,13 @@ public sealed class RecordHandHandler(PlayerAccountOperation operation, IPlayerA
         {
             var table = command.TableCode?.Trim().ToUpperInvariant() ?? string.Empty;
             var currency = (command.Currency ?? string.Empty).Trim().ToUpperInvariant();
-            var context = new HandContext(0m, 0m);
+            var context = new HandContext(0m, 0m, command.Bet);
             if (command.Delta > 0m && table.Length > 0)
             {
                 var day = BusinessDay.For(clock.LocalToday());
                 context = new HandContext(
                     await query.TableChips(command.TenantId, table, currency, ct),
-                    await query.HandWinsBy(command.TenantId, command.Audit.Actor, currency, day.Start, day.End, ct));
+                    await query.HandWinsBy(command.TenantId, command.Audit.Actor, currency, day.Start, day.End, ct), command.Bet);
             }
 
             return account.RecordHand(command.RequestId, command.TableCode, currency, command.Delta, context, policy, command.Audit, clock.UtcNow);

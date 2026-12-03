@@ -97,6 +97,9 @@ public static class PolicyCatalog
 /// <summary>Politika doğrulama yardımcıları: para birimi başına tutarlar eksiksiz ve geçerli olmalı.</summary>
 internal static class PolicyChecks
 {
+    /// <summary>Ayarlanabilir tutar/eşik/limit üst sınırı (TRY karşılığı); aşırı büyük değer fiilen "sınırsız" sayılır, onaylanamaz.</summary>
+    public const decimal MaxAmount = 1_000_000_000m;
+
     public static Result Amounts(IReadOnlyDictionary<string, decimal>? values, string name, bool allowZero)
     {
         if (values is null || values.Count != SupportedCurrencies.All.Count || SupportedCurrencies.All.Any(c => !values.ContainsKey(c)))
@@ -104,8 +107,8 @@ internal static class PolicyChecks
             return FinanceErrors.InvalidSetting($"{name}: TRY, EUR, GBP ve USD için birer değer gerekir.");
         }
 
-        return values.Values.Any(v => v < 0m || (!allowZero && v == 0m) || decimal.Round(v, 2) != v)
-            ? FinanceErrors.InvalidSetting($"{name}: değerler {(allowZero ? "negatif olmayan" : "sıfırdan büyük")} ve en çok 2 ondalıklı olmalıdır.")
+        return values.Values.Any(v => v < 0m || v > MaxAmount || (!allowZero && v == 0m) || decimal.Round(v, 2) != v)
+            ? FinanceErrors.InvalidSetting($"{name}: değerler {(allowZero ? "negatif olmayan" : "sıfırdan büyük")}, en çok {MaxAmount:N0} ve en çok 2 ondalıklı olmalıdır.")
             : Result.Success();
     }
 }

@@ -35,7 +35,7 @@ public sealed record CryptoPolicy(
             return FinanceErrors.InvalidSetting("Kur sapması yüzdesi 0'dan büyük ve en çok 50 olmalıdır.");
         }
 
-        if (ReferenceRatesTry is null || Networks.Any(n => !ReferenceRatesTry.TryGetValue(n, out var rate) || rate <= 0m) || ReferenceRatesTry.Keys.Any(k => !Networks.Contains(k)))
+        if (ReferenceRatesTry is null || Networks.Any(n => !ReferenceRatesTry.TryGetValue(n, out var rate) || rate <= 0m || rate > PolicyChecks.MaxAmount) || ReferenceRatesTry.Keys.Any(k => !Networks.Contains(k)))
         {
             return FinanceErrors.InvalidSetting("Her ağ için sıfırdan büyük bir referans kur gerekir; ağ dışı kur yazılamaz.");
         }

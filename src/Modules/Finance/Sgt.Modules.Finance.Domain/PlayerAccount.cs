@@ -127,9 +127,25 @@ public sealed class PlayerAccount
             new(AccountHolder.Player, null, null, Instrument.Chips, c, delta),
             new(AccountHolder.Table, null, table, Instrument.Chips, c, -delta),
         ]);
-        if (posted.IsSuccess && delta > 0m && policy.IsHandWinFlagged(c, context.ActorWinsToday + delta))
+        if (posted.IsFailure)
         {
-            posted.Value.Flag($"HandResult günlük kazanç toplamı eşiğe ulaştı: {context.ActorWinsToday + delta} {c}", audit, at);
+            return posted;
+        }
+
+        var reasons = new List<string>();
+        if (delta > 0m && policy.IsHandWinFlagged(c, context.ActorWinsToday + delta))
+        {
+            reasons.Add($"HandResult günlük kazanç toplamı eşiğe ulaştı: {context.ActorWinsToday + delta} {c}");
+        }
+
+        if (policy.IsHandDeltaAboveBetMultiple(context.Bet, delta))
+        {
+            reasons.Add($"HandResult değişimi bahsin {policy.MaxHandMultiple} katını aşıyor: bahis {context.Bet} {c}, değişim {delta}");
+        }
+
+        if (reasons.Count > 0)
+        {
+            posted.Value.Flag(string.Join("; ", reasons), audit, at);
         }
 
         return posted;

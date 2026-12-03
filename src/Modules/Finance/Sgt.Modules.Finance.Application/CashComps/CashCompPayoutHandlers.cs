@@ -141,6 +141,11 @@ public sealed class DecideCashCompPayoutHandler(CompPayoutGate gate, IShiftRepos
         }
 
         var (payout, policy) = (loaded.Value.Payout, loaded.Value.Policy);
+        if (command.Approve && payout.Status == CashCompPayoutStatus.Paid && payout.PaidAudit?.Actor == command.Audit.Actor)
+        {
+            return Result.Success(); // aynı onayın tekrarı (ağ yeniden denemesi): saklanan sonuç, ikinci ödeme yok
+        }
+
         if (payout.Status != CashCompPayoutStatus.AwaitingApproval)
         {
             return FinanceErrors.CashCompNotAwaiting;

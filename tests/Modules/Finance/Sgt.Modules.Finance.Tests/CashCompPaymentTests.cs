@@ -75,7 +75,10 @@ public sealed class CashCompPaymentTests
         Assert.Equal(CashCompPayoutStatus.Paid, _payouts.Items.Single().Status);
         Assert.Equal(Manager, _payouts.Items.Single().PaidAudit!.Actor);
         Assert.Equal(-9_000m, Assert.Single(_shift.Transactions).Entries.Single(e => e.Account == LedgerAccount.Drawer).Amount);
-        Assert.Equal(FinanceErrors.CashCompNotAwaiting, (await Decide(comp, true, Manager)).Error);
+        Assert.True((await Decide(comp, true, Manager)).IsSuccess); // aynı kişinin aynı onayı tekrarı: idempotent, ikinci ödeme yok
+        Assert.Single(_shift.Transactions);
+        Assert.Equal(FinanceErrors.CashCompNotAwaiting, (await Decide(comp, false, Manager)).Error); // ödenmişi reddetmek hâlâ hata
+        Assert.Equal(FinanceErrors.CashCompNotAwaiting, (await Decide(comp, true, new UserId(Guid.NewGuid()))).Error); // başka kişinin onayı değil
         Assert.Equal("Paid", (await Pay(comp, Cashier)).Value.Status); // aynı istek tekrarı
     }
 
