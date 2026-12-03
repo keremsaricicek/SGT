@@ -1,6 +1,6 @@
 # Spec 030: Canlı salon ve yönetici paneli (R2)
 
-Modül: Reporting (+ Finance, GamingFloor, Loyalty sözleşmeleri) · Ürün: S Plus · Durum: Uygulanıyor (04.12.2026)
+Modül: Reporting (+ Finance, GamingFloor, Loyalty sözleşmeleri) · Ürün: S Plus · Durum: Tamamlandı (04.12.2026)
 Ekranlar: report.live_floor (büyük TV, salt okuma), report.targets (hedef/bütçe ayarı), report.daily (panel özeti)
 Kaynak: docs/kararlar.md (9d.2 canlı salon ekranı; yönetici paneli: canlı salon, günlük kâr/zarar, hedef/bütçe, mobil bildirim)
 

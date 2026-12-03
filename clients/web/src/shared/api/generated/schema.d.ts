@@ -8709,6 +8709,281 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/live-floor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number | string;
+                    pageSize?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LiveFloorView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/management-panel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ManagementPanel"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/targets/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    cursor?: string;
+                    limit?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TargetProposalPage"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TargetProposalRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedId"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/targets/proposals/{proposalId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    proposalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TargetDecisionRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integration/dead-letters": {
         parameters: {
             query?: never;
@@ -9431,12 +9706,94 @@ export interface components {
             reasonCode: string;
         };
         JsonElement: unknown;
+        LiveCageStatus: {
+            /** Format: int32 */
+            shiftsOpen: number | string;
+            /** Format: int32 */
+            shiftsClosed: number | string;
+            /** Format: int32 */
+            reversals: number | string;
+            /** Format: int32 */
+            retryableHandResults: number | string;
+            currencies: components["schemas"]["CageCurrencyTotals"][];
+        };
+        LiveCurrencyFigures: {
+            currency: string;
+            /** Format: double */
+            liveResult: number | string;
+            /** Format: double */
+            slotResult: number | string;
+            /** Format: double */
+            profitLoss: number | string;
+            /** Format: double */
+            chipSales: number | string;
+            /** Format: double */
+            hourlyWinEstimate: number | string;
+            /** Format: double */
+            hourlyDropEstimate: number | string;
+        };
         LiveCurrencyTotals: {
             currency: string;
             /** Format: double */
             theoreticalWin: number | string;
             /** Format: double */
             casinoResult: number | string;
+        };
+        LiveFloorView: {
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            ageSeconds: number | string;
+            isStale: boolean;
+            floorAvailable: boolean;
+            tables: components["schemas"]["LiveTableSummary"];
+            tablePage: components["schemas"]["LiveTablePage"];
+            slots: components["schemas"]["LiveSlotStatus"];
+            figures: components["schemas"]["LiveCurrencyFigures"][];
+            cage: components["schemas"]["LiveCageStatus"];
+        };
+        LiveSlotStatus: {
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            playing: number | string;
+            /** Format: int32 */
+            idle: number | string;
+            /** Format: int32 */
+            offline: number | string;
+        };
+        LiveTablePage: {
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            total: number | string;
+            items: components["schemas"]["LiveTableState"][];
+        };
+        LiveTableState: {
+            tableCode: string;
+            currency: string;
+            /** Format: int32 */
+            seats: number | string;
+            /** Format: int32 */
+            players: number | string;
+            /** Format: double */
+            chipsInFront: number | string;
+            /** Format: double */
+            playedAmount: number | string;
+        };
+        LiveTableSummary: {
+            /** Format: int32 */
+            openTables: number | string;
+            /** Format: int32 */
+            seats: number | string;
+            /** Format: int32 */
+            seatedPlayers: number | string;
+            /** Format: double */
+            occupancyPercent: number | string;
         };
         /** @enum {unknown} */
         LocationKind: "Table" | "Slot";
@@ -9486,6 +9843,18 @@ export interface components {
             lifetimeEarned: number | string;
             tier: string;
             recentEntries: components["schemas"]["PointsEntryView"][];
+        };
+        ManagementPanel: {
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            weekStart: string;
+            /** Format: date-time */
+            updatedAt: string;
+            isStale: boolean;
+            actuals: components["schemas"]["PanelActual"][];
+            rows: components["schemas"]["PanelRow"][];
+            alerts: components["schemas"]["PanelAlert"][];
         };
         MarkerDecisionRequest: {
             approve: boolean;
@@ -9604,6 +9973,33 @@ export interface components {
             reasonCode: string;
             /** Format: double */
             openingStock?: null | number | string;
+        };
+        PanelActual: {
+            period: string;
+            currency: string;
+            /** Format: double */
+            casinoResult: number | string;
+        };
+        PanelAlert: {
+            alertKind: string;
+            period: string;
+            currency: string;
+            /** Format: double */
+            target: number | string;
+            /** Format: double */
+            actual: number | string;
+        };
+        PanelRow: {
+            period: string;
+            kind: string;
+            currency: string;
+            /** Format: double */
+            target: number | string;
+            /** Format: double */
+            actual: number | string;
+            /** Format: double */
+            percent: number | string;
+            status: string;
         };
         PayCashCompRequest: {
             /** Format: uuid */
@@ -10086,6 +10482,44 @@ export interface components {
             /** Format: int32 */
             handsPerHour: number | string;
             isOpen: boolean;
+        };
+        TargetDecisionRequest: {
+            approve: boolean;
+            reasonCode: string;
+        };
+        TargetProposalPage: {
+            items: components["schemas"]["TargetProposalView"][];
+            nextCursor: null | string;
+        };
+        TargetProposalRequest: {
+            /** Format: uuid */
+            requestId: string;
+            period: string;
+            kind: string;
+            currency: string;
+            /** Format: double */
+            amount: number | string;
+            note: null | string;
+            reasonCode: string;
+        };
+        TargetProposalView: {
+            /** Format: uuid */
+            id: string;
+            period: string;
+            kind: string;
+            currency: string;
+            /** Format: double */
+            amount: number | string;
+            note: string;
+            status: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: uuid */
+            decidedBy: null | string;
+            /** Format: date-time */
+            decidedAt: null | string;
         };
         /** @enum {unknown} */
         TerminalKind: "Tablet" | "TablePc";

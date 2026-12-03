@@ -94,7 +94,7 @@ builder.Services.AddGamingFloorModule(
     builder.Configuration.GetValue<int?>("GamingFloor:DeviceLockout:MaxFailures"),
     builder.Configuration.GetValue<int?>("GamingFloor:DeviceLockout:LockMinutes"));
 builder.Services.AddLoyaltyModule(connectionString);
-builder.Services.AddReportingModule();
+builder.Services.AddReportingModule(connectionString);
 
 // Kişisel veri anahtarları secret manager'dan gelir (ADR-0005).
 builder.Services.AddSingleton<IPersonalDataProtector>(_ => AesGcmPersonalDataProtector.FromBase64(
@@ -135,6 +135,7 @@ if (migrateOnly || demoOptions is not null || app.Environment.IsDevelopment())
     await scope.ServiceProvider.MigrateFinanceDatabase(default);
     await scope.ServiceProvider.MigrateGamingFloorDatabase(default);
     await scope.ServiceProvider.MigrateLoyaltyDatabase(default);
+    await scope.ServiceProvider.MigrateReportingDatabase(default);
 
     if (migrateOnly)
     {

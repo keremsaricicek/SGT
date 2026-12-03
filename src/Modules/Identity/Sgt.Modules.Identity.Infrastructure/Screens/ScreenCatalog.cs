@@ -88,6 +88,8 @@ internal sealed class ScreenCatalog : IScreenCatalog
 
         // Raporlar
         new("report.daily", Product.SPlus, []),
+        new("report.live_floor", Product.SPlus, []),
+        new("report.targets", Product.SPlus, ["propose", "approve"]),
         new("report.live", Product.SPlus, []),
         new("report.slot", Product.SPlus, []),
         new("report.cage", Product.SPlus, []),
