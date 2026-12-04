@@ -54,6 +54,7 @@ create_env() {
   set_var "$tmp" SGT_DEMO_PASSWORD "$(demo_password)"
   set_var "$tmp" SGT_PERSONAL_DATA_KEY "$(openssl rand -base64 32)"
   set_var "$tmp" SGT_BLIND_INDEX_KEY "$(openssl rand -base64 32)"
+  set_var "$tmp" SGT_ACCOUNTING_ID_KEY "$(openssl rand -base64 32)"
   # Demo: OTP yalnızca kurmuş kullanıcıya sorulur; komut satırından token alınabilir.
   set_var "$tmp" SGT_OTP_REQUIREMENT CONDITIONAL
   set_var "$tmp" SGT_DEV_DIRECT_GRANT true

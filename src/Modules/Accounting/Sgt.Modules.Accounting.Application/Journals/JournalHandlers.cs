@@ -20,6 +20,11 @@ public sealed class PostJournalHandler(AccountValidator validator, JournalPoster
     public async Task<Result<Guid>> Handle(PostJournalCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (DeterministicIds.IsReserved(command.JournalId))
+        {
+            return AccountingErrors.ReservedId;
+        }
+
         var drafts = new List<JournalLineDraft>();
         foreach (var line in command.Lines ?? [])
         {

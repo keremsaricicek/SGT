@@ -114,7 +114,10 @@ public sealed class PreferencesBirthdayTests
         await Register("U3", new DateOnly(1999, 12, 25)); // 31 gün dışı
         var handler = new ListUpcomingBirthdaysHandler(Journal(), new FakeUserNames());
 
+        var journal = Journal();
+        handler = new ListUpcomingBirthdaysHandler(journal, new FakeUserNames());
         var list = await handler.Handle(new ListUpcomingBirthdaysQuery(PlayerTests.Tenant, new DateOnly(2026, 10, 26), 7), default);
+        Assert.Equal(1, journal.RangeCalls); // V6: gün başına sorgu yok, tek aralık sorgusu
         var bad = await handler.Handle(new ListUpcomingBirthdaysQuery(PlayerTests.Tenant, new DateOnly(2026, 10, 26), 32), default);
 
         Assert.Equal([new DateOnly(2026, 10, 26), new DateOnly(2026, 10, 28)], list.Value.Select(b => b.Date));
@@ -169,6 +172,21 @@ public sealed class PreferencesBirthdayTests
         private readonly HashSet<(Guid Player, int Year)> _notices = [];
 
         public List<PlayerBirthdayV1> Published { get; } = [];
+
+        public int RangeCalls { get; private set; }
+
+        public async Task<IReadOnlyList<(DateOnly Date, BirthdayCandidate Candidate)>> Between(TenantId tenantId, DateOnly from, int days, int max, CancellationToken ct)
+        {
+            RangeCalls++;
+            var result = new List<(DateOnly, BirthdayCandidate)>();
+            for (var i = 0; i < days; i++)
+            {
+                var date = from.AddDays(i);
+                result.AddRange((await On(tenantId, date, ct)).Select(c => (date, c)));
+            }
+
+            return result.Take(max).ToList();
+        }
 
         public Task<IReadOnlyList<BirthdayCandidate>> On(TenantId tenantId, DateOnly date, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<BirthdayCandidate>>(players.Items

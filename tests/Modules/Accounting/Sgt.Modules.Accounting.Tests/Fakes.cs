@@ -85,6 +85,9 @@ internal sealed class FakeJournals : IJournalRepository
         Items[journal.Id] = journal;
     }
 
+    public Task<bool> ExistsBySource(TenantId tenantId, Guid sourceEventId, int seq, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Any(j => j.SourceEventId == sourceEventId && j.SourceSeq == seq));
+
     public Task<IReadOnlyList<JournalSummary>> List(TenantId tenantId, JournalPageRequest page, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<JournalSummary>>(Items.Values.Where(j => page.BeforeNumber is null || j.Number < page.BeforeNumber).OrderByDescending(j => j.Number).Take(page.Take)
             .Select(j => new JournalSummary(j.Id, j.Number, j.EntryDate, j.Description, j.Source.ToString(), j.SourceKey, j.ReversesJournalId, j.PostedAt)).ToList());
@@ -137,7 +140,8 @@ internal sealed class FakeMappings : IMappingRepository
     public void SaveDecision(MappingProposal proposal) => Items[proposal.Id] = proposal;
 
     public Task<PostingMapping?> Active(TenantId tenantId, string sourceKey, CancellationToken ct) =>
-        Task.FromResult(Items.Values.Where(p => p.Mapping.SourceKey == sourceKey && p.Decision.Status == DecisionStatus.Approved).OrderByDescending(p => p.Decision.DecidedAt).Select(p => p.Mapping).FirstOrDefault());
+        Task.FromResult(Items.Values.Where(p => p.Mapping.SourceKey == sourceKey && p.Decision.Status == DecisionStatus.Approved).Select((p, i) => (p, i))
+            .OrderByDescending(x => x.p.Decision.DecidedAt).ThenByDescending(x => x.i).Select(x => x.p.Mapping).FirstOrDefault());
 
     public Task<IReadOnlyList<PostingMapping>> ActiveAll(TenantId tenantId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PostingMapping>>(Items.Values.Where(p => p.Decision.Status == DecisionStatus.Approved).Select(p => p.Mapping).ToList());
@@ -159,8 +163,14 @@ internal sealed class FakeSuspense : ISuspenseRepository
 
     public void SaveResolution(SuspenseItem item) => Items[item.Id] = item;
 
+    /// <summary>Gerçek depo gibi durum filtresi uygular; true ise filtre yok sayılır (tutarsız liste senaryosu).</summary>
+    public bool IgnoreStatusFilter { get; set; }
+
     public Task<IReadOnlyList<SuspenseItem>> List(TenantId tenantId, SuspensePageRequest page, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<SuspenseItem>>(Items.Values.Where(i => page.Status is null || i.Status == page.Status).OrderBy(i => i.RecordedAt).Take(page.Take).ToList());
+        Task.FromResult<IReadOnlyList<SuspenseItem>>(Items.Values
+            .Where(i => IgnoreStatusFilter || page.Status is null || i.Status == page.Status)
+            .Where(i => page.AfterAt is not { } at || page.AfterId is not { } id || i.RecordedAt > at || (i.RecordedAt == at && i.Id.CompareTo(id) > 0))
+            .OrderBy(i => i.RecordedAt).ThenBy(i => i.Id).Take(page.Take).ToList());
 }
 
 internal sealed class FakeReader(params BalanceRow[] rows) : IReportReader

@@ -277,11 +277,30 @@ namespace Sgt.Modules.Accounting.Infrastructure.Persistence.Migrations
                         onDelete: ReferentialAction.Restrict);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "period_balances",
+                schema: "accounting",
+                columns: table => new
+                {
+                    tenant_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    year = table.Column<int>(type: "integer", nullable: false),
+                    month = table.Column<int>(type: "integer", nullable: false),
+                    account_code = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    currency = table.Column<string>(type: "char(3)", nullable: false),
+                    amount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    try_amount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_period_balances", x => new { x.tenant_id, x.year, x.month, x.account_code, x.currency });
+                });
+
             migrationBuilder.CreateIndex(
                 name: "ix_journal_lines_tenant_id_account_code_currency",
                 schema: "accounting",
                 table: "journal_lines",
-                columns: new[] { "tenant_id", "account_code", "currency" });
+                columns: new[] { "tenant_id", "account_code", "currency" })
+                .Annotation("Npgsql:IndexInclude", new[] { "amount", "try_amount" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_journals_tenant_id_entry_date",
@@ -431,8 +450,9 @@ ALTER TABLE accounting.mapping_proposals
 
 ALTER TABLE accounting.suspense_items
     ADD CONSTRAINT ck_suspense_items_status CHECK (status IN ('Open','Resolved')),
-    ADD CONSTRAINT ck_suspense_items_reason CHECK (reason IN ('Unmapped','AccountInvalid','RateMissing','PeriodClosed','InvalidAmount')),
-    ADD CONSTRAINT ck_suspense_items_currency CHECK (currency IN ('TRY','EUR','GBP','USD')),
+    ADD CONSTRAINT ck_suspense_items_reason CHECK (reason IN ('Unmapped','AccountInvalid','RateMissing','PeriodClosed','InvalidAmount','UnsupportedCurrency','IdConflict')),
+    -- Askı satırı desteklenmeyen para birimini de taşıyabilir (olay kaybolmaz): 3 harfli ISO kodu, bozuk değer 'XXX'.
+    ADD CONSTRAINT ck_suspense_items_currency CHECK (currency ~ '^[A-Z]{3}$'),
     ADD CONSTRAINT ck_suspense_items_amount CHECK (amount <> 0),
     ADD CONSTRAINT ck_suspense_items_resolution CHECK (
         (status = 'Open' AND journal_id IS NULL AND resolved_at IS NULL AND resolved_by IS NULL)
@@ -443,6 +463,18 @@ ALTER TABLE accounting.period_locks
     ADD CONSTRAINT ck_period_locks_period CHECK (year BETWEEN 2000 AND 2100 AND month BETWEEN 1 AND 12);
 
 ALTER TABLE accounting.journal_counters ADD CONSTRAINT ck_journal_counters_last CHECK (last_number > 0);
+
+-- Yazan işlemin kimliği (üst düzey işlem; savepoint'ten bağımsız): satır/özet ekleme yalnız başlıkla AYNI işlemde yapılabilir.
+ALTER TABLE accounting.journals ADD COLUMN created_tx xid8 NOT NULL DEFAULT pg_current_xact_id();
+ALTER TABLE accounting.period_locks ADD COLUMN created_tx xid8 NOT NULL DEFAULT pg_current_xact_id();
+
+-- Dönem bakiye özeti (V1): kapanışta üretilen, hesap + para birimi bazında ayın NET hareketi. Append-only; kilitle aynı işlemde yazılır.
+ALTER TABLE accounting.period_balances
+    ADD CONSTRAINT ck_period_balances_period CHECK (year BETWEEN 2000 AND 2100 AND month BETWEEN 1 AND 12),
+    ADD CONSTRAINT ck_period_balances_currency CHECK (currency IN ('TRY','EUR','GBP','USD')),
+    ADD CONSTRAINT ck_period_balances_value CHECK (amount = round(amount, 2) AND try_amount = round(try_amount, 2) AND (amount <> 0 OR try_amount <> 0)),
+    ADD CONSTRAINT fk_period_balances_period FOREIGN KEY (tenant_id, year, month) REFERENCES accounting.period_locks (tenant_id, year, month),
+    ADD CONSTRAINT fk_period_balances_account FOREIGN KEY (tenant_id, account_code) REFERENCES accounting.accounts (tenant_id, code);
 
 -- Değer kayıtları değiştirilemez ve silinemez.
 CREATE FUNCTION accounting.forbid_change() RETURNS trigger AS $$
@@ -456,6 +488,8 @@ FOR EACH ROW EXECUTE FUNCTION accounting.forbid_change();
 CREATE TRIGGER journal_lines_append_only BEFORE UPDATE OR DELETE ON accounting.journal_lines
 FOR EACH ROW EXECUTE FUNCTION accounting.forbid_change();
 CREATE TRIGGER period_locks_append_only BEFORE UPDATE OR DELETE ON accounting.period_locks
+FOR EACH ROW EXECUTE FUNCTION accounting.forbid_change();
+CREATE TRIGGER period_balances_append_only BEFORE UPDATE OR DELETE ON accounting.period_balances
 FOR EACH ROW EXECUTE FUNCTION accounting.forbid_change();
 CREATE TRIGGER accounts_no_delete BEFORE DELETE ON accounting.accounts
 FOR EACH ROW EXECUTE FUNCTION accounting.forbid_change();
@@ -541,7 +575,7 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER journals_period_open BEFORE INSERT ON accounting.journals
 FOR EACH ROW EXECUTE FUNCTION accounting.check_period_open();
 
--- Defter dengesi: yevmiye başına para birimi toplamı sıfır (satır eklenirken, işlem sonunda denetlenir).
+-- Defter dengesi: yevmiye başına para birimi toplamı ve TRY karşılığı toplamı sıfır (satır eklenirken, işlem sonunda denetlenir).
 CREATE FUNCTION accounting.check_journal_balanced() RETURNS trigger AS $$
 BEGIN
     IF EXISTS (
@@ -549,6 +583,10 @@ BEGIN
         WHERE tenant_id = NEW.tenant_id AND journal_id = NEW.journal_id
         GROUP BY currency HAVING SUM(amount) <> 0) THEN
         RAISE EXCEPTION 'Dengesiz yevmiye: %', NEW.journal_id;
+    END IF;
+    -- TRY karşılıkları da yevmiye başına dengelidir (mizan/bilanço TRY tarafı).
+    IF (SELECT COALESCE(SUM(try_amount), 0) FROM accounting.journal_lines WHERE tenant_id = NEW.tenant_id AND journal_id = NEW.journal_id) <> 0 THEN
+        RAISE EXCEPTION 'TRY karşılığı dengesiz yevmiye: %', NEW.journal_id;
     END IF;
     RETURN NULL;
 END;
@@ -584,14 +622,54 @@ END;
 $$ LANGUAGE plpgsql;
 CREATE CONSTRAINT TRIGGER journals_complete AFTER INSERT ON accounting.journals
 DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION accounting.check_journal_complete();");
+FOR EACH ROW EXECUTE FUNCTION accounting.check_journal_complete();
+
+-- Satır yalnız başlığıyla AYNI işlemde eklenebilir: eski/kapalı döneme ya da mevcut yevmiyeye sonradan (dengeli çift) satır sızdırılamaz.
+CREATE FUNCTION accounting.check_line_header_same_tx() RETURNS trigger AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM accounting.journals j
+        WHERE j.tenant_id = NEW.tenant_id AND j.id = NEW.journal_id AND j.created_tx = pg_current_xact_id()) THEN
+        RAISE EXCEPTION 'Yevmiye satırı yalnız başlığıyla aynı işlemde eklenebilir: %', NEW.journal_id;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER journal_lines_same_tx BEFORE INSERT ON accounting.journal_lines
+FOR EACH ROW EXECUTE FUNCTION accounting.check_line_header_same_tx();
+
+-- Dönem özeti yalnız dönem kilidiyle AYNI işlemde yazılır (sonradan sahte özet eklenemez).
+CREATE FUNCTION accounting.check_balance_lock_same_tx() RETURNS trigger AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM accounting.period_locks p
+        WHERE p.tenant_id = NEW.tenant_id AND p.year = NEW.year AND p.month = NEW.month AND p.created_tx = pg_current_xact_id()) THEN
+        RAISE EXCEPTION 'Dönem bakiye özeti yalnız dönem kilidiyle aynı işlemde yazılır: %-%', NEW.year, NEW.month;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER period_balances_same_tx BEFORE INSERT ON accounting.period_balances
+FOR EACH ROW EXECUTE FUNCTION accounting.check_balance_lock_same_tx();");
         
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Defter/dönem/özet/askı kaydı (denetim kanıtı) varken geri dönülmez; kayıtlar silinmez (Finance fb_cash kalıbı).
             migrationBuilder.Sql(@"
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM accounting.journals) OR EXISTS (SELECT 1 FROM accounting.period_locks)
+       OR EXISTS (SELECT 1 FROM accounting.period_balances) OR EXISTS (SELECT 1 FROM accounting.suspense_items) THEN
+        RAISE EXCEPTION 'Muhasebe defter/dönem/askı kaydı var; geri dönüş yapılamaz (kayıtlar silinmez).';
+    END IF;
+END $$;
+DROP TRIGGER IF EXISTS period_balances_same_tx ON accounting.period_balances;
+DROP FUNCTION IF EXISTS accounting.check_balance_lock_same_tx();
+DROP TRIGGER IF EXISTS journal_lines_same_tx ON accounting.journal_lines;
+DROP FUNCTION IF EXISTS accounting.check_line_header_same_tx();
+DROP TRIGGER IF EXISTS period_balances_append_only ON accounting.period_balances;
 DROP TRIGGER IF EXISTS journals_complete ON accounting.journals;
 DROP FUNCTION IF EXISTS accounting.check_journal_complete();
 DROP TRIGGER IF EXISTS journal_lines_balanced ON accounting.journal_lines;
@@ -629,6 +707,10 @@ DROP FUNCTION IF EXISTS accounting.forbid_change();");
 
             migrationBuilder.DropTable(
                 name: "mapping_proposals",
+                schema: "accounting");
+
+            migrationBuilder.DropTable(
+                name: "period_balances",
                 schema: "accounting");
 
             migrationBuilder.DropTable(

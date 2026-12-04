@@ -93,6 +93,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Sgt", _connectionString);
         builder.UseSetting("CasinoPlayer:DocumentRoot", Path.Combine(Path.GetTempPath(), "sgt-test-documents", Guid.NewGuid().ToString("N")));
         builder.UseSetting("Security:PersonalDataKey", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));
+        builder.UseSetting("Security:AccountingIdKey", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("Security:BlindIndexKey", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));
         builder.ConfigureServices(services => services
             .AddAuthentication(TestAuthHandler.SchemeName)

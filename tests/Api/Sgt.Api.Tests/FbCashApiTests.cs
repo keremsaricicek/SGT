@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.Finance.Application.Cage;
 using Sgt.Modules.Finance.Application.FbCash;
+using Sgt.Modules.Finance.Application.Ports;
 
 namespace Sgt.Api.Tests;
 
@@ -53,6 +55,30 @@ public sealed class FbCashApiTests(ApiFactory api) : IClassFixture<ApiFactory>
         await AssertRejected(connection, $"DELETE FROM finance.fb_cash_receipts WHERE payment_id = '{paidPending}'");
         await AssertRejected(connection, $"UPDATE finance.fb_cash_receipts SET status = 'Pending', shift_id = NULL, resolved_at = NULL WHERE payment_id = '{paidPending}'");
         await AssertRejected(connection, $"UPDATE finance.fb_cash_receipts SET amount = 1 WHERE payment_id = '{paidToShift}'");
+    }
+
+    [Fact]
+    public async Task Concurrent_apply_loses_with_a_conflict_not_a_trigger_failure()
+    {
+        var outlet = await Setup();
+        var (noShift, _) = await Waiter(openShift: false);
+        var payment = await PayCash(noShift, outlet, 100m);
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        Assert.Equal(1L, await WaitCount(connection, $"SELECT count(*) FROM finance.fb_cash_receipts WHERE payment_id = '{payment}' AND status = 'Pending'"));
+        var opened = await noShift.PostAsJsonAsync("/api/v1/cage/shifts", new { opening = new[] { new { instrument = "Cash", currency = "TRY", amount = 1_000m } }, reasonCode = "SHIFT_START" });
+        var shift = (await opened.Content.ReadFromJsonAsync<IdResponse>())!.Id;
+
+        // İlk uygulayıcı kaydı Pending okur (xmin alır), araya ikinci uygulayıcı girip commit eder.
+        await using var scope = api.Services.CreateAsyncScope();
+        var receipts = scope.ServiceProvider.GetRequiredService<IFbCashReceiptRepository>();
+        var receipt = (await receipts.Get(ApiFactory.Tenant, payment, default))!;
+        var audit = new AuditContext(UserId.New(), "T", ReasonCode.Of("FB_CASH"), Guid.NewGuid());
+        await receipts.MarkApplied(receipt, shift, audit, DateTimeOffset.UtcNow, default);
+        Assert.Equal(HttpStatusCode.NoContent, (await noShift.PostAsJsonAsync($"/api/v1/fb-cash/{payment}/apply", new { shiftId = shift, reasonCode = "FB_CASH" })).StatusCode);
+
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => scope.ServiceProvider.GetRequiredService<IFinanceUnitOfWork>().Commit(default));
+        Assert.Equal(1L, await Count(connection, $"SELECT count(*) FROM finance.cage_transactions WHERE id = '{payment}'"));
     }
 
     private async Task<Guid> Setup()

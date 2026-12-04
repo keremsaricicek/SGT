@@ -20,7 +20,22 @@ public sealed class JournalPoster(IPeriodRepository periods, IExchangeRateQuery 
 
     public Task<Journal?> Find(TenantId tenantId, Guid journalId, CancellationToken ct) => journals.Get(tenantId, journalId, ct);
 
+    public Task<bool> ExistsBySource(TenantId tenantId, Guid sourceEventId, int seq, CancellationToken ct) => journals.ExistsBySource(tenantId, sourceEventId, seq, ct);
+
+    /// <summary>Kurar ve saklar (elle yazım yolu).</summary>
     public async Task<Result<Journal>> Post(PostingRequest request, CancellationToken ct)
+    {
+        var built = await Build(request, ct);
+        if (built.IsSuccess)
+        {
+            Store(built.Value, request.Audit);
+        }
+
+        return built;
+    }
+
+    /// <summary>Dönem kilidi, kur ve denge kurallarıyla yevmiyeyi KURAR ama saklamaz; saklama çağıranın kararıdır (<see cref="Store(Journal, AuditContext)"/>).</summary>
+    public async Task<Result<Journal>> Build(PostingRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (await periods.IsClosed(request.TenantId, request.EntryDate, ct))
@@ -46,12 +61,6 @@ public sealed class JournalPoster(IPeriodRepository periods, IExchangeRateQuery 
         var journal = Journal.Post(
             request.JournalId, request.TenantId, request.EntryDate, request.Description, request.Source, request.SourceKey, request.SourceEventId,
             request.SourceSeq, request.Lines, table, request.Audit, clock.UtcNow);
-        if (journal.IsFailure)
-        {
-            return journal;
-        }
-
-        Store(journal.Value, request.Audit);
         return journal;
     }
 
@@ -68,7 +77,7 @@ public sealed class JournalPoster(IPeriodRepository periods, IExchangeRateQuery 
         return Result.Success();
     }
 
-    private void Store(Journal journal, AuditContext audit)
+    public void Store(Journal journal, AuditContext audit)
     {
         journals.Add(journal);
         outbox.Add(Changes.Of(journal.TenantId, audit, journal.PostedAt, journal.Id, "JournalPosted", $"{journal.Source} {journal.EntryDate:yyyy-MM-dd}", Changes.Dto(journal)));

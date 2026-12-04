@@ -18,6 +18,11 @@ public interface IBirthdayJournal
     /// </summary>
     Task<IReadOnlyList<BirthdayCandidate>> On(TenantId tenantId, DateOnly date, CancellationToken ct);
 
+    /// <summary>
+    /// <c>from</c>'dan başlayan <c>days</c> günün adayları TEK sorguyla (gün sırasıyla; her gün kendi içinde soyad/ad sıralı), en çok <c>max</c> kayıt.
+    /// </summary>
+    Task<IReadOnlyList<(DateOnly Date, BirthdayCandidate Candidate)>> Between(TenantId tenantId, DateOnly from, int days, int max, CancellationToken ct);
+
     /// <summary>Olayları outbox'a ve bildirim satırlarını yazar. Aynı (oyuncu, yıl) ikinci kez yazılamaz.</summary>
     Task Publish(TenantId tenantId, int year, IReadOnlyList<PlayerBirthdayV1> events, CancellationToken ct);
 }
@@ -83,14 +88,7 @@ public sealed class ListUpcomingBirthdaysHandler(IBirthdayJournal journal, IUser
             return InvalidRange;
         }
 
-        var list = new List<(DateOnly Date, BirthdayCandidate Candidate)>();
-        for (var i = 0; i < query.Days && list.Count < MaxResults; i++)
-        {
-            var date = query.From.AddDays(i);
-            list.AddRange((await journal.On(query.TenantId, date, ct)).Select(c => (date, c)));
-        }
-
-        var page = list.Take(MaxResults).ToList();
+        var page = (await journal.Between(query.TenantId, query.From, query.Days, MaxResults, ct)).Take(MaxResults).ToList();
         var hostIds = page.Where(b => b.Candidate.HostUserId is not null).Select(b => b.Candidate.HostUserId!.Value).Distinct().ToList();
         var names = await userNames.DisplayNames(query.TenantId, hostIds, ct);
         return Result.Success<IReadOnlyList<UpcomingBirthdayView>>(page.Select(b => new UpcomingBirthdayView(

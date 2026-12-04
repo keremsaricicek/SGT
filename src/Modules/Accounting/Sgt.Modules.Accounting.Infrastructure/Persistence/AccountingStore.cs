@@ -21,6 +21,9 @@ internal sealed class TrackedAccounting
     public Dictionary<Guid, SuspenseRow> Suspense { get; } = [];
 
     public Dictionary<string, AccountRow> Accounts { get; } = [];
+
+    /// <summary>Bu işlemde kapatılan dönemler: kilitle aynı işlemde bakiye özeti üretilir.</summary>
+    public List<PeriodLock> ClosedPeriods { get; } = [];
 }
 
 internal static class AuditMapping
@@ -115,6 +118,9 @@ internal sealed class JournalRepository(AccountingDbContext db, TrackedAccountin
     }
 
     public void Add(Journal journal) => tracked.NewJournals.Add(journal);
+
+    public Task<bool> ExistsBySource(TenantId tenantId, Guid sourceEventId, int seq, CancellationToken ct) =>
+        db.Journals.AsNoTracking().AnyAsync(j => j.TenantId == tenantId.Value && j.SourceEventId == sourceEventId && j.SourceSeq == seq, ct);
 
     public async Task<IReadOnlyList<JournalSummary>> List(TenantId tenantId, JournalPageRequest page, CancellationToken ct)
     {
@@ -361,7 +367,7 @@ internal sealed class SuspenseRepository(AccountingDbContext db, TrackedAccounti
             r.ResolvedAt);
 }
 
-internal sealed class PeriodRepository(AccountingDbContext db) : IPeriodRepository
+internal sealed class PeriodRepository(AccountingDbContext db, TrackedAccounting tracked) : IPeriodRepository
 {
     public Task<bool> IsClosed(TenantId tenantId, DateOnly date, CancellationToken ct)
     {
@@ -383,6 +389,7 @@ internal sealed class PeriodRepository(AccountingDbContext db) : IPeriodReposito
         var row = new PeriodLockRow { TenantId = periodLock.TenantId.Value, Id = periodLock.Id, Year = periodLock.Year, Month = periodLock.Month, LockedAt = periodLock.LockedAt };
         AuditMapping.Copy(periodLock.Audit, row);
         db.PeriodLocks.Add(row);
+        tracked.ClosedPeriods.Add(periodLock);
     }
 
     public async Task<IReadOnlyList<PeriodLock>> List(TenantId tenantId, int? beforeKey, int take, CancellationToken ct)
@@ -418,6 +425,12 @@ internal sealed class AccountingUnitOfWork(AccountingDbContext db, TrackedAccoun
         var transaction = owns ? await db.Database.BeginTransactionAsync(ct) : db.Database.CurrentTransaction!;
         try
         {
+            if (tracked.ClosedPeriods.Count > 0)
+            {
+                // Dönem kapatma: bekleyen yevmiye yazımları bitene kadar bekler, sonrası yazımlar kapalı dönem tetikleyicisine takılır; özet eksiksiz olur.
+                await db.Database.ExecuteSqlRawAsync("LOCK TABLE accounting.journals IN SHARE MODE", ct);
+            }
+
             foreach (var journal in tracked.NewJournals.ToList())
             {
                 journal.AssignNumber(await NextNumber(journal.TenantId, ct));
@@ -426,6 +439,12 @@ internal sealed class AccountingUnitOfWork(AccountingDbContext db, TrackedAccoun
 
             tracked.NewJournals.Clear();
             await db.SaveChangesAsync(ct);
+            foreach (var closed in tracked.ClosedPeriods.ToList())
+            {
+                await SnapshotPeriod(closed, ct);
+            }
+
+            tracked.ClosedPeriods.Clear();
             if (owns)
             {
                 await transaction.CommitAsync(ct);
@@ -446,6 +465,22 @@ internal sealed class AccountingUnitOfWork(AccountingDbContext db, TrackedAccoun
                 await transaction.DisposeAsync();
             }
         }
+    }
+
+    /// <summary>Kapanan ayın hesap + para birimi bazında NET hareketi (append-only özet). Kapalı ay değişmediği için özet her zaman doğrudur; raporlar açılışı buradan okur.</summary>
+    private async Task SnapshotPeriod(PeriodLock period, CancellationToken ct)
+    {
+        var start = new DateOnly(period.Year, period.Month, 1);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO accounting.period_balances (tenant_id, year, month, account_code, currency, amount, try_amount)
+            SELECT l.tenant_id, {period.Year}, {period.Month}, l.account_code, l.currency, SUM(l.amount), SUM(l.try_amount)
+            FROM accounting.journals j
+            JOIN accounting.journal_lines l ON l.tenant_id = j.tenant_id AND l.journal_id = j.id
+            WHERE j.tenant_id = {period.TenantId.Value} AND j.entry_date >= {start} AND j.entry_date < {start.AddMonths(1)}
+            GROUP BY l.tenant_id, l.account_code, l.currency
+            HAVING SUM(l.amount) <> 0 OR SUM(l.try_amount) <> 0
+            """, ct);
     }
 
     private async Task<long> NextNumber(TenantId tenantId, CancellationToken ct)
@@ -476,37 +511,114 @@ internal sealed class AccountingUnitOfWork(AccountingDbContext db, TrackedAccoun
     }
 }
 
-/// <summary>Raporlar için tutarlı okuma: tek RepeatableRead işlemde, tarih ve gruplama SQL'de (Spec 036 KK4).</summary>
+/// <summary>
+/// Raporlar için tutarlı okuma: tek RepeatableRead işlemde (Spec 036 KK4). Dönem kilitli (kapanmış) aylar için açılış bakiyesi append-only
+/// <c>period_balances</c> özetinden okunur; yalnız açık aylardaki ve aralık içindeki satırlar canlı taranır (defter büyüdükçe doğrusal yavaşlamaz).
+/// </summary>
 internal sealed class ReportReader(AccountingDbContext db) : IReportReader
 {
+    private const string Sql = """
+        WITH snap AS (
+            SELECT b.account_code, b.currency, SUM(b.amount) AS amount, SUM(b.try_amount) AS try_amount
+            FROM accounting.period_balances b
+            WHERE b.tenant_id = @tenant AND (b.year * 100 + b.month) = ANY(@closed)
+            GROUP BY b.account_code, b.currency),
+        live AS (
+            SELECT l.account_code, l.currency,
+                COALESCE(SUM(l.amount) FILTER (WHERE j.entry_date < @from), 0) AS opening,
+                COALESCE(SUM(l.try_amount) FILTER (WHERE j.entry_date < @from), 0) AS opening_try,
+                COALESCE(SUM(l.amount) FILTER (WHERE j.entry_date >= @from AND l.amount > 0), 0) AS debit,
+                COALESCE(-SUM(l.amount) FILTER (WHERE j.entry_date >= @from AND l.amount < 0), 0) AS credit,
+                COALESCE(SUM(l.try_amount) FILTER (WHERE j.entry_date >= @from AND l.amount > 0), 0) AS debit_try,
+                COALESCE(-SUM(l.try_amount) FILTER (WHERE j.entry_date >= @from AND l.amount < 0), 0) AS credit_try
+            FROM unnest(@range_from, @range_to) AS r(f, t)
+            JOIN accounting.journals j ON j.tenant_id = @tenant AND j.entry_date BETWEEN r.f AND r.t
+            JOIN accounting.journal_lines l ON l.tenant_id = j.tenant_id AND l.journal_id = j.id
+            GROUP BY l.account_code, l.currency),
+        keys AS (SELECT account_code, currency FROM snap UNION SELECT account_code, currency FROM live)
+        SELECT k.account_code, a.name, a.kind, k.currency,
+            COALESCE(s.amount, 0) + COALESCE(v.opening, 0), COALESCE(s.try_amount, 0) + COALESCE(v.opening_try, 0),
+            COALESCE(v.debit, 0), COALESCE(v.credit, 0), COALESCE(v.debit_try, 0), COALESCE(v.credit_try, 0)
+        FROM keys k
+        JOIN accounting.accounts a ON a.tenant_id = @tenant AND a.code = k.account_code
+        LEFT JOIN snap s ON s.account_code = k.account_code AND s.currency = k.currency
+        LEFT JOIN live v ON v.account_code = k.account_code AND v.currency = k.currency
+        """;
+
     public async Task<IReadOnlyList<BalanceRow>> Balances(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        var tenant = tenantId.Value;
-        var start = from;
-        var end = to;
-        var rows = await (
-            from j in db.Journals.AsNoTracking()
-            from l in j.Lines
-            join a in db.Accounts.AsNoTracking() on new { l.TenantId, Code = l.AccountCode } equals new { a.TenantId, a.Code }
-            where j.TenantId == tenant && j.EntryDate <= end
-            group new { j.EntryDate, l } by new { l.AccountCode, a.Name, a.Kind, l.Currency } into g
-            select new
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        var closed = await ClosedMonthsBefore(connection, transaction, tenantId, from, to, ct);
+        var (rangeFrom, rangeTo) = LiveRanges(closed, to);
+
+        await using var command = new NpgsqlCommand(Sql, connection, (NpgsqlTransaction)transaction.GetDbTransaction());
+        command.Parameters.AddWithValue("tenant", tenantId.Value);
+        command.Parameters.AddWithValue("from", from);
+        command.Parameters.Add(new NpgsqlParameter("closed", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Integer) { Value = closed.Select(m => (m.Year * 100) + m.Month).ToArray() });
+        command.Parameters.Add(new NpgsqlParameter("range_from", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Date) { Value = rangeFrom });
+        command.Parameters.Add(new NpgsqlParameter("range_to", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Date) { Value = rangeTo });
+        var rows = new List<BalanceRow>();
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
             {
-                g.Key.AccountCode,
-                g.Key.Name,
-                g.Key.Kind,
-                g.Key.Currency,
-                Opening = g.Where(x => x.EntryDate < start).Sum(x => x.l.Amount),
-                OpeningTry = g.Where(x => x.EntryDate < start).Sum(x => x.l.TryAmount),
-                Debit = g.Where(x => x.EntryDate >= start && x.l.Amount > 0).Sum(x => x.l.Amount),
-                Credit = -g.Where(x => x.EntryDate >= start && x.l.Amount < 0).Sum(x => x.l.Amount),
-                DebitTry = g.Where(x => x.EntryDate >= start && x.l.Amount > 0).Sum(x => x.l.TryAmount),
-                CreditTry = -g.Where(x => x.EntryDate >= start && x.l.Amount < 0).Sum(x => x.l.TryAmount),
-            }).ToListAsync(ct);
+                rows.Add(new BalanceRow(
+                    reader.GetString(0), reader.GetString(1), Enum.Parse<AccountKind>(reader.GetString(2)), reader.GetString(3),
+                    reader.GetDecimal(4), reader.GetDecimal(5), reader.GetDecimal(6), reader.GetDecimal(7), reader.GetDecimal(8), reader.GetDecimal(9)));
+            }
+        }
+
         await transaction.CommitAsync(ct);
-        return rows.Select(r => new BalanceRow(
-            r.AccountCode, r.Name, Enum.Parse<AccountKind>(r.Kind), r.Currency, r.Opening, r.OpeningTry, r.Debit, r.Credit, r.DebitTry, r.CreditTry)).ToList();
+        return rows;
+    }
+
+    /// <summary>Tamamı <c>from</c> tarihinden önce kalan ve <c>to</c>'yu aşmayan kilitli aylar (özetle okunacaklar).</summary>
+    private static async Task<List<(int Year, int Month)>> ClosedMonthsBefore(
+        NpgsqlConnection connection, IDbContextTransaction transaction, TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT year, month FROM accounting.period_locks WHERE tenant_id = @tenant ORDER BY year, month", connection, (NpgsqlTransaction)transaction.GetDbTransaction());
+        command.Parameters.AddWithValue("tenant", tenantId.Value);
+        var months = new List<(int, int)>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var (year, month) = (reader.GetInt32(0), reader.GetInt32(1));
+            var last = new DateOnly(year, month, 1).AddMonths(1).AddDays(-1);
+            if (last < from && last <= to)
+            {
+                months.Add((year, month));
+            }
+        }
+
+        return months;
+    }
+
+    /// <summary>Kilitli aylar çıkarılmış, (−∞, to] aralığının ayrık tarih dilimleri (canlı taranacak yerler).</summary>
+    private static (DateOnly[] From, DateOnly[] To) LiveRanges(List<(int Year, int Month)> closed, DateOnly to)
+    {
+        var (froms, tos) = (new List<DateOnly>(), new List<DateOnly>());
+        var cursor = DateOnly.MinValue;
+        foreach (var (year, month) in closed)
+        {
+            var first = new DateOnly(year, month, 1);
+            if (first > cursor)
+            {
+                froms.Add(cursor);
+                tos.Add(first.AddDays(-1));
+            }
+
+            cursor = first.AddMonths(1);
+        }
+
+        if (cursor <= to)
+        {
+            froms.Add(cursor);
+            tos.Add(to);
+        }
+
+        return (froms.ToArray(), tos.ToArray());
     }
 }
 

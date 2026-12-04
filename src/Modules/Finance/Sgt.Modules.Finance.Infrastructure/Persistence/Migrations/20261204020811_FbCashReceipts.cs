@@ -34,7 +34,8 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     resolved_by = table.Column<Guid>(type: "uuid", nullable: true),
                     resolved_terminal = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     resolved_reason_code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
-                    resolved_correlation_id = table.Column<Guid>(type: "uuid", nullable: true)
+                    resolved_correlation_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
                 },
                 constraints: table =>
                 {

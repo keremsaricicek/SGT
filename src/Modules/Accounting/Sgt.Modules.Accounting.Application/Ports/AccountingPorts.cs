@@ -35,6 +35,9 @@ public interface IJournalRepository
 
     void Add(Journal journal);
 
+    /// <summary>Otomatik kaydın tekrar kararı: (tenant, kaynak olay, sıra) UNIQUE indeksine dayanır; elle/ters kayıt bu anahtarı taşımaz.</summary>
+    Task<bool> ExistsBySource(TenantId tenantId, Guid sourceEventId, int seq, CancellationToken ct);
+
     /// <summary>Yevmiye numarasına göre azalan, imleçli; Take+1 satır döner; filtre SQL'de.</summary>
     Task<IReadOnlyList<JournalSummary>> List(TenantId tenantId, JournalPageRequest page, CancellationToken ct);
 }

@@ -36,4 +36,5 @@ public sealed record PeriodView(Guid Id, int Year, int Month, DateTimeOffset Loc
 
 public sealed record PeriodPage(IReadOnlyList<PeriodView> Items, string? NextCursor);
 
-public sealed record ReprocessSummary(int Attempted, int Resolved, int StillOpen);
+/// <summary>NextCursor doluysa daha fazla açık askı kaydı vardır; aynı komut imleçle tekrar çağrılır (çözülemeyen kayıtlar sırayı bloke etmez).</summary>
+public sealed record ReprocessSummary(int Attempted, int Resolved, int StillOpen, string? NextCursor = null);

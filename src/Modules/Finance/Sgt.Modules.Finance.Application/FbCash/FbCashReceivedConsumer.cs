@@ -15,6 +15,8 @@ public sealed class FbCashReceivedConsumer(IFbCashReceiptRepository receipts, IS
     : IIntegrationEventHandler<FbCashReceivedV1>
 {
     private const string HandlerName = nameof(FbCashReceivedConsumer);
+    private const string UnknownCurrency = "XXX";
+    private const decimal MaxStorable = 1_000_000_000_000_000m; // numeric(18,2) sınırı
 
     public async Task Handle(FbCashReceivedV1 integrationEvent, CancellationToken ct)
     {
@@ -37,9 +39,23 @@ public sealed class FbCashReceivedConsumer(IFbCashReceiptRepository receipts, IS
     private async Task Record(FbCashReceivedV1 e, CancellationToken ct)
     {
         var now = clock.UtcNow;
-        var amount = Money.Of(e.Amount, e.Currency);
+
+        // Bozuk olay (geçersiz para birimi kodu, negatif/sıfır/çok ondalıklı/taşan tutar) poison olay olmaz: Money.Of'a ulaşmadan kalıcı neden olarak
+        // "Rejected" yazılır ve görünür kalır. Bekleyen kayıt hiçbir zaman uygulanamayacak bir değer taşımaz.
+        var currency = e.Currency?.Trim().ToUpperInvariant();
+        var storableCurrency = currency is { Length: 3 } && currency.All(char.IsAsciiLetterUpper) ? currency : UnknownCurrency;
+        var invalid = !SupportedCurrencies.IsSupported(storableCurrency) ? FinanceErrors.UnsupportedCurrency
+            : e.Amount <= 0 || decimal.Round(e.Amount, 2) != e.Amount ? FinanceErrors.InvalidAmount
+            : null;
+        var amount = Money.Of(Math.Abs(e.Amount) < MaxStorable ? decimal.Round(e.Amount, 2) : 0m, storableCurrency);
         FbCashReceipt Receipt(FbCashReceiptStatus status, Guid? shiftId = null, string? error = null) =>
             new(e.TenantId, e.PaymentId, e.TabId, amount, e.Audit, e.OccurredAt, now, status, shiftId, error, status == FbCashReceiptStatus.Pending ? null : now);
+
+        if (invalid is not null)
+        {
+            receipts.Add(Receipt(FbCashReceiptStatus.Rejected, error: invalid.Code));
+            return;
+        }
 
         var shiftId = await shifts.FindOpenShiftId(e.TenantId, e.Audit.Actor, ct);
         var shift = shiftId is { } id ? await shifts.Get(e.TenantId, id, ct) : null;

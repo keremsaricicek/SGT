@@ -11651,7 +11651,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReprocessRequest"
+                "$ref": "#/components/schemas/ReprocessSuspenseRequest"
               }
             }
           },
@@ -12724,7 +12724,8 @@
           "totals",
           "assetsTry",
           "liabilitiesAndEquityTry",
-          "netResultTry"
+          "netResultTry",
+          "isBalancedTry"
         ],
         "type": "object",
         "properties": {
@@ -12779,6 +12780,9 @@
               "string"
             ],
             "format": "double"
+          },
+          "isBalancedTry": {
+            "type": "boolean"
           }
         }
       },
@@ -18109,18 +18113,10 @@
       },
       "ReprocessRequest": {
         "required": [
-          "entryDate",
           "reasonCode"
         ],
         "type": "object",
         "properties": {
-          "entryDate": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
           "reasonCode": {
             "type": "string"
           }
@@ -18157,6 +18153,37 @@
               "string"
             ],
             "format": "int32"
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ReprocessSuspenseRequest": {
+        "required": [
+          "entryDate",
+          "reasonCode"
+        ],
+        "type": "object",
+        "properties": {
+          "entryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -19882,7 +19909,8 @@
           "from",
           "to",
           "lines",
-          "totals"
+          "totals",
+          "tryTotal"
         ],
         "type": "object",
         "properties": {
@@ -19905,6 +19933,9 @@
             "items": {
               "$ref": "#/components/schemas/TrialBalanceTotal"
             }
+          },
+          "tryTotal": {
+            "$ref": "#/components/schemas/TrialBalanceTryTotal"
           }
         }
       },
@@ -20015,6 +20046,35 @@
           "currency": {
             "type": "string"
           },
+          "debit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "credit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "isBalanced": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TrialBalanceTryTotal": {
+        "required": [
+          "debit",
+          "credit",
+          "isBalanced"
+        ],
+        "type": "object",
+        "properties": {
           "debit": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
             "type": [

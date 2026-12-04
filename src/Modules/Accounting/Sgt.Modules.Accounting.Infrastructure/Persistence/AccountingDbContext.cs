@@ -25,6 +25,8 @@ public sealed class AccountingDbContext(DbContextOptions<AccountingDbContext> op
 
     internal DbSet<PeriodLockRow> PeriodLocks => Set<PeriodLockRow>();
 
+    internal DbSet<PeriodBalanceRow> PeriodBalances => Set<PeriodBalanceRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -63,7 +65,8 @@ public sealed class AccountingDbContext(DbContextOptions<AccountingDbContext> op
         {
             e.ToTable("journal_lines");
             e.HasKey(l => new { l.TenantId, l.JournalId, l.LineNo });
-            e.HasIndex(l => new { l.TenantId, l.AccountCode, l.Currency });
+            // Kapsayıcı indeks: hesap bazlı toplamlar (amount, try_amount) tabloya inmeden indeksten okunur.
+            e.HasIndex(l => new { l.TenantId, l.AccountCode, l.Currency }).IncludeProperties(l => new { l.Amount, l.TryAmount });
             e.HasOne<AccountRow>().WithMany().HasForeignKey(l => new { l.TenantId, l.AccountCode }).OnDelete(DeleteBehavior.Restrict);
             e.Property(l => l.AccountCode).HasMaxLength(20);
             e.Property(l => l.Currency).HasColumnType("char(3)");
@@ -126,6 +129,17 @@ public sealed class AccountingDbContext(DbContextOptions<AccountingDbContext> op
             e.HasIndex(p => new { p.TenantId, p.Year, p.Month }).IsUnique();
             e.Property(p => p.Terminal).HasMaxLength(100);
             e.Property(p => p.ReasonCode).HasMaxLength(50);
+        });
+
+        // Dönem kapanışında üretilen, hesap + para birimi bazında ayın NET hareketi (append-only; tetikleyici/FK migration'da). Raporların açılış bakiyesi buradan okunur.
+        modelBuilder.Entity<PeriodBalanceRow>(e =>
+        {
+            e.ToTable("period_balances");
+            e.HasKey(b => new { b.TenantId, b.Year, b.Month, b.AccountCode, b.Currency });
+            e.Property(b => b.AccountCode).HasMaxLength(20);
+            e.Property(b => b.Currency).HasColumnType("char(3)");
+            e.Property(b => b.Amount).HasPrecision(18, 2);
+            e.Property(b => b.TryAmount).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<JournalCounterRow>(e =>
@@ -321,6 +335,23 @@ internal sealed class PeriodLockRow : AuditedRow
     public int Month { get; set; }
 
     public DateTimeOffset LockedAt { get; set; }
+}
+
+internal sealed class PeriodBalanceRow
+{
+    public Guid TenantId { get; set; }
+
+    public int Year { get; set; }
+
+    public int Month { get; set; }
+
+    public string AccountCode { get; set; } = string.Empty;
+
+    public string Currency { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public decimal TryAmount { get; set; }
 }
 
 internal sealed class JournalCounterRow

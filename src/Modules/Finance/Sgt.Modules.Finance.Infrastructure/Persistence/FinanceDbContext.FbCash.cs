@@ -28,6 +28,7 @@ public sealed partial class FinanceDbContext
             e.Property(r => r.ReasonCode).HasMaxLength(50);
             e.Property(r => r.ResolvedTerminal).HasMaxLength(100);
             e.Property(r => r.ResolvedReasonCode).HasMaxLength(50);
+            e.Property(r => r.Version).IsRowVersion(); // xmin: eşzamanlı iki uygulamada ikincisi 409 (ConcurrencyConflictException)
         });
     }
 }
@@ -72,4 +73,6 @@ internal sealed class FbCashReceiptRow
     public string? ResolvedReasonCode { get; set; }
 
     public Guid? ResolvedCorrelationId { get; set; }
+
+    public uint Version { get; set; }
 }

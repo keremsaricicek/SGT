@@ -9,6 +9,8 @@ public enum SuspenseReason
     RateMissing,
     PeriodClosed,
     InvalidAmount,
+    UnsupportedCurrency,
+    IdConflict,
 }
 
 public enum SuspenseStatus

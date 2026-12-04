@@ -90,6 +90,36 @@ public sealed class FbCashTests
         Assert.Empty(_shift.Transactions);
     }
 
+    [Theory]
+    [InlineData("EURO", 10, "Finance.UnsupportedCurrency", true)]
+    [InlineData("", 10, "Finance.UnsupportedCurrency", true)]
+    [InlineData("JPY", 10, "Finance.UnsupportedCurrency", false)]
+    [InlineData("TRY", -5, "Finance.InvalidAmount", true)]
+    [InlineData("TRY", 0, "Finance.InvalidAmount", false)]
+    [InlineData("TRY", 10.123, "Finance.InvalidAmount", true)]
+    public async Task Malformed_event_is_recorded_as_rejected_never_thrown_or_left_pending(string currency, double amount, string error, bool hasOpenShift)
+    {
+        _shifts.HasOpen = hasOpenShift;
+        var e = Event((decimal)amount, currency);
+
+        await Consumer().Handle(e, default); // fırlatmamalı (poison olay yok)
+        await Consumer().Handle(e with { EventId = Guid.NewGuid() }, default);
+
+        var rejected = Assert.Single(_receipts.Items);
+        Assert.Equal((FbCashReceiptStatus.Rejected, error), (rejected.Status, rejected.ErrorCode));
+        Assert.Empty(_shift.Transactions);
+    }
+
+    [Fact]
+    public async Task Overflowing_amount_is_rejected_with_a_storable_value()
+    {
+        await Consumer().Handle(Event(decimal.MaxValue, "TRY"), default);
+
+        var rejected = Assert.Single(_receipts.Items);
+        Assert.Equal(FbCashReceiptStatus.Rejected, rejected.Status);
+        Assert.True(Math.Abs(rejected.Amount.Amount) < 1_000_000_000_000_000m);
+    }
+
     [Fact]
     public async Task Apply_unknown_or_already_rejected_or_foreign_shift_is_refused()
     {

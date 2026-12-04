@@ -23,6 +23,8 @@ public static class AccountingErrors
     public static readonly Error InvalidSide = new("Accounting.InvalidSide", "Taraf Debit veya Credit olmalıdır.");
     public static readonly Error RateMissing = new("Accounting.RateMissing", "Bu para birimi için kur tanımlı değil.");
     public static readonly Error PeriodClosed = new("Accounting.PeriodClosed", "Kayıt tarihi kapatılmış bir döneme düşüyor.", ErrorKind.Conflict);
+    public static readonly Error ReservedId = new("Accounting.ReservedId", "Bu kimlik biçimi sistem kayıtlarına ayrılmıştır; yeni bir kimlik üretin.");
+    public static readonly Error IdConflict = new("Accounting.IdConflict", "Bu kimlikle farklı türde bir yevmiye zaten var.", ErrorKind.Conflict);
     public static readonly Error DuplicateRequestMismatch = new("Accounting.DuplicateRequestMismatch", "Aynı istek kimliği farklı içerikle kullanılmış.", ErrorKind.Conflict);
 
     public static readonly Error ReversalNotFound = new("Accounting.ReversalNotFound", "Ters kayıt talebi bulunamadı.", ErrorKind.NotFound);

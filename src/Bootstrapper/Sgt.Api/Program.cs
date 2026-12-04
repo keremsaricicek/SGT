@@ -100,7 +100,7 @@ builder.Services.AddGamingFloorModule(
 builder.Services.AddLoyaltyModule(connectionString);
 builder.Services.AddFoodBeverageModule(connectionString);
 builder.Services.AddReportingModule(connectionString);
-builder.Services.AddAccountingModule(connectionString);
+builder.Services.AddAccountingModule(connectionString, builder.Configuration["Security:AccountingIdKey"]);
 
 // Kişisel veri anahtarları secret manager'dan gelir (ADR-0005).
 builder.Services.AddSingleton<IPersonalDataProtector>(_ => AesGcmPersonalDataProtector.FromBase64(

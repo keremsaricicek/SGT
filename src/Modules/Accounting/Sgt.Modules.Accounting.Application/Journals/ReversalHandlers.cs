@@ -57,7 +57,7 @@ public sealed class RequestReversalHandler(JournalPoster poster, IReversalReposi
 /// <summary>
 /// İkinci kişi onaylar/reddeder; öneren karar veremez. Onayda orijinal, dönem kilidi ve tekillik yeniden doğrulanır, ters kayıt yazılır.
 /// </summary>
-public sealed class DecideReversalHandler(IReversalRepository reversals, JournalPoster poster, IAccountingOutbox outbox, IAccountingUnitOfWork unitOfWork, IClock clock)
+public sealed class DecideReversalHandler(IReversalRepository reversals, JournalPoster poster, DeterministicIds ids, IAccountingOutbox outbox, IAccountingUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<DecideReversalCommand>
 {
     public async Task<Result> Handle(DecideReversalCommand command, CancellationToken ct)
@@ -84,7 +84,14 @@ public sealed class DecideReversalHandler(IReversalRepository reversals, Journal
                 return AccountingErrors.JournalNotFound;
             }
 
-            var reversal = Journal.ReverseOf(original, DeterministicId.For(request.Id, 0, "R"), request.EntryDate, command.Audit, at);
+            // Ters kayıt kimliği istemci kimliğinden anahtarlı HMAC ile türer ve ayrılmış sürümdedir: elle kayıtla önceden alınamaz.
+            var reversalId = ids.For(command.TenantId, request.Id, 0, "reversal");
+            if (await poster.Find(command.TenantId, reversalId, ct) is { } taken && (taken.Source != JournalSource.Reversal || taken.ReversesJournalId != original.Id))
+            {
+                return AccountingErrors.IdConflict;
+            }
+
+            var reversal = Journal.ReverseOf(original, reversalId, request.EntryDate, command.Audit, at);
             if (reversal.IsFailure)
             {
                 return reversal.Error;

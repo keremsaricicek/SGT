@@ -84,6 +84,7 @@ services:
       DemoSeed__Scale: ${SGT_DEMO_SCALE:-Full}
       Security__PersonalDataKey: ${SGT_PERSONAL_DATA_KEY:?deploy/.env eksik}
       Security__BlindIndexKey: ${SGT_BLIND_INDEX_KEY:?deploy/.env eksik}
+      Security__AccountingIdKey: ${SGT_ACCOUNTING_ID_KEY:?deploy/.env eksik}
     ports:
       - "127.0.0.1:${API_PORT:-5080}:8080"
     depends_on:

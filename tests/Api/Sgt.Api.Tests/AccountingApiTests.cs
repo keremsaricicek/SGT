@@ -431,6 +431,118 @@ public sealed class AccountingApiTests(ApiFactory api) : IClassFixture<ApiFactor
         Assert.DoesNotContain(page.Items, a => a.Code == code);
     }
 
+    [Fact]
+    public async Task Unsupported_currency_event_is_kept_in_suspense_not_dead_lettered()
+    {
+        var staff = await Staff();
+        var marker = new MarkerChangedV1(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, ApiFactory.Tenant, new AuditContext(UserId.New(), "KASA-1", ReasonCode.Of("MARKER"), Guid.NewGuid()),
+            Guid.NewGuid(), Guid.NewGuid(), "Approved", "JPY", 500m, Today, null, 0m, Guid.NewGuid());
+
+        await Dispatch(marker); // fırlatmamalı: askı satırı geçerli kalır
+
+        var suspense = (await staff.GetFromJsonAsync<SuspensePage>("/api/v1/accounting/suspense?status=Open&limit=100"))!;
+        var item = Assert.Single(suspense.Items, i => i.SourceEventId == marker.EventId);
+        Assert.Equal(("UnsupportedCurrency", "JPY"), (item.Reason, item.Currency));
+    }
+
+    [Fact]
+    public async Task Database_blocks_late_lines_on_existing_journals_and_try_imbalance()
+    {
+        var staff = await Staff();
+        var (cash, revenue) = await Accounts(staff);
+        var id = Guid.NewGuid();
+        await Post(staff, id, cash, revenue, 10m);
+        await using var connection = await Open();
+
+        // V3: var olan yevmiyeye sonradan (ayrı işlemde) dengeli çift satır eklenemez.
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteCommit(connection, [Line(id, 3, cash, 5m), Line(id, 4, revenue, -5m)]));
+        Assert.Equal(2L, await Scalar(connection, $"SELECT count(*) FROM accounting.journal_lines WHERE journal_id = '{id}'"));
+
+        // V2: para birimi bazında dengeli ama TRY karşılıkları dengesiz yevmiye reddedilir; dengeli olanı yazılır.
+        string EurLine(Guid j, int no, string account, string amount, string tryAmount) =>
+            $"INSERT INTO accounting.journal_lines (tenant_id, journal_id, line_no, account_code, currency, amount, rate_try, try_amount, memo) VALUES ('{ApiFactory.Tenant.Value}', '{j}', {no}, '{account}', 'EUR', {amount}, 1.005, {tryAmount}, NULL)";
+        await AssertCommitRejected(connection, j => [Header(j), EurLine(j, 1, cash, "1.00", "1.01"), EurLine(j, 2, revenue, "-1.00", "-1.00")]);
+        var good = Guid.NewGuid();
+        await ExecuteCommit(connection, [Header(good), EurLine(good, 1, cash, "1.00", "1.01"), EurLine(good, 2, revenue, "-1.00", "-1.01")]);
+    }
+
+    [Fact]
+    public async Task Eur_journal_with_rounding_keeps_the_try_side_balanced_end_to_end()
+    {
+        var staff = await Staff();
+        var (cash, revenue) = await Accounts(staff);
+        var other = Code();
+        await staff.PostAsJsonAsync("/api/v1/accounting/accounts", new { code = other, name = "Vergi", kind = "Liability", reasonCode = "ACC" });
+        await api.ClientFor(ApiFactory.SuperAdmin).PostAsJsonAsync("/api/v1/configuration/exchange-rates", new { currency = "EUR", buy = 1.00m, sell = 1.01m, reasonCode = "DAILY_RATE" });
+        var id = Guid.NewGuid();
+        var response = await staff.PostAsJsonAsync("/api/v1/accounting/journals", new
+        {
+            journalId = id, entryDate = new DateOnly(2032, 5, 10), description = "Bölünmüş", reasonCode = "ACC",
+            lines = new object[]
+            {
+                new { accountCode = cash, currency = "EUR", side = "Debit", amount = 1.00m, memo = (string?)null },
+                new { accountCode = revenue, currency = "EUR", side = "Credit", amount = 0.33m, memo = (string?)null },
+                new { accountCode = revenue, currency = "EUR", side = "Credit", amount = 0.33m, memo = (string?)null },
+                new { accountCode = other, currency = "EUR", side = "Credit", amount = 0.34m, memo = (string?)null },
+            },
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var view = (await staff.GetFromJsonAsync<JournalView>($"/api/v1/accounting/journals/{id}"))!;
+        Assert.Equal(view.Lines.Sum(l => l.Debit), view.Lines.Sum(l => l.Credit));
+        Assert.Equal(view.Lines.Where(l => l.Debit > 0).Sum(l => l.TryAmount), view.Lines.Where(l => l.Credit > 0).Sum(l => -l.TryAmount));
+        var trial = (await staff.GetFromJsonAsync<TrialBalance>("/api/v1/accounting/reports/trial-balance?from=2032-05-01&to=2032-05-31"))!;
+        Assert.True(trial.TryTotal.IsBalanced);
+        var sheet = (await staff.GetFromJsonAsync<BalanceSheet>("/api/v1/accounting/reports/balance-sheet?asOf=2032-05-31"))!;
+        Assert.True(sheet.IsBalancedTry);
+    }
+
+    [Fact]
+    public async Task Period_close_writes_an_append_only_balance_summary_and_reports_stay_identical()
+    {
+        var staff = await Staff();
+        var (cash, revenue) = await Accounts(staff);
+        var (capital, expense) = (Code(), Code());
+        await staff.PostAsJsonAsync("/api/v1/accounting/accounts", new { code = capital, name = "Sermaye", kind = "Equity", reasonCode = "ACC" });
+        await staff.PostAsJsonAsync("/api/v1/accounting/accounts", new { code = expense, name = "Gider", kind = "Expense", reasonCode = "ACC" });
+        await Post(staff, Guid.NewGuid(), cash, capital, 1000m, new DateOnly(2031, 1, 10));
+        await Post(staff, Guid.NewGuid(), cash, revenue, 300m, new DateOnly(2031, 2, 5));
+        await Post(staff, Guid.NewGuid(), expense, cash, 100m, new DateOnly(2031, 2, 20));
+        await Post(staff, Guid.NewGuid(), cash, revenue, 40m, new DateOnly(2031, 3, 3));
+        string[] reports =
+        [
+            "trial-balance?from=2031-03-01&to=2031-03-31", "trial-balance?from=2031-02-15&to=2031-04-30", "trial-balance?from=2031-01-01&to=2031-03-31",
+            "balance-sheet?asOf=2031-01-31", "balance-sheet?asOf=2031-02-28", "balance-sheet?asOf=2031-03-31", "income-statement?from=2031-02-01&to=2031-03-31",
+        ];
+        async Task<string[]> Snapshot()
+        {
+            var all = new List<string>();
+            foreach (var report in reports)
+            {
+                all.Add(await staff.GetStringAsync($"/api/v1/accounting/reports/{report}"));
+            }
+
+            return [.. all];
+        }
+
+        var before = await Snapshot();
+
+        // Şubat kapanır (Ocak açık): boşluklu kilitler; sonra Ocak. Raporlar her adımda birebir aynı kalır.
+        Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync("/api/v1/accounting/periods/2031/2/close", new { requestId = Guid.NewGuid(), reasonCode = "MONTH_END" })).StatusCode);
+        Assert.Equal(before, await Snapshot());
+        Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync("/api/v1/accounting/periods/2031/1/close", new { requestId = Guid.NewGuid(), reasonCode = "MONTH_END" })).StatusCode);
+        Assert.Equal(before, await Snapshot());
+
+        await using var connection = await Open();
+        Assert.True(await Scalar(connection, $"SELECT count(*) FROM accounting.period_balances WHERE tenant_id = '{ApiFactory.Tenant.Value}' AND year = 2031 AND account_code IN ('{cash}', '{revenue}', '{capital}', '{expense}')") >= 4);
+        Assert.Equal(1300m - 100m + 0m, await Decimal(connection, $"SELECT COALESCE(SUM(amount), 0) FROM accounting.period_balances WHERE year = 2031 AND month IN (1, 2) AND account_code = '{cash}'"));
+        await AssertRejected(connection, $"UPDATE accounting.period_balances SET amount = 1 WHERE account_code = '{cash}'");
+        await AssertRejected(connection, $"DELETE FROM accounting.period_balances WHERE account_code = '{cash}'");
+
+        // Özet yalnız kilitle aynı işlemde yazılır: sonradan sahte özet eklenemez.
+        await AssertRejected(connection, $"INSERT INTO accounting.period_balances (tenant_id, year, month, account_code, currency, amount, try_amount) VALUES ('{ApiFactory.Tenant.Value}', 2031, 3, '{cash}', 'TRY', 1, 1)");
+    }
+
     private async Task Dispatch(IIntegrationEvent e)
     {
         var dispatcher = api.Services.GetRequiredService<IntegrationEventDispatcher>();

@@ -4,12 +4,15 @@ using Sgt.Modules.Accounting.Domain;
 
 namespace Sgt.Modules.Accounting.Application.Posting;
 
-/// <summary>Açık askı kayıtlarını (en çok 100, eskiden yeniye) yeniden dener. EntryDate: kapalı dönemdeki kayıtlar için açık dönemde bir tarih.</summary>
-public sealed record ReprocessSuspenseCommand(TenantId TenantId, DateOnly? EntryDate, AuditContext Audit);
+/// <summary>
+/// Açık askı kayıtlarını sayfa sayfa (en çok 100, eskiden yeniye) yeniden dener. Cursor: önceki yanıtın NextCursor'ı; çözülemeyen kayıtlar sonrakileri bloke etmez.
+/// EntryDate: kapalı dönemdeki kayıtlar için açık dönemde bir tarih.
+/// </summary>
+public sealed record ReprocessSuspenseCommand(TenantId TenantId, DateOnly? EntryDate, AuditContext Audit, string? Cursor = null);
 
 public sealed record ListSuspenseQuery(TenantId TenantId, SuspenseStatus? Status, string? Cursor, int Limit);
 
-public sealed class ReprocessSuspenseHandler(ISuspenseRepository suspense, AutoPoster autoPoster, IAccountingOutbox outbox, IAccountingUnitOfWork unitOfWork, IClock clock)
+public sealed class ReprocessSuspenseHandler(ISuspenseRepository suspense, AutoPoster autoPoster, JournalPoster poster, IAccountingOutbox outbox, IAccountingUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<ReprocessSuspenseCommand, ReprocessSummary>
 {
     public const int BatchSize = 100;
@@ -17,27 +20,36 @@ public sealed class ReprocessSuspenseHandler(ISuspenseRepository suspense, AutoP
     public async Task<Result<ReprocessSummary>> Handle(ReprocessSuspenseCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var items = (await suspense.List(command.TenantId, new SuspensePageRequest(SuspenseStatus.Open, null, null, BatchSize), ct)).Take(BatchSize).ToList();
+        var cursor = Cursors.Parse(command.Cursor);
+        if (!cursor.Valid)
+        {
+            return AccountingErrors.InvalidPage;
+        }
+
+        var rows = await suspense.List(command.TenantId, new SuspensePageRequest(SuspenseStatus.Open, cursor.At, cursor.Id, BatchSize + 1), ct);
+        var items = rows.Take(BatchSize).ToList();
+        var next = rows.Count > BatchSize ? Cursors.Encode(items[^1].RecordedAt, items[^1].Id) : null;
         var resolved = 0;
         foreach (var item in items)
         {
             var batch = new PostingBatch(item.TenantId, item.SourceEventId, item.OccurredAt, item.Audit, []);
             var fact = new SourceFact(item.SourceKey, item.Currency, item.Amount, item.Description);
-            var attempt = await autoPoster.Attempt(batch, item.Seq, fact, command.EntryDate, ct);
-            if (attempt.Journal is null)
+            var attempt = await autoPoster.Prepare(batch, item.Seq, fact, command.EntryDate, ct);
+            if (attempt.Journal is not { } journal)
             {
                 continue;
             }
 
+            // Önce askı kaydı kapatılır; kapanmazsa yevmiye hiç saklanmaz (commit'e sızmaz).
             var at = clock.UtcNow;
-            var done = item.Resolve(attempt.Journal.Id, command.Audit, at);
-            if (done.IsFailure)
+            if (item.Resolve(journal.Id, command.Audit, at).IsFailure)
             {
                 continue;
             }
 
+            poster.Store(journal, batch.Audit);
             suspense.SaveResolution(item);
-            outbox.Add(Changes.Of(command.TenantId, command.Audit, at, item.Id, "SuspenseResolved", $"{item.SourceKey} yevmiye {attempt.Journal.Id}"));
+            outbox.Add(Changes.Of(command.TenantId, command.Audit, at, item.Id, "SuspenseResolved", $"{item.SourceKey} yevmiye {journal.Id}"));
             resolved++;
         }
 
@@ -46,7 +58,7 @@ public sealed class ReprocessSuspenseHandler(ISuspenseRepository suspense, AutoP
             await unitOfWork.Commit(ct);
         }
 
-        return new ReprocessSummary(items.Count, resolved, items.Count - resolved);
+        return new ReprocessSummary(items.Count, resolved, items.Count - resolved, next);
     }
 }
 

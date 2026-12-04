@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.Accounting.Application;
 using Sgt.Modules.Accounting.Application.Chart;
 using Sgt.Modules.Accounting.Application.Journals;
 using Sgt.Modules.Accounting.Application.Mapping;
@@ -19,9 +20,11 @@ namespace Sgt.Modules.Accounting.Infrastructure;
 
 public static class AccountingInfrastructureModule
 {
-    public static IServiceCollection AddAccountingModule(this IServiceCollection services, string connectionString)
+    /// <param name="idKeyBase64">Otomatik/ters kayıt kimliklerini türeten anahtarlı HMAC sırrı (<c>Security:AccountingIdKey</c>, base64, en az 32 bayt).</param>
+    public static IServiceCollection AddAccountingModule(this IServiceCollection services, string connectionString, string? idKeyBase64)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.AddSingleton(DeterministicIds.FromBase64(idKeyBase64));
         services.AddDbContext<AccountingDbContext>(o => o
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", AccountingDbContext.Schema))
             .UseSnakeCaseNamingConvention());

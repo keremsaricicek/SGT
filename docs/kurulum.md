@@ -173,6 +173,7 @@ tekrar okumaz. Mevcut kurulumda değiştirmek için:
 | `Authentication__Audience` | `sgt-api` |
 | `Security__PersonalDataKey` | Kişisel veri şifreleme anahtarı (ADR-0005) |
 | `Security__BlindIndexKey` | Şifreli alanda arama anahtarı (ADR-0005) |
+| `Security__AccountingIdKey` | Muhasebe otomatik/ters kayıt kimliklerini türeten HMAC sırrı (ADR-0009); değişirse tekrar-kararı kimlikleri değişir, kurulum başında sabitlenir |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
 
 #### B-6.2 Anahtar üretimi
@@ -182,6 +183,7 @@ Her kurulum (her casino) için **ayrı** anahtar üretilir; iki anahtar birbirin
 ```bash
 openssl rand -base64 32    # -> Security:PersonalDataKey
 openssl rand -base64 32    # -> Security:BlindIndexKey
+openssl rand -base64 32    # -> Security:AccountingIdKey
 ```
 
 Çıktıyı doğrudan secret manager'a yapıştırın; dosyaya, ekran görüntüsüne veya loga yazmayın.

@@ -27,7 +27,7 @@ public abstract class PostingConsumer<TEvent>(IAutoPoster poster, IAccountingInb
         var facts = Facts(integrationEvent);
         if (facts.Count > 0)
         {
-            await poster.Post(new PostingBatch(integrationEvent.TenantId, integrationEvent.EventId, integrationEvent.OccurredAt, integrationEvent.Audit, facts), ct);
+            await poster.Post(new PostingBatch(integrationEvent.TenantId, SourceId(integrationEvent), integrationEvent.OccurredAt, integrationEvent.Audit, facts), ct);
         }
 
         inbox.MarkProcessed(integrationEvent.EventId, handler);
@@ -35,6 +35,9 @@ public abstract class PostingConsumer<TEvent>(IAutoPoster poster, IAccountingInb
     }
 
     protected abstract IReadOnlyList<SourceFact> Facts(TEvent e);
+
+    /// <summary>Kaynak kimliği (tekrar kararı anahtarı): varsayılan olay kimliği; kaynağın kendi kalıcı kimliği (ör. ödeme) varsa onu verin ki farklı olay kimlikli çift teslimat çift kayıt üretmesin.</summary>
+    protected virtual Guid SourceId(TEvent e) => e.EventId;
 
     protected static IReadOnlyList<SourceFact> None { get; } = [];
 
@@ -121,6 +124,9 @@ public sealed class VaultPostingConsumer(IAutoPoster poster, IAccountingInbox in
 public sealed class FbCashPostingConsumer(IAutoPoster poster, IAccountingInbox inbox, IAccountingUnitOfWork unitOfWork) : PostingConsumer<FbCashReceivedV1>(poster, inbox, unitOfWork)
 {
     public override IReadOnlyList<SourceKeyInfo> Keys { get; } = [new("fb.cash_received", "F&B adisyonunda nakit tahsilat (vergi oranı eşlemede yapılandırılır)")];
+
+    /// <summary>Tekrar kararı ödeme kimliğine dayanır (Finance de PaymentId ile savunur): aynı ödeme için farklı EventId'li ikinci olay yeni kayıt üretmez.</summary>
+    protected override Guid SourceId(FbCashReceivedV1 e) => e.PaymentId;
 
     protected override IReadOnlyList<SourceFact> Facts(FbCashReceivedV1 e) => One("fb.cash_received", e.Currency, e.Amount, $"F&B nakit tahsilat {e.TabId}");
 }

@@ -29,7 +29,7 @@ public sealed record DecisionRequest(bool Approve, string ReasonCode);
 
 public sealed record MappingProposalRequest(Guid RequestId, string SourceKey, string DebitAccount, string CreditAccount, decimal? TaxRatePercent, string? TaxAccount, string ReasonCode);
 
-public sealed record ReprocessRequest(DateOnly? EntryDate, string ReasonCode);
+public sealed record ReprocessSuspenseRequest(DateOnly? EntryDate, string ReasonCode, string? Cursor = null);
 
 public sealed record ClosePeriodRequest(Guid RequestId, string ReasonCode);
 
@@ -141,8 +141,8 @@ public static class AccountingEndpoints
                 : (await handler.Handle(new ListSuspenseQuery(request.TenantId, status is null ? null : Enum.Parse<SuspenseStatus>(status, true), cursor, limit ?? 50), ct)).ToHttp(Results.Ok))
             .RequirePermission("accounting.suspense:view").Produces<SuspensePage>(StatusCodes.Status200OK).ProducesQueryProblems();
 
-        api.MapPost("/suspense/reprocess", async (ReprocessRequest body, IRequestContext request, ICommandHandler<ReprocessSuspenseCommand, ReprocessSummary> handler, CancellationToken ct) =>
-            await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new ReprocessSuspenseCommand(request.TenantId, body.EntryDate, audit), ct)).ToHttp(Results.Ok)))
+        api.MapPost("/suspense/reprocess", async (ReprocessSuspenseRequest body, IRequestContext request, ICommandHandler<ReprocessSuspenseCommand, ReprocessSummary> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new ReprocessSuspenseCommand(request.TenantId, body.EntryDate, audit, body.Cursor), ct)).ToHttp(Results.Ok)))
             .RequirePermission("accounting.suspense:reprocess").Produces<ReprocessSummary>(StatusCodes.Status200OK).ProducesCommandProblems();
 
         api.MapGet("/periods", async (string? cursor, int? limit, IRequestContext request, IQueryHandler<ListPeriodsQuery, Result<PeriodPage>> handler, CancellationToken ct) =>

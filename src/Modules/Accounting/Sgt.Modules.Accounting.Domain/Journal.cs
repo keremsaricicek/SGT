@@ -127,6 +127,11 @@ public sealed class Journal
             return AccountingErrors.Unbalanced;
         }
 
+        if (!BalanceTry(built))
+        {
+            return AccountingErrors.Unbalanced;
+        }
+
         return new Journal(id, tenantId, 0, entryDate, text, source, sourceKey, sourceEventId, sourceSeq, null, built, audit, at);
     }
 
@@ -149,6 +154,35 @@ public sealed class Journal
         Guid id, TenantId tenantId, long number, DateOnly entryDate, string description, JournalSource source, string? sourceKey, Guid? sourceEventId,
         int sourceSeq, Guid? reversesJournalId, IReadOnlyList<JournalLine> lines, AuditContext audit, DateTimeOffset postedAt) =>
         new(id, tenantId, number, entryDate, description, source, sourceKey, sourceEventId, sourceSeq, reversesJournalId, lines, audit, postedAt);
+
+    /// <summary>
+    /// TRY karşılığı satır başına yuvarlandığı için yabancı para satırlarının toplamı 0,01 kadar sapabilir. Fark, yevmiye başına TRY toplamı sıfır
+    /// olacak şekilde yabancı para satırlarından en büyük TRY tutarlı olana (işareti bozmayan) yazılır; TRY satırları ve para birimi tutarları değişmez.
+    /// Böylece mizan/bilanço TRY tarafı da her zaman dengelidir (DB aynı kuralı denetler).
+    /// </summary>
+    private static bool BalanceTry(List<JournalLine> lines)
+    {
+        var difference = -lines.Sum(l => l.TryAmount);
+        if (difference == 0)
+        {
+            return true;
+        }
+
+        var candidates = Enumerable.Range(0, lines.Count)
+            .Where(i => lines[i].Currency != SupportedCurrencies.Base)
+            .OrderByDescending(i => Math.Abs(lines[i].TryAmount)).ThenBy(i => i);
+        foreach (var i in candidates)
+        {
+            var adjusted = lines[i].TryAmount + difference;
+            if ((lines[i].Amount > 0 && adjusted >= 0) || (lines[i].Amount < 0 && adjusted <= 0))
+            {
+                lines[i] = lines[i] with { TryAmount = adjusted };
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public static decimal TryOf(decimal amount, decimal rate) => Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero);
 

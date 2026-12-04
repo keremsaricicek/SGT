@@ -235,6 +235,8 @@ namespace Sgt.Modules.Accounting.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "AccountCode", "Currency")
                         .HasDatabaseName("ix_journal_lines_tenant_id_account_code_currency");
 
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "AccountCode", "Currency"), new[] { "Amount", "TryAmount" });
+
                     b.ToTable("journal_lines", "accounting");
                 });
 
@@ -443,6 +445,45 @@ namespace Sgt.Modules.Accounting.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_mapping_proposals_tenant_id_source_key_decided_at");
 
                     b.ToTable("mapping_proposals", "accounting");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Accounting.Infrastructure.Persistence.PeriodBalanceRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer")
+                        .HasColumnName("month");
+
+                    b.Property<string>("AccountCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("account_code");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal>("TryAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("try_amount");
+
+                    b.HasKey("TenantId", "Year", "Month", "AccountCode", "Currency")
+                        .HasName("pk_period_balances");
+
+                    b.ToTable("period_balances", "accounting");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Accounting.Infrastructure.Persistence.PeriodLockRow", b =>

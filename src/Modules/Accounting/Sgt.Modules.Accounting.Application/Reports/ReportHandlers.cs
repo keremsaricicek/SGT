@@ -17,7 +17,10 @@ public sealed record TrialBalanceLine(
 /// <summary>Para birimi başına toplamlar: Debit = Credit olmalıdır (IsBalanced); Opening ve Closing toplamları sıfırdır.</summary>
 public sealed record TrialBalanceTotal(string Currency, decimal Debit, decimal Credit, bool IsBalanced);
 
-public sealed record TrialBalance(DateOnly From, DateOnly To, IReadOnlyList<TrialBalanceLine> Lines, IReadOnlyList<TrialBalanceTotal> Totals);
+/// <summary>TRY karşılığı toplamı (tüm para birimleri): yevmiye başına TRY toplamı sıfır olduğundan Debit = Credit olmalıdır.</summary>
+public sealed record TrialBalanceTryTotal(decimal Debit, decimal Credit, bool IsBalanced);
+
+public sealed record TrialBalance(DateOnly From, DateOnly To, IReadOnlyList<TrialBalanceLine> Lines, IReadOnlyList<TrialBalanceTotal> Totals, TrialBalanceTryTotal TryTotal);
 
 public sealed record StatementLine(string AccountCode, string AccountName, string Currency, decimal Amount, decimal TryAmount);
 
@@ -26,7 +29,7 @@ public sealed record BalanceSheetTotal(string Currency, decimal Assets, decimal 
 
 public sealed record BalanceSheet(
     DateOnly AsOf, IReadOnlyList<StatementLine> Assets, IReadOnlyList<StatementLine> Liabilities, IReadOnlyList<StatementLine> Equity,
-    IReadOnlyList<BalanceSheetTotal> Totals, decimal AssetsTry, decimal LiabilitiesAndEquityTry, decimal NetResultTry);
+    IReadOnlyList<BalanceSheetTotal> Totals, decimal AssetsTry, decimal LiabilitiesAndEquityTry, decimal NetResultTry, bool IsBalancedTry);
 
 public sealed record IncomeStatementTotal(string Currency, decimal Income, decimal Expense, decimal Net, decimal IncomeTry, decimal ExpenseTry, decimal NetTry);
 
@@ -60,7 +63,9 @@ public sealed class TrialBalanceHandler(IReportReader reader) : IQueryHandler<Tr
         var totals = lines.GroupBy(l => l.Currency).OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => new TrialBalanceTotal(g.Key, g.Sum(l => l.Debit), g.Sum(l => l.Credit), g.Sum(l => l.Debit) == g.Sum(l => l.Credit) && g.Sum(l => l.Opening) == 0))
             .ToList();
-        return new TrialBalance(query.From, query.To, lines, totals);
+        var debitTry = lines.Sum(l => l.DebitTry);
+        var creditTry = lines.Sum(l => l.CreditTry);
+        return new TrialBalance(query.From, query.To, lines, totals, new TrialBalanceTryTotal(debitTry, creditTry, debitTry == creditTry && lines.Sum(l => l.OpeningTry) == 0));
     }
 }
 
@@ -88,9 +93,9 @@ public sealed class BalanceSheetHandler(IReportReader reader) : IQueryHandler<Ba
         }).ToList();
 
         var netTry = -pnl.Sum(r => r.OpeningTry);
-        return new BalanceSheet(
-            query.AsOf, assets, liabilities, equity, totals,
-            assets.Sum(l => l.TryAmount), liabilities.Sum(l => l.TryAmount) + equity.Sum(l => l.TryAmount), netTry);
+        var assetsTry = assets.Sum(l => l.TryAmount);
+        var liabilitiesAndEquityTry = liabilities.Sum(l => l.TryAmount) + equity.Sum(l => l.TryAmount);
+        return new BalanceSheet(query.AsOf, assets, liabilities, equity, totals, assetsTry, liabilitiesAndEquityTry, netTry, assetsTry == liabilitiesAndEquityTry + netTry);
     }
 }
 

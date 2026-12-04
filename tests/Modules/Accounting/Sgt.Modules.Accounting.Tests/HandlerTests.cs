@@ -1,4 +1,5 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.Accounting.Application;
 using Sgt.Modules.Accounting.Application.Journals;
 using Sgt.Modules.Accounting.Application.Mapping;
 using Sgt.Modules.Accounting.Application.Periods;
@@ -31,11 +32,15 @@ internal sealed class World
         Accounts.Seed(("100", AccountKind.Asset), ("120", AccountKind.Asset), ("391", AccountKind.Liability), ("600", AccountKind.Income), ("770", AccountKind.Expense));
     }
 
+    public DeterministicIds Ids { get; } = new(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray());
+
     public JournalPoster Poster => new(Periods, Rates, Journals, Outbox, Clock);
 
     public AccountValidator Validator => new(Accounts);
 
-    public AutoPoster Auto => new(Mappings, Validator, Poster, new SuspenseRecorder(Suspense, Outbox, Clock));
+    public SuspenseRecorder Recorder => new(Suspense, Outbox, Clock, Ids);
+
+    public AutoPoster Auto => new(Mappings, Validator, Poster, Recorder, Ids);
 
     public ISourceKeyCatalog Catalog => new SourceKeyCatalog(Consumers.Cast<IPostingSource>());
 
@@ -137,7 +142,7 @@ public sealed class ReversalHandlerTests
 
     private static RequestReversalHandler Request(World w) => new(w.Poster, w.Reversals, w.Outbox, w.Uow, w.Clock);
 
-    private static DecideReversalHandler Decide(World w) => new(w.Reversals, w.Poster, w.Outbox, w.Uow, w.Clock);
+    private static DecideReversalHandler Decide(World w) => new(w.Reversals, w.Poster, w.Ids, w.Outbox, w.Uow, w.Clock);
 
     [Fact]
     public async Task Reversal_needs_second_person_and_writes_negated_journal_once()
@@ -324,7 +329,7 @@ public sealed class AutoPostingTests
 
         Assert.Equal([SuspenseReason.RateMissing, SuspenseReason.PeriodClosed], w.Suspense.Items.Values.Select(i => i.Reason).Order());
 
-        var reprocess = new ReprocessSuspenseHandler(w.Suspense, w.Auto, w.Outbox, w.Uow, w.Clock);
+        var reprocess = new ReprocessSuspenseHandler(w.Suspense, w.Auto, w.Poster, w.Outbox, w.Uow, w.Clock);
         var first = await reprocess.Handle(new ReprocessSuspenseCommand(T.Tenant, null, T.Audit()), default);
         Assert.Equal(new ReprocessSummary(2, 0, 2), first.Value);
 
