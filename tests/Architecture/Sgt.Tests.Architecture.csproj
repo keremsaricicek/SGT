@@ -76,6 +76,11 @@
     <ProjectReference Include="..\..\src\Modules\Assistant\Sgt.Modules.Assistant.Application\Sgt.Modules.Assistant.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Assistant\Sgt.Modules.Assistant.Infrastructure\Sgt.Modules.Assistant.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Assistant\Sgt.Modules.Assistant.Api\Sgt.Modules.Assistant.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Hotel\Sgt.Modules.Hotel.Contracts\Sgt.Modules.Hotel.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Hotel\Sgt.Modules.Hotel.Domain\Sgt.Modules.Hotel.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Hotel\Sgt.Modules.Hotel.Application\Sgt.Modules.Hotel.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Hotel\Sgt.Modules.Hotel.Infrastructure\Sgt.Modules.Hotel.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Hotel\Sgt.Modules.Hotel.Api\Sgt.Modules.Hotel.Api.csproj" />
   </ItemGroup>
 
 </Project>

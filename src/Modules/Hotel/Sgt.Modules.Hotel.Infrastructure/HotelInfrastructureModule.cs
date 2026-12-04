@@ -1,0 +1,61 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Sgt.BuildingBlocks;
+using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.Hotel.Application.Guests;
+using Sgt.Modules.Hotel.Application.Ports;
+using Sgt.Modules.Hotel.Application.Reservations;
+using Sgt.Modules.Hotel.Application.Setup;
+using Sgt.Modules.Hotel.Contracts;
+using Sgt.Modules.Hotel.Infrastructure.Persistence;
+
+namespace Sgt.Modules.Hotel.Infrastructure;
+
+/// <summary>Otel (S Vista) kayıtları. Host, <see cref="IPersonalDataProtector"/> kaydını ayrıca yapar (ADR-0005).</summary>
+public static class HotelInfrastructureModule
+{
+    public static IServiceCollection AddHotelModule(this IServiceCollection services, string connectionString)
+    {
+        services.AddDbContext<HotelDbContext>(o => o
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", HotelDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddOutbox<HotelDbContext>("Hotel");
+        services.AddIntegrationEventType<HotelChangedV1>();
+        services.AddIntegrationEventType<HotelReservationChangedV1>();
+
+        services.AddScoped<TrackedHotel>();
+        services.AddScoped<IRoomTypeRepository, RoomTypeRepository>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<IGuestRepository, GuestRepository>();
+        services.AddScoped<IReservationRepository, ReservationRepository>();
+        services.AddScoped<IHotelUnitOfWork, HotelUnitOfWork>();
+        services.AddScoped<AvailabilityGuard>();
+
+        services.AddScoped<ICommandHandler<DefineRoomTypeCommand, Guid>, DefineRoomTypeHandler>();
+        services.AddScoped<IQueryHandler<ListRoomTypesQuery, IReadOnlyList<RoomTypeView>>, ListRoomTypesHandler>();
+        services.AddScoped<ICommandHandler<DefineRoomCommand, Guid>, DefineRoomHandler>();
+        services.AddScoped<IQueryHandler<ListRoomsQuery, IReadOnlyList<RoomView>>, ListRoomsHandler>();
+
+        services.AddScoped<ICommandHandler<RegisterGuestCommand, Guid>, RegisterGuestHandler>();
+        services.AddScoped<IQueryHandler<SearchGuestsQuery, IReadOnlyList<GuestView>>, SearchGuestsHandler>();
+        services.AddScoped<IQueryHandler<GetGuestQuery, GuestView?>, GetGuestHandler>();
+
+        services.AddScoped<ICommandHandler<CreateReservationCommand, Guid>, CreateReservationHandler>();
+        services.AddScoped<ICommandHandler<DecideReservationCommand>, DecideReservationHandler>();
+        services.AddScoped<ICommandHandler<CancelReservationCommand>, CancelReservationHandler>();
+        services.AddScoped<ICommandHandler<NoShowReservationCommand>, NoShowReservationHandler>();
+        services.AddScoped<ICommandHandler<AssignGuestCommand>, AssignGuestHandler>();
+        services.AddScoped<ICommandHandler<CheckInCommand>, CheckInHandler>();
+        services.AddScoped<IQueryHandler<GetReservationQuery, ReservationView?>, GetReservationHandler>();
+        services.AddScoped<IQueryHandler<ListReservationsQuery, ReservationPage>, ListReservationsHandler>();
+        services.AddScoped<IQueryHandler<AvailabilityQuery, AvailabilityView>, AvailabilityHandler>();
+        return services;
+    }
+
+    public static Task MigrateHotelDatabase(this IServiceProvider services, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return services.GetRequiredService<HotelDbContext>().Database.MigrateAsync(ct);
+    }
+}

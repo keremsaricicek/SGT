@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.Accounting.Infrastructure;
+using Sgt.Modules.Hotel.Infrastructure;
 using Sgt.Modules.HumanResources.Infrastructure;
 using Sgt.Modules.Audit.Infrastructure;
 using Sgt.Modules.CasinoPlayer.Infrastructure;
@@ -76,7 +77,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await scope.ServiceProvider.MigrateReportingDatabase(default);
         await scope.ServiceProvider.MigrateAccountingDatabase(default);
         await scope.ServiceProvider.MigrateHumanResourcesDatabase(default);
-        await IdentityDevelopmentSeed.Run(scope.ServiceProvider, Tenant, SuperAdmin, [Product.SPlus], default);
+        await scope.ServiceProvider.MigrateHotelDatabase(default);
+        await IdentityDevelopmentSeed.Run(scope.ServiceProvider, Tenant, SuperAdmin, [Product.SPlus, Product.SVista], default);
     }
 
     public new async Task DisposeAsync()

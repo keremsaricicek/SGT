@@ -59,6 +59,13 @@
     <Project Path="src/Modules/GamingFloor/Sgt.Modules.GamingFloor.Domain/Sgt.Modules.GamingFloor.Domain.csproj" />
     <Project Path="src/Modules/GamingFloor/Sgt.Modules.GamingFloor.Infrastructure/Sgt.Modules.GamingFloor.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Hotel/">
+    <Project Path="src/Modules/Hotel/Sgt.Modules.Hotel.Api/Sgt.Modules.Hotel.Api.csproj" />
+    <Project Path="src/Modules/Hotel/Sgt.Modules.Hotel.Application/Sgt.Modules.Hotel.Application.csproj" />
+    <Project Path="src/Modules/Hotel/Sgt.Modules.Hotel.Contracts/Sgt.Modules.Hotel.Contracts.csproj" />
+    <Project Path="src/Modules/Hotel/Sgt.Modules.Hotel.Domain/Sgt.Modules.Hotel.Domain.csproj" />
+    <Project Path="src/Modules/Hotel/Sgt.Modules.Hotel.Infrastructure/Sgt.Modules.Hotel.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/HumanResources/">
     <Project Path="src/Modules/HumanResources/Sgt.Modules.HumanResources.Api/Sgt.Modules.HumanResources.Api.csproj" />
     <Project Path="src/Modules/HumanResources/Sgt.Modules.HumanResources.Application/Sgt.Modules.HumanResources.Application.csproj" />
@@ -122,6 +129,9 @@
   </Folder>
   <Folder Name="/tests/Modules/GamingFloor/">
     <Project Path="tests/Modules/GamingFloor/Sgt.Modules.GamingFloor.Tests/Sgt.Modules.GamingFloor.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Modules/Hotel/">
+    <Project Path="tests/Modules/Hotel/Sgt.Modules.Hotel.Tests/Sgt.Modules.Hotel.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Modules/HumanResources/">
     <Project Path="tests/Modules/HumanResources/Sgt.Modules.HumanResources.Tests/Sgt.Modules.HumanResources.Tests.csproj" />

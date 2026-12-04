@@ -26,6 +26,8 @@
     <ProjectReference Include="..\..\Modules\Accounting\Sgt.Modules.Accounting.Infrastructure\Sgt.Modules.Accounting.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\HumanResources\Sgt.Modules.HumanResources.Api\Sgt.Modules.HumanResources.Api.csproj" />
     <ProjectReference Include="..\..\Modules\HumanResources\Sgt.Modules.HumanResources.Infrastructure\Sgt.Modules.HumanResources.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Hotel\Sgt.Modules.Hotel.Api\Sgt.Modules.Hotel.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\Hotel\Sgt.Modules.Hotel.Infrastructure\Sgt.Modules.Hotel.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

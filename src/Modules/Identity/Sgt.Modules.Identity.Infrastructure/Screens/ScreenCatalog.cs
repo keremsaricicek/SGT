@@ -133,6 +133,13 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("assistant.work_items", Product.Assistant, ["complete"]),
         new("assistant.history", Product.Assistant, ["purge"]),
 
+        // Otel / S Vista (Spec 041-044; lisans anahtarı S Vista, S Plus gerekmez)
+        new("hotel.room_types", Product.SVista, ["define"]),
+        new("hotel.rooms", Product.SVista, ["define"]),
+        new("hotel.guests", Product.SVista, ["create"]),
+        new("hotel.reservations", Product.SVista, ["create", "approve", "cancel", "assign_guest", "request"]),
+        new("hotel.frontdesk", Product.SVista, ["check_in", "check_out", "no_show"]),
+
         // Raporlar
         new("report.daily", Product.SPlus, []),
         new("report.live_floor", Product.SPlus, []),

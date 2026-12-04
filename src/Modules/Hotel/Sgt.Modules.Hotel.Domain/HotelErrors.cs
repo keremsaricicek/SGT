@@ -1,0 +1,37 @@
+using Sgt.BuildingBlocks;
+
+namespace Sgt.Modules.Hotel.Domain;
+
+public static class HotelErrors
+{
+    public static readonly Error DuplicateRequestMismatch = new("Hotel.DuplicateRequestMismatch", "Bu istek anahtarı farklı bir istek için kullanılmış.", ErrorKind.Conflict);
+    public static readonly Error NameRequired = new("Hotel.NameRequired", "Ad zorunludur (en çok 100 karakter).");
+    public static readonly Error CodeInvalid = new("Hotel.CodeInvalid", "Kod geçersiz (harf/rakam/tire, harf-rakamla başlar).");
+    public static readonly Error CodeTaken = new("Hotel.CodeTaken", "Bu kod kullanılıyor.", ErrorKind.Conflict);
+    public static readonly Error UnsupportedCurrency = new("Hotel.UnsupportedCurrency", "Desteklenmeyen para birimi.");
+    public static readonly Error InvalidAmount = new("Hotel.InvalidAmount", "Tutar sıfırdan büyük ve en çok 2 ondalıklı olmalıdır.");
+    public static readonly Error InvalidTaxRate = new("Hotel.InvalidTaxRate", "Vergi oranı 0–100 arasında ve en çok 2 ondalıklı olmalıdır.");
+    public static readonly Error InvalidOccupancy = new("Hotel.InvalidOccupancy", "Kişi sayısı geçersiz (oda tipi azami kişisini aşamaz; 1–10).");
+    public static readonly Error InvalidFloor = new("Hotel.InvalidFloor", "Kat geçersiz.");
+    public static readonly Error RoomTypeNotFound = new("Hotel.RoomTypeNotFound", "Oda tipi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error RoomNotFound = new("Hotel.RoomNotFound", "Oda bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error GuestNotFound = new("Hotel.GuestNotFound", "Misafir bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error GuestInvalid = new("Hotel.GuestInvalid", "Misafir bilgisi geçersiz (ad, soyad, ISO 2 harf uyruk, belge türü ve numarası zorunlu).");
+    public static readonly Error GuestDocumentTaken = new("Hotel.GuestDocumentTaken", "Bu belgeyle kayıtlı başka bir misafir var.", ErrorKind.Conflict);
+    public static readonly Error ReservationNotFound = new("Hotel.ReservationNotFound", "Rezervasyon bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error InvalidStay = new("Hotel.InvalidStay", "Tarihler geçersiz (çıkış > giriş, en çok 60 gece, giriş geçmişte olamaz).");
+    public static readonly Error SourcePlayerRequired = new("Hotel.SourcePlayerRequired", "Casino kaynaklı talepte oyuncu zorunludur.");
+    public static readonly Error NoAvailability = new("Hotel.NoAvailability", "Bu tarihlerde bu oda tipinde boş oda yok.", ErrorKind.Conflict);
+    public static readonly Error InvalidStatus = new("Hotel.InvalidStatus", "Rezervasyonun durumu bu işleme uygun değil.", ErrorKind.Conflict);
+    public static readonly Error NotYetArrival = new("Hotel.NotYetArrival", "Giriş tarihi gelmedi.", ErrorKind.Conflict);
+    public static readonly Error NoShowTooEarly = new("Hotel.NoShowTooEarly", "Giriş tarihi geçmeden no-show işaretlenemez.", ErrorKind.Conflict);
+    public static readonly Error GuestRequired = new("Hotel.GuestRequired", "Misafir atanmadan giriş yapılamaz.", ErrorKind.Conflict);
+    public static readonly Error RoomTypeMismatch = new("Hotel.RoomTypeMismatch", "Oda, rezervasyonun oda tipinde değil.", ErrorKind.Conflict);
+    public static readonly Error RoomNotReady = new("Hotel.RoomNotReady", "Oda temiz/denetlenmiş değil.", ErrorKind.Conflict);
+    public static readonly Error RoomOccupied = new("Hotel.RoomOccupied", "Odada başka bir konaklama var.", ErrorKind.Conflict);
+    public static readonly Error GuestAlreadyLinked = new("Hotel.GuestAlreadyLinked", "Misafir başka bir oyuncuya bağlı.", ErrorKind.Conflict);
+    public static readonly Error PlayerAlreadyLinked = new("Hotel.PlayerAlreadyLinked", "Oyuncu başka bir misafire bağlı.", ErrorKind.Conflict);
+    public static readonly Error PlayerNotFound = new("Hotel.PlayerNotFound", "Oyuncu bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error PlayerRestricted = new("Hotel.PlayerRestricted", "Kısıtlı oyuncu için bu işlem yapılamaz.", ErrorKind.Forbidden);
+    public static readonly Error ReasonRequired = new("Hotel.ReasonRequired", "Gerekçe zorunludur.");
+}

@@ -284,5 +284,11 @@ internal static class ModuleCatalog
             typeof(Sgt.Modules.HumanResources.Application.AssemblyMarker).Assembly,
             typeof(Sgt.Modules.HumanResources.Infrastructure.AssemblyMarker).Assembly,
             typeof(Sgt.Modules.HumanResources.Api.AssemblyMarker).Assembly),
+        new("Hotel",
+            typeof(Sgt.Modules.Hotel.Contracts.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.Hotel.Domain.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.Hotel.Application.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.Hotel.Infrastructure.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.Hotel.Api.AssemblyMarker).Assembly),
     ];
 }
