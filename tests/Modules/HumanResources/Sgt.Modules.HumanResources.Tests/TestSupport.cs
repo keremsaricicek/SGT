@@ -67,6 +67,9 @@ internal sealed class FakeEmployees : IEmployeeRepository
         Task.FromResult<IReadOnlyList<EmployeeSummary>>(_employees.Values.OrderBy(e => e.Number.Value)
             .Select((e, i) => new EmployeeSummary(e.Id.Value, e.Number.Value, e.Details.FirstName, e.Details.LastName, e.Status, i + 1)).Take(page.Take).ToList());
 
+    public Task<IReadOnlyDictionary<EmployeeId, string>> ActiveNumbers(TenantId tenantId, IReadOnlyCollection<EmployeeId> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<EmployeeId, string>>(_employees.Values.Where(e => ids.Contains(e.Id) && e.IsActive).ToDictionary(e => e.Id, e => e.Number.Value));
+
     public void AddContract(EmploymentContract contract) => _contracts.Add(contract);
 
     public Task<IReadOnlyList<EmploymentContract>> Contracts(TenantId tenantId, EmployeeId employeeId, int take, CancellationToken ct) =>

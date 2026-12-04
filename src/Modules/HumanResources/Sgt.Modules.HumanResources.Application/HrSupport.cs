@@ -63,3 +63,21 @@ internal static class DeterministicEventId
         return new Guid(SHA256.HashData(input).AsSpan(0, 16), bigEndian: true);
     }
 }
+
+/// <summary>Ücret adımı denetim olayı kurucusu (PayrollChangedV1; kişisel veri yok).</summary>
+internal static class Pay
+{
+    public static PayrollChangedV1 Changed(TenantId tenantId, AuditContext audit, DateTimeOffset at, string subject, Guid subjectId, string change, string detail = "") =>
+        new(Guid.NewGuid(), audit.CorrelationId, at, tenantId, audit, subject, subjectId, change, detail);
+
+    public static string Verb(bool approve) => approve ? "Approved" : "Rejected";
+}
+
+internal static class PageMapping
+{
+    public static Page<TView> Map<TItem, TView>(IReadOnlyList<TItem> rows, int limit, Func<TItem, TView> view, Func<TItem, (DateTimeOffset At, Guid Id)> key)
+    {
+        var items = rows.Take(limit).ToList();
+        return new Page<TView>(items.Select(view).ToList(), rows.Count > limit ? Cursors.Encode(key(items[^1]).At, key(items[^1]).Id) : null);
+    }
+}

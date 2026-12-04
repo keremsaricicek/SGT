@@ -8,6 +8,7 @@ using Sgt.Modules.HumanResources.Application.Attendance;
 using Sgt.Modules.HumanResources.Application.Documents;
 using Sgt.Modules.HumanResources.Application.Employees;
 using Sgt.Modules.HumanResources.Application.Leave;
+using Sgt.Modules.HumanResources.Application.Payroll;
 using Sgt.Modules.HumanResources.Application.Ports;
 using Sgt.Modules.HumanResources.Application.Scheduling;
 using Sgt.Modules.HumanResources.Contracts;
@@ -30,6 +31,10 @@ public static class HumanResourcesInfrastructureModule
         services.AddOutbox<HrDbContext>("HumanResources");
         services.AddIntegrationEventType<StaffChangedV1>();
         services.AddIntegrationEventType<StaffCredentialExpiringV1>();
+        services.AddIntegrationEventType<PayrollPaidV1>();
+        services.AddIntegrationEventType<StaffAdvanceApprovedV1>();
+        services.AddIntegrationEventType<TroncDistributedV1>();
+        services.AddIntegrationEventType<PayrollChangedV1>();
 
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IEmployeeDocumentRepository, EmployeeDocumentRepository>();
@@ -84,6 +89,33 @@ public static class HumanResourcesInfrastructureModule
         services.AddScoped<ICommandHandler<RequestOvertimeCommand, Guid>, RequestOvertimeHandler>();
         services.AddScoped<ICommandHandler<DecideOvertimeCommand>, DecideOvertimeHandler>();
         services.AddScoped<IQueryHandler<ListOvertimeQuery, Result<Page<OvertimeView>>>, ListOvertimeHandler>();
+
+        services.AddScoped<IPayrollRatesRepository, PayrollRatesRepository>();
+        services.AddScoped<IAdvanceRepository, AdvanceRepository>();
+        services.AddScoped<IDeductionRepository, DeductionRepository>();
+        services.AddScoped<ITroncRepository, TroncRepository>();
+        services.AddScoped<IPayrollRunRepository, PayrollRunRepository>();
+        services.AddScoped<IPayrollInputReader, PayrollInputReader>();
+        services.AddScoped<ICommandHandler<ProposePayrollRatesCommand, Guid>, ProposePayrollRatesHandler>();
+        services.AddScoped<ICommandHandler<DecidePayrollRatesCommand>, DecidePayrollRatesHandler>();
+        services.AddScoped<IQueryHandler<GetActiveRatesQuery, RatesView?>, GetActiveRatesHandler>();
+        services.AddScoped<IQueryHandler<ListPayrollRatesQuery, Result<Page<RatesView>>>, ListPayrollRatesHandler>();
+        services.AddScoped<ICommandHandler<RequestAdvanceCommand, Guid>, RequestAdvanceHandler>();
+        services.AddScoped<ICommandHandler<DecideAdvanceCommand>, DecideAdvanceHandler>();
+        services.AddScoped<IQueryHandler<ListAdvancesQuery, Result<Page<AdvanceView>>>, ListAdvancesHandler>();
+        services.AddScoped<ICommandHandler<RequestDeductionCommand, Guid>, RequestDeductionHandler>();
+        services.AddScoped<ICommandHandler<DecideDeductionCommand>, DecideDeductionHandler>();
+        services.AddScoped<IQueryHandler<ListDeductionsQuery, Result<Page<DeductionView>>>, ListDeductionsHandler>();
+        services.AddScoped<ICommandHandler<CreateTroncCommand, Guid>, CreateTroncHandler>();
+        services.AddScoped<ICommandHandler<DecideTroncCommand>, DecideTroncHandler>();
+        services.AddScoped<IQueryHandler<GetTroncQuery, TroncView?>, GetTroncHandler>();
+        services.AddScoped<IQueryHandler<ListTroncQuery, Result<Page<TroncView>>>, ListTroncHandler>();
+        services.AddScoped<ICommandHandler<CreatePayrollRunCommand, Guid>, CreatePayrollRunHandler>();
+        services.AddScoped<ICommandHandler<DecidePayrollRunCommand>, DecidePayrollRunHandler>();
+        services.AddScoped<ICommandHandler<PayPayrollRunCommand>, PayPayrollRunHandler>();
+        services.AddScoped<IQueryHandler<GetPayrollRunQuery, PayrollRunView?>, GetPayrollRunHandler>();
+        services.AddScoped<IQueryHandler<ListPayrollRunsQuery, Result<Page<PayrollRunView>>>, ListPayrollRunsHandler>();
+        services.AddScoped<IQueryHandler<ListPayrollLinesQuery, Result<Page<PayrollLineView>>>, ListPayrollLinesHandler>();
 
         services.AddScoped<ICommandHandler<RecordCredentialCommand, Guid>, RecordCredentialHandler>();
         services.AddScoped<IQueryHandler<ListCredentialsQuery, Result<IReadOnlyList<CredentialView>>>, ListCredentialsHandler>();

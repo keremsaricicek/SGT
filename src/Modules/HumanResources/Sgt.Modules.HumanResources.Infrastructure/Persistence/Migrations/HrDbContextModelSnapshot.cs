@@ -104,6 +104,149 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", "hr");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.AdvanceRecoveryRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("AdvanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("advance_id");
+
+                    b.Property<int>("InstallmentNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("installment_no");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.HasKey("TenantId", "AdvanceId", "InstallmentNo")
+                        .HasName("pk_payroll_advance_recoveries");
+
+                    b.HasIndex("TenantId", "RunId")
+                        .HasDatabaseName("ix_payroll_advance_recoveries_tenant_id_run_id");
+
+                    b.ToTable("payroll_advance_recoveries", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.AdvanceRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<int>("FirstMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("first_month");
+
+                    b.Property<int>("FirstYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("first_year");
+
+                    b.Property<int>("Installments")
+                        .HasColumnType("integer")
+                        .HasColumnName("installments");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_advances");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_advances_tenant_id_employee_id");
+
+                    b.HasIndex("TenantId", "RequestedAt", "Id")
+                        .HasDatabaseName("ix_advances_tenant_id_requested_at_id");
+
+                    b.ToTable("advances", "hr");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.AttendanceRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -350,6 +493,138 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .HasName("pk_credential_warnings");
 
                     b.ToTable("credential_warnings", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.DeductionLinkRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("DeductionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deduction_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.HasKey("TenantId", "DeductionId")
+                        .HasName("pk_payroll_deduction_links");
+
+                    b.HasIndex("TenantId", "RunId")
+                        .HasDatabaseName("ix_payroll_deduction_links_tenant_id_run_id");
+
+                    b.ToTable("payroll_deduction_links", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.DeductionRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("label");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer")
+                        .HasColumnName("month");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_deductions");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_deductions_tenant_id_employee_id");
+
+                    b.HasIndex("TenantId", "RequestedAt", "Id")
+                        .HasDatabaseName("ix_deductions_tenant_id_requested_at_id");
+
+                    b.ToTable("deductions", "hr");
                 });
 
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeCounterRow", b =>
@@ -690,6 +965,29 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                     b.ToTable("leave_requests", "hr");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.OvertimeLinkRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("OvertimeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("overtime_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.HasKey("TenantId", "OvertimeId")
+                        .HasName("pk_payroll_overtime_links");
+
+                    b.HasIndex("TenantId", "RunId")
+                        .HasDatabaseName("ix_payroll_overtime_links_tenant_id_run_id");
+
+                    b.ToTable("payroll_overtime_links", "hr");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.OvertimeRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -782,6 +1080,326 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_overtime_requests_tenant_id_requested_at_id");
 
                     b.ToTable("overtime_requests", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollLineRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<decimal>("AdvanceDeduction")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("advance_deduction");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("EmployeeNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("employee_number");
+
+                    b.Property<decimal>("EmployeeSocial")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("employee_social");
+
+                    b.Property<decimal>("EmployerSocial")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("employer_social");
+
+                    b.Property<decimal>("Gross")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("gross");
+
+                    b.Property<decimal>("IncomeTax")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("income_tax");
+
+                    b.Property<decimal>("Net")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("net");
+
+                    b.Property<decimal>("OtherDeduction")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("other_deduction");
+
+                    b.Property<int>("OvertimeMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("overtime_minutes");
+
+                    b.Property<decimal>("OvertimePay")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("overtime_pay");
+
+                    b.Property<decimal>("TroncPay")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tronc_pay");
+
+                    b.HasKey("TenantId", "RunId", "LineNo")
+                        .HasName("pk_payroll_lines");
+
+                    b.ToTable("payroll_lines", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRatesRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<decimal>("EmployeeSocialPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("employee_social_percent");
+
+                    b.Property<decimal>("EmployerSocialPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("employer_social_percent");
+
+                    b.Property<decimal>("IncomeTaxPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("income_tax_percent");
+
+                    b.Property<decimal>("MaxAdvancePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("max_advance_percent");
+
+                    b.Property<decimal>("MonthlyHoursDivisor")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("monthly_hours_divisor");
+
+                    b.Property<decimal>("OvertimeMultiplier")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("overtime_multiplier");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<bool>("TroncTaxable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("tronc_taxable");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_payroll_rates");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payroll_rates_one_pending")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("TenantId", "RequestedAt", "Id")
+                        .HasDatabaseName("ix_payroll_rates_tenant_id_requested_at_id");
+
+                    b.ToTable("payroll_rates", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRunRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer")
+                        .HasColumnName("month");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<Guid?>("PaidBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paid_by");
+
+                    b.Property<Guid?>("PaidCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paid_correlation_id");
+
+                    b.Property<string>("PaidReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("paid_reason_code");
+
+                    b.Property<string>("PaidTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("paid_terminal");
+
+                    b.Property<Guid>("RatesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rates_id");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_payroll_runs");
+
+                    b.HasIndex("TenantId", "RatesId")
+                        .HasDatabaseName("ix_payroll_runs_tenant_id_rates_id");
+
+                    b.HasIndex("TenantId", "RequestedAt", "Id")
+                        .HasDatabaseName("ix_payroll_runs_tenant_id_requested_at_id");
+
+                    b.HasIndex("TenantId", "Year", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payroll_runs_one_active_period")
+                        .HasFilter("status IN ('Pending','Approved')");
+
+                    b.ToTable("payroll_runs", "hr");
                 });
 
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.ShiftRow", b =>
@@ -935,6 +1553,181 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                     b.ToTable("staff_cards", "hr");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.TroncLinkRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("PoolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pool_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.HasKey("TenantId", "PoolId")
+                        .HasName("pk_payroll_tronc_links");
+
+                    b.HasIndex("TenantId", "RunId")
+                        .HasDatabaseName("ix_payroll_tronc_links_tenant_id_run_id");
+
+                    b.ToTable("payroll_tronc_links", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.TroncPoolRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date")
+                        .HasColumnName("business_date");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_tronc_pools");
+
+                    b.HasIndex("TenantId", "RequestedAt", "Id")
+                        .HasDatabaseName("ix_tronc_pools_tenant_id_requested_at_id");
+
+                    b.ToTable("tronc_pools", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.TroncShareRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("PoolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pool_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<decimal>("Weight")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("weight");
+
+                    b.HasKey("TenantId", "PoolId", "EmployeeId")
+                        .HasName("pk_tronc_shares");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_tronc_shares_tenant_id_employee_id");
+
+                    b.ToTable("tronc_shares", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.AdvanceRecoveryRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.AdvanceRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "AdvanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_advance_recoveries_advances_tenant_id_advance_id");
+
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_advance_recoveries_payroll_runs_tenant_id_run_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.AdvanceRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_advances_employees_tenant_id_employee_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.AttendanceRow", b =>
                 {
                     b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
@@ -975,6 +1768,33 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_credential_warnings_credentials_tenant_id_credential_id");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.DeductionLinkRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.DeductionRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DeductionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_deduction_links_deductions_tenant_id_deduction_id");
+
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_deduction_links_payroll_runs_tenant_id_run_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.DeductionRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deductions_employees_tenant_id_employee_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeDocumentRow", b =>
                 {
                     b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
@@ -995,6 +1815,23 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_leave_requests_employees_tenant_id_employee_id");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.OvertimeLinkRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.OvertimeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "OvertimeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_overtime_links_overtime_requests_tenant_id_overtime");
+
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_overtime_links_payroll_runs_tenant_id_run_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.OvertimeRow", b =>
                 {
                     b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
@@ -1003,6 +1840,26 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_overtime_requests_employees_tenant_id_employee_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollLineRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_lines_payroll_runs_tenant_id_run_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRunRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRatesRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RatesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_runs_payroll_rates_tenant_id_rates_id");
                 });
 
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.ShiftRow", b =>
@@ -1023,6 +1880,40 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_staff_cards_employees_tenant_id_employee_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.TroncLinkRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.TroncPoolRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PoolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_tronc_links_tronc_pools_tenant_id_pool_id");
+
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_tronc_links_payroll_runs_tenant_id_run_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.TroncShareRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tronc_shares_employees_tenant_id_employee_id");
+
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.TroncPoolRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PoolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tronc_shares_tronc_pools_tenant_id_pool_id");
                 });
 #pragma warning restore 612, 618
         }

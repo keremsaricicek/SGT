@@ -26,14 +26,14 @@ internal static class HrApi
 
     public static string Doc() => $"T{Random.Shared.NextInt64(10_000_000, 99_999_999)}";
 
-    public static async Task<(Guid Id, string Number, string Document)> Hire(HttpClient client, string? doc = null, decimal gross = 60_000m, string currency = "TRY")
+    public static async Task<(Guid Id, string Number, string Document)> Hire(HttpClient client, string? doc = null, decimal gross = 60_000m, string currency = "TRY", string hireDate = "2026-01-01")
     {
         doc ??= Doc();
         var id = Guid.NewGuid();
         var response = await client.PostAsJsonAsync("/api/v1/hr/employees", new
         {
             requestId = id, firstName = "Deniz", lastName = "Örnek", birthDate = "1990-05-17", nationality = "TR", documentType = "NationalId", documentNumber = doc,
-            phone = "+905550001122", hireDate = "2026-01-01", contract = Contract(gross, currency), reasonCode = "HR",
+            phone = "+905550001122", hireDate, contract = Contract(gross, currency), reasonCode = "HR",
         });
         response.EnsureSuccessStatusCode();
         var hired = (await response.Content.ReadFromJsonAsync<Hired>())!;

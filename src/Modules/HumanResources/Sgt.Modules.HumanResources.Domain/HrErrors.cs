@@ -50,4 +50,30 @@ public static class HrErrors
     public static readonly Error InvalidOvertime = new("Hr.InvalidOvertime", "Fazla mesai 1-720 dakika olmalı ve gelecekte olamaz.");
     public static readonly Error OvertimeExists = new("Hr.OvertimeExists", "Bu gün için bekleyen veya onaylı fazla mesai var.", ErrorKind.Conflict);
     public static readonly Error OvertimeNotFound = new("Hr.OvertimeNotFound", "Fazla mesai talebi bulunamadı.", ErrorKind.NotFound);
+
+    public static readonly Error RatesNotConfigured = new("Hr.RatesNotConfigured", "Onaylı bordro oranları yok; önce oranlar önerilip onaylanmalıdır.", ErrorKind.Conflict);
+    public static readonly Error InvalidRates = new("Hr.InvalidRates", "Oranlar geçersiz (çarpan 1-5, yüzdeler 0-100, saat böleni 1-744, azami avans yüzdesi 0-100).");
+    public static readonly Error PendingRatesExist = new("Hr.PendingRatesExist", "Karar bekleyen bir oran önerisi var.", ErrorKind.Conflict);
+    public static readonly Error RatesNotFound = new("Hr.RatesNotFound", "Oran önerisi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error RatesChanged = new("Hr.RatesChanged", "Bordro oluşturulduktan sonra oranlar değişti; koşuyu reddedip yeniden oluşturun.", ErrorKind.Conflict);
+
+    public static readonly Error InvalidAdvance = new("Hr.InvalidAdvance", "Avans geçersiz (tutar > 0 ve en çok 2 ondalık, taksit 1-24, dönem geçerli).");
+    public static readonly Error AdvanceLimitExceeded = new("Hr.AdvanceLimitExceeded", "Avans, aylık brütün izin verilen yüzdesini aşıyor.", ErrorKind.Conflict);
+    public static readonly Error NoContract = new("Hr.NoContract", "Personelin güncel sözleşmesi yok.", ErrorKind.Conflict);
+    public static readonly Error AdvanceNotFound = new("Hr.AdvanceNotFound", "Avans bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error InvalidDeduction = new("Hr.InvalidDeduction", "Kesinti geçersiz (tutar > 0 ve en çok 2 ondalık, dönem, etiket zorunlu).");
+    public static readonly Error DeductionNotFound = new("Hr.DeductionNotFound", "Kesinti bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error InvalidTronc = new("Hr.InvalidTronc", "Bahşiş havuzu geçersiz (toplam > 0, 1-200 katılımcı, ağırlıklar > 0, personel tekrarı yok).");
+    public static readonly Error TroncNotFound = new("Hr.TroncNotFound", "Bahşiş havuzu bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error TroncParticipantInactive = new("Hr.TroncParticipantInactive", "Bahşiş katılımcısı bulunamadı veya işten çıkmış.", ErrorKind.Conflict);
+
+    public static readonly Error InvalidPayrollPeriod = new("Hr.InvalidPayrollPeriod", "Bordro dönemi geçersiz (yıl 2000-2100, ay 1-12, gelecekteki ay olamaz).");
+    public static readonly Error PayrollRunExists = new("Hr.PayrollRunExists", "Bu dönem için bekleyen veya onaylı bordro var.", ErrorKind.Conflict);
+    public static readonly Error PayrollEmpty = new("Hr.PayrollEmpty", "Bordroya girecek personel/kalem yok.", ErrorKind.Conflict);
+    public static readonly Error PayrollTooLarge = new("Hr.PayrollTooLarge", "Bordro en çok 5000 satır içerebilir.", ErrorKind.Conflict);
+    public static readonly Error PayrollRunNotFound = new("Hr.PayrollRunNotFound", "Bordro koşusu bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error PayrollNotApproved = new("Hr.PayrollNotApproved", "Yalnız onaylı bordro ödenebilir.", ErrorKind.Conflict);
+    public static readonly Error PayrollAlreadyPaid = new("Hr.PayrollAlreadyPaid", "Bordro zaten ödenmiş.", ErrorKind.Conflict);
+
+    public static Error NegativeNet(string employeeNumber) => new("Hr.NegativeNet", $"Personel {employeeNumber} için net ücret negatif; avans/kesinti/oranları gözden geçirin.", ErrorKind.Conflict);
 }

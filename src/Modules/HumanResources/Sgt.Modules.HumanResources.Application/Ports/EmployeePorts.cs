@@ -25,6 +25,9 @@ public interface IEmployeeRepository
     /// <summary>Numaraya göre artan, imleçli; Take+1 satır döner; filtre SQL'de.</summary>
     Task<IReadOnlyList<EmployeeSummary>> List(TenantId tenantId, EmployeePageRequest page, CancellationToken ct);
 
+    /// <summary>Verilenlerden aktif (işten çıkmamış) olanların numaraları; yoksa/çıkmışsa sonuçta yer almaz.</summary>
+    Task<IReadOnlyDictionary<EmployeeId, string>> ActiveNumbers(TenantId tenantId, IReadOnlyCollection<EmployeeId> ids, CancellationToken ct);
+
     void AddContract(EmploymentContract contract);
 
     /// <summary>Başlangıca göre yeniden eskiye (yeni olan önce); en çok take satır.</summary>

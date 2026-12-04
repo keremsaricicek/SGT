@@ -58,6 +58,14 @@ internal sealed class EmployeeRepository(HrDbContext db, IPersonalDataProtector 
         row.LinkedPlayerId = e.LinkedPlayerId;
     }
 
+    public async Task<IReadOnlyDictionary<EmployeeId, string>> ActiveNumbers(TenantId tenantId, IReadOnlyCollection<EmployeeId> ids, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var values = ids.Select(i => i.Value).ToList();
+        var rows = await db.Employees.AsNoTracking().Where(r => r.TenantId == tenantId.Value && values.Contains(r.Id) && r.Status == "Active").Select(r => new { r.Id, r.Number }).ToListAsync(ct);
+        return rows.ToDictionary(r => new EmployeeId(r.Id), r => r.Number);
+    }
+
     public async Task<long> NextSequence(TenantId tenantId, CancellationToken ct)
     {
         await db.Database.OpenConnectionAsync(ct);

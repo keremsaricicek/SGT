@@ -115,6 +115,11 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("hr.attendance", Product.SPlus, ["clock", "correct"]),
         new("hr.leave", Product.SPlus, ["request", "approve"]),
         new("hr.overtime", Product.SPlus, ["request", "approve"]),
+        new("hr.payroll_rates", Product.SPlus, ["propose", "approve"]),
+        new("hr.payroll", Product.SPlus, ["create", "approve", "pay"]),
+        new("hr.advances", Product.SPlus, ["request", "approve"]),
+        new("hr.deductions", Product.SPlus, ["request", "approve"]),
+        new("hr.tronc", Product.SPlus, ["create", "approve"]),
 
         // Raporlar
         new("report.daily", Product.SPlus, []),

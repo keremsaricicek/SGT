@@ -28,6 +28,7 @@ public sealed partial class HrDbContext(DbContextOptions<HrDbContext> options) :
         modelBuilder.AddOutboxAndInbox();
         ConfigureStaff(modelBuilder);
         ConfigureWorkforce(modelBuilder);
+        ConfigurePayroll(modelBuilder);
     }
 }
 
