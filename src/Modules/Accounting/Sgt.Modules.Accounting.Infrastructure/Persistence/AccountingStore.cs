@@ -1,0 +1,520 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
+using Sgt.BuildingBlocks;
+using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.Accounting.Application.Ports;
+using Sgt.Modules.Accounting.Domain;
+
+namespace Sgt.Modules.Accounting.Infrastructure.Persistence;
+
+/// <summary>Bir istek boyunca saklanacak yeni yevmiyeler ve okunan karar satırları (aynı unit of work içinde yazılır).</summary>
+internal sealed class TrackedAccounting
+{
+    public List<Journal> NewJournals { get; } = [];
+
+    public Dictionary<Guid, ReversalRow> Reversals { get; } = [];
+
+    public Dictionary<Guid, MappingProposalRow> Proposals { get; } = [];
+
+    public Dictionary<Guid, SuspenseRow> Suspense { get; } = [];
+
+    public Dictionary<string, AccountRow> Accounts { get; } = [];
+}
+
+internal static class AuditMapping
+{
+    public static AuditContext ToAudit(AuditedRow r) => new(new UserId(r.ActorId), r.Terminal, ReasonCode.Of(r.ReasonCode), r.CorrelationId);
+
+    public static void Copy(AuditContext audit, AuditedRow row)
+    {
+        row.ActorId = audit.Actor.Value;
+        row.Terminal = audit.Terminal;
+        row.ReasonCode = audit.Reason.Value;
+        row.CorrelationId = audit.CorrelationId;
+    }
+
+    public static AuditContext? Decision(DecisionRow r) =>
+        r.DecidedBy is { } by && r.DecisionTerminal is not null && r.DecisionReasonCode is not null && r.DecisionCorrelationId is { } c
+            ? new AuditContext(new UserId(by), r.DecisionTerminal, ReasonCode.Of(r.DecisionReasonCode), c)
+            : null;
+
+    public static FourEyesDecision FourEyes(DecisionRow r) =>
+        FourEyesDecision.Restore(new UserId(r.ActorId), Enum.Parse<DecisionStatus>(r.Status), r.DecidedBy is { } by ? new UserId(by) : null, r.DecidedAt);
+
+    public static void CopyDecision(FourEyesDecision decision, AuditContext? audit, DecisionRow row)
+    {
+        row.Status = decision.Status.ToString();
+        row.DecidedBy = decision.DecidedBy?.Value;
+        row.DecidedAt = decision.DecidedAt;
+        row.DecisionTerminal = audit?.Terminal;
+        row.DecisionReasonCode = audit?.Reason.Value;
+        row.DecisionCorrelationId = audit?.CorrelationId;
+    }
+}
+
+internal sealed class AccountRepository(AccountingDbContext db, TrackedAccounting tracked) : IAccountRepository
+{
+    public async Task<Account?> Get(TenantId tenantId, string code, CancellationToken ct)
+    {
+        var row = await db.Accounts.SingleOrDefaultAsync(a => a.TenantId == tenantId.Value && a.Code == code, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        tracked.Accounts[row.Code] = row;
+        return ToDomain(row);
+    }
+
+    public void Add(Account account)
+    {
+        var row = new AccountRow { TenantId = account.TenantId.Value, Code = account.Code, Name = account.Name, Kind = account.Kind.ToString(), IsActive = account.IsActive, CreatedAt = account.CreatedAt };
+        AuditMapping.Copy(account.Audit, row);
+        db.Accounts.Add(row);
+    }
+
+    public void SaveDeactivation(Account account) => tracked.Accounts[account.Code].IsActive = account.IsActive;
+
+    public async Task<IReadOnlyList<Account>> List(TenantId tenantId, AccountPageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var query = db.Accounts.AsNoTracking().Where(a => a.TenantId == tenantId.Value);
+        if (page.ActiveOnly)
+        {
+            query = query.Where(a => a.IsActive);
+        }
+
+        if (page.AfterCode is { } after)
+        {
+            // Ordinal sıralama için collation bağımsız karşılaştırma: kod rakam ve noktadan oluşur.
+            query = query.Where(a => EF.Functions.Collate(a.Code, "C").CompareTo(after) > 0);
+        }
+
+        var rows = await query.OrderBy(a => EF.Functions.Collate(a.Code, "C")).Take(page.Take).ToListAsync(ct);
+        return rows.Select(ToDomain).ToList();
+    }
+
+    public async Task<IReadOnlySet<string>> ExistingCodes(TenantId tenantId, IReadOnlyCollection<string> codes, CancellationToken ct) =>
+        (await db.Accounts.AsNoTracking().Where(a => a.TenantId == tenantId.Value && codes.Contains(a.Code)).Select(a => a.Code).ToListAsync(ct)).ToHashSet();
+
+    public async Task<IReadOnlySet<string>> ActiveCodes(TenantId tenantId, IReadOnlyCollection<string> codes, CancellationToken ct) =>
+        (await db.Accounts.AsNoTracking().Where(a => a.TenantId == tenantId.Value && a.IsActive && codes.Contains(a.Code)).Select(a => a.Code).ToListAsync(ct)).ToHashSet();
+
+    private static Account ToDomain(AccountRow r) =>
+        Account.Restore(new TenantId(r.TenantId), r.Code, r.Name, Enum.Parse<AccountKind>(r.Kind), r.IsActive, AuditMapping.ToAudit(r), r.CreatedAt);
+}
+
+internal sealed class JournalRepository(AccountingDbContext db, TrackedAccounting tracked) : IJournalRepository
+{
+    public async Task<Journal?> Get(TenantId tenantId, Guid journalId, CancellationToken ct)
+    {
+        var row = await db.Journals.AsNoTracking().Include(j => j.Lines).SingleOrDefaultAsync(j => j.TenantId == tenantId.Value && j.Id == journalId, ct);
+        return row is null ? null : ToDomain(row);
+    }
+
+    public void Add(Journal journal) => tracked.NewJournals.Add(journal);
+
+    public async Task<IReadOnlyList<JournalSummary>> List(TenantId tenantId, JournalPageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var query = db.Journals.AsNoTracking().Where(j => j.TenantId == tenantId.Value);
+        if (page.From is { } from)
+        {
+            query = query.Where(j => j.EntryDate >= from);
+        }
+
+        if (page.To is { } to)
+        {
+            query = query.Where(j => j.EntryDate <= to);
+        }
+
+        if (page.AccountCode is { Length: > 0 } code)
+        {
+            query = query.Where(j => j.Lines.Any(l => l.AccountCode == code));
+        }
+
+        if (page.BeforeNumber is { } before)
+        {
+            query = query.Where(j => j.Number < before);
+        }
+
+        var rows = await query.OrderByDescending(j => j.Number).Take(page.Take)
+            .Select(j => new JournalSummary(j.Id, j.Number, j.EntryDate, j.Description, j.Source, j.SourceKey, j.ReversesJournalId, j.PostedAt))
+            .ToListAsync(ct);
+        return rows;
+    }
+
+    internal static Journal ToDomain(JournalRow r) =>
+        Journal.Restore(
+            r.Id, new TenantId(r.TenantId), r.Number, r.EntryDate, r.Description, Enum.Parse<JournalSource>(r.Source), r.SourceKey, r.SourceEventId, r.SourceSeq,
+            r.ReversesJournalId,
+            r.Lines.OrderBy(l => l.LineNo).Select(l => new JournalLine(l.AccountCode, l.Currency, l.Amount, l.RateTry, l.TryAmount, l.Memo)).ToList(),
+            AuditMapping.ToAudit(r), r.PostedAt);
+}
+
+internal sealed class ReversalRepository(AccountingDbContext db, TrackedAccounting tracked) : IReversalRepository
+{
+    public async Task<ReversalRequest?> Get(TenantId tenantId, Guid requestId, CancellationToken ct)
+    {
+        var row = await db.Reversals.SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Id == requestId, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        tracked.Reversals[row.Id] = row;
+        return ToDomain(row);
+    }
+
+    public Task<bool> HasActiveFor(TenantId tenantId, Guid journalId, CancellationToken ct) =>
+        db.Reversals.AsNoTracking().AnyAsync(r => r.TenantId == tenantId.Value && r.JournalId == journalId && (r.Status == "Pending" || r.Status == "Approved"), ct);
+
+    public void Add(ReversalRequest request)
+    {
+        var row = new ReversalRow { TenantId = request.TenantId.Value, Id = request.Id, JournalId = request.JournalId, EntryDate = request.EntryDate, RequestedAt = request.RequestedAt };
+        AuditMapping.Copy(request.RequestAudit, row);
+        AuditMapping.CopyDecision(request.Decision, request.DecisionAudit, row);
+        db.Reversals.Add(row);
+    }
+
+    public void SaveDecision(ReversalRequest request)
+    {
+        var row = tracked.Reversals[request.Id];
+        AuditMapping.CopyDecision(request.Decision, request.DecisionAudit, row);
+        row.ReversalJournalId = request.ReversalJournalId;
+    }
+
+    public async Task<IReadOnlyList<ReversalRequest>> List(TenantId tenantId, ReversalPageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var query = db.Reversals.AsNoTracking().Where(r => r.TenantId == tenantId.Value);
+        if (page.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(r => r.Status == name);
+        }
+
+        if (page.BeforeAt is { } at && page.BeforeId is { } id)
+        {
+            query = query.Where(r => r.RequestedAt < at || (r.RequestedAt == at && r.Id.CompareTo(id) < 0));
+        }
+
+        return (await query.OrderByDescending(r => r.RequestedAt).ThenByDescending(r => r.Id).Take(page.Take).ToListAsync(ct)).Select(ToDomain).ToList();
+    }
+
+    private static ReversalRequest ToDomain(ReversalRow r) =>
+        ReversalRequest.Restore(r.Id, new TenantId(r.TenantId), r.JournalId, r.EntryDate, AuditMapping.ToAudit(r), r.RequestedAt, AuditMapping.FourEyes(r), AuditMapping.Decision(r), r.ReversalJournalId);
+}
+
+internal sealed class MappingRepository(AccountingDbContext db, TrackedAccounting tracked) : IMappingRepository
+{
+    public async Task<MappingProposal?> Get(TenantId tenantId, Guid proposalId, CancellationToken ct)
+    {
+        var row = await db.MappingProposals.SingleOrDefaultAsync(m => m.TenantId == tenantId.Value && m.Id == proposalId, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        tracked.Proposals[row.Id] = row;
+        return ToDomain(row);
+    }
+
+    public void Add(MappingProposal proposal)
+    {
+        var m = proposal.Mapping;
+        var row = new MappingProposalRow
+        {
+            TenantId = proposal.TenantId.Value, Id = proposal.Id, RequestedAt = proposal.RequestedAt, SourceKey = m.SourceKey,
+            DebitAccount = m.DebitAccount, CreditAccount = m.CreditAccount, TaxRatePercent = m.TaxRatePercent, TaxAccount = m.TaxAccount,
+        };
+        AuditMapping.Copy(proposal.RequestAudit, row);
+        AuditMapping.CopyDecision(proposal.Decision, proposal.DecisionAudit, row);
+        db.MappingProposals.Add(row);
+    }
+
+    public Task<bool> HasPending(TenantId tenantId, string sourceKey, CancellationToken ct) =>
+        db.MappingProposals.AsNoTracking().AnyAsync(m => m.TenantId == tenantId.Value && m.SourceKey == sourceKey && m.Status == "Pending", ct);
+
+    public void SaveDecision(MappingProposal proposal) => AuditMapping.CopyDecision(proposal.Decision, proposal.DecisionAudit, tracked.Proposals[proposal.Id]);
+
+    public async Task<PostingMapping?> Active(TenantId tenantId, string sourceKey, CancellationToken ct)
+    {
+        var row = await db.MappingProposals.AsNoTracking()
+            .Where(m => m.TenantId == tenantId.Value && m.SourceKey == sourceKey && m.Status == "Approved")
+            .OrderByDescending(m => m.DecidedAt).ThenByDescending(m => m.Id)
+            .FirstOrDefaultAsync(ct);
+        return row is null ? null : ToMapping(row);
+    }
+
+    public async Task<IReadOnlyList<PostingMapping>> ActiveAll(TenantId tenantId, CancellationToken ct)
+    {
+        // Anahtar başına en son onaylanan; seçim SQL'de (satır sayısı kaynak anahtarı kataloğu kadardır).
+        var rows = await db.MappingProposals.AsNoTracking()
+            .Where(m => m.TenantId == tenantId.Value && m.Status == "Approved"
+                && !db.MappingProposals.Any(o => o.TenantId == m.TenantId && o.SourceKey == m.SourceKey && o.Status == "Approved"
+                    && (o.DecidedAt > m.DecidedAt || (o.DecidedAt == m.DecidedAt && o.Id.CompareTo(m.Id) > 0))))
+            .OrderBy(m => m.SourceKey)
+            .ToListAsync(ct);
+        return rows.Select(ToMapping).ToList();
+    }
+
+    public async Task<IReadOnlyList<MappingProposal>> List(TenantId tenantId, MappingPageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var query = db.MappingProposals.AsNoTracking().Where(m => m.TenantId == tenantId.Value);
+        if (page.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(m => m.Status == name);
+        }
+
+        if (page.BeforeAt is { } at && page.BeforeId is { } id)
+        {
+            query = query.Where(m => m.RequestedAt < at || (m.RequestedAt == at && m.Id.CompareTo(id) < 0));
+        }
+
+        return (await query.OrderByDescending(m => m.RequestedAt).ThenByDescending(m => m.Id).Take(page.Take).ToListAsync(ct)).Select(ToDomain).ToList();
+    }
+
+    private static PostingMapping ToMapping(MappingProposalRow r) => new(r.SourceKey, r.DebitAccount, r.CreditAccount, r.TaxRatePercent, r.TaxAccount);
+
+    private static MappingProposal ToDomain(MappingProposalRow r) =>
+        MappingProposal.Restore(r.Id, new TenantId(r.TenantId), ToMapping(r), AuditMapping.ToAudit(r), r.RequestedAt, AuditMapping.FourEyes(r), AuditMapping.Decision(r));
+}
+
+internal sealed class SuspenseRepository(AccountingDbContext db, TrackedAccounting tracked) : ISuspenseRepository
+{
+    public async Task<SuspenseItem?> Get(TenantId tenantId, Guid id, CancellationToken ct)
+    {
+        var row = await db.Suspense.SingleOrDefaultAsync(s => s.TenantId == tenantId.Value && s.Id == id, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        tracked.Suspense[row.Id] = row;
+        return ToDomain(row);
+    }
+
+    public Task<bool> Exists(TenantId tenantId, Guid sourceEventId, int seq, CancellationToken ct) =>
+        db.Suspense.AsNoTracking().AnyAsync(s => s.TenantId == tenantId.Value && s.SourceEventId == sourceEventId && s.Seq == seq, ct);
+
+    public void Add(SuspenseItem item)
+    {
+        var row = new SuspenseRow
+        {
+            TenantId = item.TenantId.Value, Id = item.Id, SourceEventId = item.SourceEventId, Seq = item.Seq, SourceKey = item.SourceKey, Currency = item.Currency,
+            Amount = item.Amount, Description = item.Description, OccurredAt = item.OccurredAt, Reason = item.Reason.ToString(), RecordedAt = item.RecordedAt,
+            Status = item.Status.ToString(),
+        };
+        AuditMapping.Copy(item.Audit, row);
+        db.Suspense.Add(row);
+    }
+
+    public void SaveResolution(SuspenseItem item)
+    {
+        var row = tracked.Suspense.GetValueOrDefault(item.Id) ?? db.Suspense.Local.Single(s => s.TenantId == item.TenantId.Value && s.Id == item.Id);
+        row.Status = item.Status.ToString();
+        row.JournalId = item.JournalId;
+        row.ResolvedBy = item.ResolveAudit?.Actor.Value;
+        row.ResolveTerminal = item.ResolveAudit?.Terminal;
+        row.ResolveReasonCode = item.ResolveAudit?.Reason.Value;
+        row.ResolveCorrelationId = item.ResolveAudit?.CorrelationId;
+        row.ResolvedAt = item.ResolvedAt;
+    }
+
+    public async Task<IReadOnlyList<SuspenseItem>> List(TenantId tenantId, SuspensePageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        // Yeniden denemede satırlar güncellenecektir; bu yüzden izlenen (tracked) okunur ve karar için saklanır.
+        var query = db.Suspense.Where(s => s.TenantId == tenantId.Value);
+        if (page.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(s => s.Status == name);
+        }
+
+        if (page.AfterAt is { } at && page.AfterId is { } id)
+        {
+            query = query.Where(s => s.RecordedAt > at || (s.RecordedAt == at && s.Id.CompareTo(id) > 0));
+        }
+
+        var rows = await query.OrderBy(s => s.RecordedAt).ThenBy(s => s.Id).Take(page.Take).ToListAsync(ct);
+        foreach (var row in rows)
+        {
+            tracked.Suspense[row.Id] = row;
+        }
+
+        return rows.Select(ToDomain).ToList();
+    }
+
+    private static SuspenseItem ToDomain(SuspenseRow r) =>
+        SuspenseItem.Restore(
+            r.Id, new TenantId(r.TenantId), r.SourceEventId, r.Seq, r.SourceKey, r.Currency, r.Amount, r.Description, r.OccurredAt, Enum.Parse<SuspenseReason>(r.Reason),
+            AuditMapping.ToAudit(r), r.RecordedAt, Enum.Parse<SuspenseStatus>(r.Status), r.JournalId,
+            r.ResolvedBy is { } by && r.ResolveTerminal is not null && r.ResolveReasonCode is not null && r.ResolveCorrelationId is { } c
+                ? new AuditContext(new UserId(by), r.ResolveTerminal, ReasonCode.Of(r.ResolveReasonCode), c)
+                : null,
+            r.ResolvedAt);
+}
+
+internal sealed class PeriodRepository(AccountingDbContext db) : IPeriodRepository
+{
+    public Task<bool> IsClosed(TenantId tenantId, DateOnly date, CancellationToken ct)
+    {
+        var (year, month) = (date.Year, date.Month);
+        return db.PeriodLocks.AsNoTracking().AnyAsync(p => p.TenantId == tenantId.Value && p.Year == year && p.Month == month, ct);
+    }
+
+    public Task<bool> Exists(TenantId tenantId, int year, int month, CancellationToken ct) =>
+        db.PeriodLocks.AsNoTracking().AnyAsync(p => p.TenantId == tenantId.Value && p.Year == year && p.Month == month, ct);
+
+    public async Task<PeriodLock?> Get(TenantId tenantId, Guid id, CancellationToken ct)
+    {
+        var row = await db.PeriodLocks.AsNoTracking().SingleOrDefaultAsync(p => p.TenantId == tenantId.Value && p.Id == id, ct);
+        return row is null ? null : ToDomain(row);
+    }
+
+    public void Add(PeriodLock periodLock)
+    {
+        var row = new PeriodLockRow { TenantId = periodLock.TenantId.Value, Id = periodLock.Id, Year = periodLock.Year, Month = periodLock.Month, LockedAt = periodLock.LockedAt };
+        AuditMapping.Copy(periodLock.Audit, row);
+        db.PeriodLocks.Add(row);
+    }
+
+    public async Task<IReadOnlyList<PeriodLock>> List(TenantId tenantId, int? beforeKey, int take, CancellationToken ct)
+    {
+        var query = db.PeriodLocks.AsNoTracking().Where(p => p.TenantId == tenantId.Value);
+        if (beforeKey is { } key)
+        {
+            query = query.Where(p => (p.Year * 100) + p.Month < key);
+        }
+
+        return (await query.OrderByDescending(p => p.Year).ThenByDescending(p => p.Month).Take(take).ToListAsync(ct)).Select(ToDomain).ToList();
+    }
+
+    private static PeriodLock ToDomain(PeriodLockRow r) => new(r.Id, new TenantId(r.TenantId), r.Year, r.Month, AuditMapping.ToAudit(r), r.LockedAt);
+}
+
+internal sealed class AccountingOutbox(AccountingDbContext db, IntegrationEventSerializer serializer) : IAccountingOutbox
+{
+    public void Add(IIntegrationEvent integrationEvent) => db.Set<OutboxMessage>().Add(serializer.ToOutbox(integrationEvent));
+}
+
+internal sealed class AccountingInbox(AccountingDbContext db, IClock clock) : EfInbox<AccountingDbContext>(db, clock), IAccountingInbox;
+
+/// <summary>
+/// Tek transaction: yevmiye numaraları (tenant başına boşluksuz sayaç) atanır, yevmiyeler + satırlar + olaylar + inbox birlikte yazılır.
+/// Aynı kimlikle/olayla yarışan ikinci yazım tekillik ihlaliyle 409'a çevrilir.
+/// </summary>
+internal sealed class AccountingUnitOfWork(AccountingDbContext db, TrackedAccounting tracked) : IAccountingUnitOfWork
+{
+    public async Task Commit(CancellationToken ct)
+    {
+        var owns = db.Database.CurrentTransaction is null;
+        var transaction = owns ? await db.Database.BeginTransactionAsync(ct) : db.Database.CurrentTransaction!;
+        try
+        {
+            foreach (var journal in tracked.NewJournals.ToList())
+            {
+                journal.AssignNumber(await NextNumber(journal.TenantId, ct));
+                db.Journals.Add(ToRow(journal));
+            }
+
+            tracked.NewJournals.Clear();
+            await db.SaveChangesAsync(ct);
+            if (owns)
+            {
+                await transaction.CommitAsync(ct);
+            }
+        }
+        catch (DbUpdateConcurrencyException e)
+        {
+            throw new ConcurrencyConflictException("Muhasebe kaydı başka bir kullanıcı tarafından değiştirildi.", e);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new ConcurrencyConflictException("Aynı kayıt aynı anda başka bir istekle yazıldı.", e);
+        }
+        finally
+        {
+            if (owns)
+            {
+                await transaction.DisposeAsync();
+            }
+        }
+    }
+
+    private async Task<long> NextNumber(TenantId tenantId, CancellationToken ct)
+    {
+        var connection = db.Database.GetDbConnection();
+        await using var command = connection.CreateCommand();
+        command.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
+        command.CommandText = "INSERT INTO accounting.journal_counters (tenant_id, last_number) VALUES (@t, 1) "
+            + "ON CONFLICT (tenant_id) DO UPDATE SET last_number = accounting.journal_counters.last_number + 1 RETURNING last_number";
+        command.Parameters.Add(new NpgsqlParameter("t", tenantId.Value));
+        return (long)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    private static JournalRow ToRow(Journal j)
+    {
+        var row = new JournalRow
+        {
+            TenantId = j.TenantId.Value, Id = j.Id, Number = j.Number, EntryDate = j.EntryDate, Description = j.Description, Source = j.Source.ToString(),
+            SourceKey = j.SourceKey, SourceEventId = j.SourceEventId, SourceSeq = j.SourceSeq, ReversesJournalId = j.ReversesJournalId, PostedAt = j.PostedAt,
+            Lines = j.Lines.Select((l, i) => new JournalLineRow
+            {
+                TenantId = j.TenantId.Value, JournalId = j.Id, LineNo = i + 1, AccountCode = l.AccountCode, Currency = l.Currency, Amount = l.Amount,
+                RateTry = l.RateTry, TryAmount = l.TryAmount, Memo = l.Memo,
+            }).ToList(),
+        };
+        AuditMapping.Copy(j.Audit, row);
+        return row;
+    }
+}
+
+/// <summary>Raporlar için tutarlı okuma: tek RepeatableRead işlemde, tarih ve gruplama SQL'de (Spec 036 KK4).</summary>
+internal sealed class ReportReader(AccountingDbContext db) : IReportReader
+{
+    public async Task<IReadOnlyList<BalanceRow>> Balances(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var tenant = tenantId.Value;
+        var start = from;
+        var end = to;
+        var rows = await (
+            from j in db.Journals.AsNoTracking()
+            from l in j.Lines
+            join a in db.Accounts.AsNoTracking() on new { l.TenantId, Code = l.AccountCode } equals new { a.TenantId, a.Code }
+            where j.TenantId == tenant && j.EntryDate <= end
+            group new { j.EntryDate, l } by new { l.AccountCode, a.Name, a.Kind, l.Currency } into g
+            select new
+            {
+                g.Key.AccountCode,
+                g.Key.Name,
+                g.Key.Kind,
+                g.Key.Currency,
+                Opening = g.Where(x => x.EntryDate < start).Sum(x => x.l.Amount),
+                OpeningTry = g.Where(x => x.EntryDate < start).Sum(x => x.l.TryAmount),
+                Debit = g.Where(x => x.EntryDate >= start && x.l.Amount > 0).Sum(x => x.l.Amount),
+                Credit = -g.Where(x => x.EntryDate >= start && x.l.Amount < 0).Sum(x => x.l.Amount),
+                DebitTry = g.Where(x => x.EntryDate >= start && x.l.Amount > 0).Sum(x => x.l.TryAmount),
+                CreditTry = -g.Where(x => x.EntryDate >= start && x.l.Amount < 0).Sum(x => x.l.TryAmount),
+            }).ToListAsync(ct);
+        await transaction.CommitAsync(ct);
+        return rows.Select(r => new BalanceRow(
+            r.AccountCode, r.Name, Enum.Parse<AccountKind>(r.Kind), r.Currency, r.Opening, r.OpeningTry, r.Debit, r.Credit, r.DebitTry, r.CreditTry)).ToList();
+    }
+}
+
+internal sealed class DesignTimeFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<AccountingDbContext>
+{
+    public AccountingDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<AccountingDbContext>()
+            .UseNpgsql("Host=localhost", o => o.MigrationsHistoryTable("__ef_migrations", AccountingDbContext.Schema))
+            .UseSnakeCaseNamingConvention()
+            .Options);
+}

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Sgt.BuildingBlocks;
+using Sgt.Modules.Accounting.Infrastructure;
 using Sgt.Modules.Audit.Infrastructure;
 using Sgt.Modules.CasinoPlayer.Infrastructure;
 using Sgt.Modules.Configuration.Infrastructure;
@@ -72,6 +73,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await scope.ServiceProvider.MigrateLoyaltyDatabase(default);
         await scope.ServiceProvider.MigrateFoodBeverageDatabase(default);
         await scope.ServiceProvider.MigrateReportingDatabase(default);
+        await scope.ServiceProvider.MigrateAccountingDatabase(default);
         await IdentityDevelopmentSeed.Run(scope.ServiceProvider, Tenant, SuperAdmin, [Product.SPlus], default);
     }
 

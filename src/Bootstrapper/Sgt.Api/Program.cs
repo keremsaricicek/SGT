@@ -6,6 +6,8 @@ using Sgt.BuildingBlocks.Infrastructure.Locking;
 using Sgt.BuildingBlocks.Infrastructure.Security;
 using Sgt.BuildingBlocks.Web;
 using Sgt.DemoData;
+using Sgt.Modules.Accounting.Api;
+using Sgt.Modules.Accounting.Infrastructure;
 using Sgt.Modules.Audit.Api;
 using Sgt.Modules.Audit.Infrastructure;
 using Sgt.Modules.CasinoPlayer.Api;
@@ -98,6 +100,7 @@ builder.Services.AddGamingFloorModule(
 builder.Services.AddLoyaltyModule(connectionString);
 builder.Services.AddFoodBeverageModule(connectionString);
 builder.Services.AddReportingModule(connectionString);
+builder.Services.AddAccountingModule(connectionString);
 
 // Kişisel veri anahtarları secret manager'dan gelir (ADR-0005).
 builder.Services.AddSingleton<IPersonalDataProtector>(_ => AesGcmPersonalDataProtector.FromBase64(
@@ -125,6 +128,7 @@ app.MapGamingFloorEndpoints();
 app.MapLoyaltyEndpoints();
 app.MapFoodBeverageEndpoints();
 app.MapReportingEndpoints();
+app.MapAccountingEndpoints();
 app.MapOutboxAdminEndpoints();
 
 // "--migrate": yalnızca veritabanı şemasını günceller ve çıkar; üretimde dağıtım adımıdır (ADR-0007).
@@ -141,6 +145,7 @@ if (migrateOnly || demoOptions is not null || app.Environment.IsDevelopment())
     await scope.ServiceProvider.MigrateLoyaltyDatabase(default);
     await scope.ServiceProvider.MigrateFoodBeverageDatabase(default);
     await scope.ServiceProvider.MigrateReportingDatabase(default);
+    await scope.ServiceProvider.MigrateAccountingDatabase(default);
 
     if (migrateOnly)
     {

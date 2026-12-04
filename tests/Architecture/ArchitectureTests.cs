@@ -272,5 +272,11 @@ internal static class ModuleCatalog
             typeof(Sgt.Modules.Reporting.Application.AssemblyMarker).Assembly,
             typeof(Sgt.Modules.Reporting.Infrastructure.AssemblyMarker).Assembly,
             typeof(Sgt.Modules.Reporting.Api.AssemblyMarker).Assembly),
+        new("Accounting",
+            typeof(Sgt.Modules.Accounting.Contracts.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.Accounting.Domain.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.Accounting.Application.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.Accounting.Infrastructure.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.Accounting.Api.AssemblyMarker).Assembly),
     ];
 }

@@ -94,6 +94,17 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("fb.stock", Product.SPlus, ["receive", "count", "waste"]),
         new("fb.recipes", Product.SPlus, ["define"]),
 
+        // Muhasebe (Spec 034-036; lisans anahtarı S Plus)
+        new("accounting.chart", Product.SPlus, ["define"]),
+        new("accounting.journal", Product.SPlus, ["post"]),
+        new("accounting.reversal", Product.SPlus, ["request", "approve"]),
+        new("accounting.mapping", Product.SPlus, ["propose", "approve"]),
+        new("accounting.suspense", Product.SPlus, ["reprocess"]),
+        new("accounting.period", Product.SPlus, ["close"]),
+        new("accounting.trial_balance", Product.SPlus, []),
+        new("accounting.balance_sheet", Product.SPlus, []),
+        new("accounting.income_statement", Product.SPlus, []),
+
         // Raporlar
         new("report.daily", Product.SPlus, []),
         new("report.live_floor", Product.SPlus, []),
