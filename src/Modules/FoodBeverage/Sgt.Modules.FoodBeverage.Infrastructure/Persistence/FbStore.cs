@@ -154,11 +154,15 @@ internal sealed class TabRepository(FbDbContext db, TrackedFb tracked) : ITabRep
         r.Id, new TenantId(r.TenantId), r.OutletId, r.Place, r.Currency, r.PlayerId, new UserId(r.OpenedBy), r.OpenedAt, Enum.Parse<TabStatus>(r.Status),
         r.ClosedAt, r.ClosedBy is { } by ? new UserId(by) : null,
         r.Lines.OrderBy(l => l.At).ThenBy(l => l.ReversesLineId != null).Select(l => new TabLine(
-            l.Id, l.MenuItemId, l.Name, l.Quantity, Money.Of(l.UnitPrice, r.Currency), l.TaxRatePercent, l.ReversesLineId, new UserId(l.AddedBy), l.At)),
+            l.Id, l.MenuItemId, l.Name, l.Quantity, Money.Of(l.UnitPrice, r.Currency), l.TaxRatePercent, l.ReversesLineId,
+            new AuditContext(new UserId(l.AddedBy), l.Terminal, ReasonCode.Of(l.ReasonCode), l.CorrelationId), l.At)),
         r.VoidRequests.OrderBy(v => v.RequestedAt).Select(v => VoidRequest.Restore(
             v.Id, v.LineId, v.Note,
             FourEyesDecision.Restore(new UserId(v.RequestedBy), Enum.Parse<DecisionStatus>(v.Status), v.DecidedBy is { } d ? new UserId(d) : null, v.DecidedAt),
-            v.RequestedAt)),
+            v.RequestedAt, new AuditContext(new UserId(v.RequestedBy), v.RequestTerminal, ReasonCode.Of(v.RequestReasonCode), v.RequestCorrelationId),
+            v.DecidedBy is { } who && v.DecisionTerminal is { } terminal && v.DecisionReasonCode is { } reason && v.DecisionCorrelationId is { } correlation
+                ? new AuditContext(new UserId(who), terminal, ReasonCode.Of(reason), correlation)
+                : null)),
         r.Payments.Select(p => new TabPayment(p.Id, Enum.Parse<PaymentMethod>(p.Method), Money.Of(p.Amount, p.Currency), p.PlayerId, p.RoomReference)));
 }
 
@@ -212,7 +216,11 @@ internal sealed class StockRepository(FbDbContext db, TrackedFb tracked) : IStoc
             return known;
         }
 
-        var rows = await db.RecipeLines.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.MenuItemId == menuItemId).ToListAsync(ct);
+        // Güncel reçete = en yüksek sürüm; eski sürümler tarihçe olarak kalır.
+        var rows = await db.RecipeLines.AsNoTracking()
+            .Where(r => r.TenantId == tenantId.Value && r.MenuItemId == menuItemId
+                && r.Version == db.RecipeLines.Where(o => o.TenantId == r.TenantId && o.MenuItemId == r.MenuItemId).Max(o => o.Version))
+            .ToListAsync(ct);
         return rows.Count == 0 ? null : Recipe.Restore(tenantId, menuItemId, rows.Select(r => new RecipeLine(r.StockItemId, r.Quantity)).ToList());
     }
 
@@ -302,6 +310,7 @@ internal sealed class FbUnitOfWork(FbDbContext db, TrackedFb tracked, Integratio
         {
             TenantId = tab.TenantId.Value, Id = l.Id, TabId = tab.Id, MenuItemId = l.MenuItemId, Name = l.Name, Quantity = l.Quantity, UnitPrice = l.UnitPrice.Amount,
             TaxRatePercent = l.TaxRatePercent, ReversesLineId = l.ReversesLineId, AddedBy = l.AddedBy.Value, At = l.At,
+            Terminal = l.Audit.Terminal, ReasonCode = l.Audit.Reason.Value, CorrelationId = l.Audit.CorrelationId,
         }));
 
         foreach (var v in tab.VoidRequests)
@@ -313,11 +322,13 @@ internal sealed class FbUnitOfWork(FbDbContext db, TrackedFb tracked, Integratio
                 {
                     TenantId = tab.TenantId.Value, Id = v.Id, TabId = tab.Id, LineId = v.LineId, Note = v.Note, RequestedBy = v.Decision.RequestedBy.Value, RequestedAt = v.RequestedAt,
                     Status = v.Decision.Status.ToString(), DecidedBy = v.Decision.DecidedBy?.Value, DecidedAt = v.Decision.DecidedAt,
+                    RequestTerminal = v.RequestAudit.Terminal, RequestReasonCode = v.RequestAudit.Reason.Value, RequestCorrelationId = v.RequestAudit.CorrelationId,
                 });
             }
             else
             {
                 (vr.Status, vr.DecidedBy, vr.DecidedAt) = (v.Decision.Status.ToString(), v.Decision.DecidedBy?.Value, v.Decision.DecidedAt);
+                (vr.DecisionTerminal, vr.DecisionReasonCode, vr.DecisionCorrelationId) = (v.DecisionAudit?.Terminal, v.DecisionAudit?.Reason.Value, v.DecisionAudit?.CorrelationId);
             }
         }
 
@@ -386,12 +397,17 @@ internal sealed class FbUnitOfWork(FbDbContext db, TrackedFb tracked, Integratio
     private async Task SyncRecipe(Recipe recipe, CancellationToken ct)
     {
         var tenant = recipe.TenantId.Value;
-        var old = await db.RecipeLines.Where(r => r.TenantId == tenant && r.MenuItemId == recipe.MenuItemId).ToListAsync(ct);
-        db.RecipeLines.RemoveRange(old);
-        db.RecipeLines.AddRange(recipe.Lines.Select(l => new RecipeLineRow { TenantId = tenant, MenuItemId = recipe.MenuItemId, StockItemId = l.StockItemId, Quantity = l.Quantity }));
+        var audit = recipe.Audit ?? throw new InvalidOperationException("Yeni reçete denetim bilgisiyle tanımlanmalı.");
+        var at = recipe.DefinedAt ?? throw new InvalidOperationException("Yeni reçete zamanıyla tanımlanmalı.");
+        var version = (await db.RecipeLines.Where(r => r.TenantId == tenant && r.MenuItemId == recipe.MenuItemId).MaxAsync(r => (int?)r.Version, ct) ?? 0) + 1;
+        db.RecipeLines.AddRange(recipe.Lines.Select(l => new RecipeLineRow
+        {
+            TenantId = tenant, MenuItemId = recipe.MenuItemId, Version = version, StockItemId = l.StockItemId, Quantity = l.Quantity,
+            DefinedBy = audit.Actor.Value, DefinedAt = at, Terminal = audit.Terminal, ReasonCode = audit.Reason.Value, CorrelationId = audit.CorrelationId,
+        }));
         foreach (var c in recipe.PendingChanges)
         {
-            Add(new FbStockChangedV1(c.Id, c.Audit.CorrelationId, c.At, recipe.TenantId, c.Audit, recipe.MenuItemId, c.Kind, 0m, c.Detail));
+            Add(new FbStockChangedV1(c.Id, c.Audit.CorrelationId, c.At, recipe.TenantId, c.Audit, recipe.MenuItemId, c.Kind, 0m, $"{c.Detail}, sürüm {version}"));
         }
 
         recipe.ClearPendingChanges();

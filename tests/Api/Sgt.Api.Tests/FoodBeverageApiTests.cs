@@ -123,6 +123,109 @@ public sealed class FoodBeverageApiTests(ApiFactory api) : IClassFixture<ApiFact
         Assert.Equal(HttpStatusCode.NotFound, (await waiter.GetAsync($"/api/v1/fb/tabs/{Guid.NewGuid()}")).StatusCode);
     }
 
+    [Fact]
+    public async Task Client_movement_with_a_guessed_sale_movement_id_cannot_block_closing_the_tab()
+    {
+        var (waiter, _, admin) = await Staff();
+        var (outlet, burger, meat) = await Setup(admin);
+        var tab = Guid.NewGuid();
+        await waiter.PostAsJsonAsync("/api/v1/fb/tabs", new { tabId = tab, outletId = outlet, place = "Masa 1", currency = "TRY", reasonCode = "FB" });
+        await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/lines", new { lineId = Guid.NewGuid(), menuItemId = burger, quantity = 1, reasonCode = "FB" });
+
+        // Eski sürümde satış hareketi kimliği (adisyon, malzeme) SHA256 özetinden türetiliyordu; istemci aynı kimliği önceden alabiliyordu.
+        Span<byte> data = stackalloc byte[32];
+        tab.TryWriteBytes(data[..16]);
+        meat.TryWriteBytes(data[16..]);
+        var guessed = new Guid(System.Security.Cryptography.SHA256.HashData(data)[..16]);
+        var receipt = await admin.PostAsJsonAsync("/api/v1/fb/stock/receipts", new { movementId = guessed, stockItemId = meat, quantity = 1m, note = "Tuzak", reasonCode = "FB" });
+        var close = await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/close", new { payments = new[] { new { paymentId = Guid.NewGuid(), method = "Cash", amount = 100m } }, reasonCode = "FB" });
+
+        Assert.Equal(HttpStatusCode.Created, receipt.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, close.StatusCode);
+        Assert.Equal(1, await Count($"SELECT count(*) FROM fb.stock_movements WHERE kind = 'Sale' AND source_id = '{tab}'"));
+        var items = await waiter.GetFromJsonAsync<List<StockItemView>>("/api/v1/fb/stock/items");
+        Assert.Equal(10m + 1m - 0.150m, items!.Single(i => i.Id == meat).Balance);
+    }
+
+    [Fact]
+    public async Task Lines_and_voids_store_terminal_reason_and_correlation()
+    {
+        var (waiter, manager, admin) = await Staff();
+        var (outlet, burger, _) = await Setup(admin);
+        var (tab, line, request) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await waiter.PostAsJsonAsync("/api/v1/fb/tabs", new { tabId = tab, outletId = outlet, place = "Masa 2", currency = "TRY", reasonCode = "FB" });
+        await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/lines", new { lineId = line, menuItemId = burger, quantity = 1, reasonCode = "FB_LINE" });
+        await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/voids", new { requestId = request, lineId = line, note = "Yanlış", reasonCode = "FB_VOID" });
+        await manager.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/voids/{request}/decision", new { approve = true, reasonCode = "FB_OK" });
+
+        Assert.Equal(1, await Count($"SELECT count(*) FROM fb.tab_lines WHERE id = '{line}' AND terminal = 'TEST-PC' AND reason_code = 'FB_LINE' AND correlation_id <> '00000000-0000-0000-0000-000000000000'"));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM fb.tab_lines WHERE reverses_line_id = '{line}' AND terminal = 'TEST-PC' AND reason_code = 'FB_OK'"));
+        Assert.Equal(1, await Count(
+            $@"SELECT count(*) FROM fb.void_requests WHERE id = '{request}' AND request_terminal = 'TEST-PC' AND request_reason_code = 'FB_VOID' AND request_correlation_id IS NOT NULL
+               AND decision_terminal = 'TEST-PC' AND decision_reason_code = 'FB_OK' AND decision_correlation_id IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task Room_reference_must_have_a_valid_format()
+    {
+        var (waiter, _, admin) = await Staff();
+        var (outlet, burger, _) = await Setup(admin);
+        var tab = Guid.NewGuid();
+        await waiter.PostAsJsonAsync("/api/v1/fb/tabs", new { tabId = tab, outletId = outlet, place = "Masa 3", currency = "TRY", reasonCode = "FB" });
+        await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/lines", new { lineId = Guid.NewGuid(), menuItemId = burger, quantity = 1, reasonCode = "FB" });
+
+        foreach (var bad in new[] { "<script>", new string('9', 21), "-1" })
+        {
+            var response = await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/close", new { payments = new[] { new { paymentId = Guid.NewGuid(), method = "RoomCharge", amount = 100m, roomReference = bad } }, reasonCode = "FB" });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        Assert.Equal(0, await Count($"SELECT count(*) FROM fb.tab_payments WHERE tab_id = '{tab}'"));
+    }
+
+    [Fact]
+    public async Task Database_refuses_lines_and_payments_on_closed_tabs_and_oversized_reversals()
+    {
+        var (waiter, _, admin) = await Staff();
+        var (outlet, burger, _) = await Setup(admin);
+        var (tab, line) = (Guid.NewGuid(), Guid.NewGuid());
+        await waiter.PostAsJsonAsync("/api/v1/fb/tabs", new { tabId = tab, outletId = outlet, place = "Masa 5", currency = "TRY", reasonCode = "FB" });
+        await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/lines", new { lineId = line, menuItemId = burger, quantity = 2, reasonCode = "FB" });
+        var insertLine = (string id, string qty, string reverses) => $@"INSERT INTO fb.tab_lines (tenant_id, id, tab_id, menu_item_id, name, quantity, unit_price, tax_rate_percent, reverses_line_id, added_by, at, terminal, reason_code, correlation_id)
+            SELECT tenant_id, '{id}', tab_id, menu_item_id, name, {qty}, unit_price, tax_rate_percent, {reverses}, added_by, now(), 'T', 'R', gen_random_uuid() FROM fb.tab_lines WHERE id = '{line}'";
+
+        // Açık adisyonda orijinalden büyük ters kalem reddedilir.
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await AssertRejected(connection, insertLine(Guid.NewGuid().ToString(), "-5", $"'{line}'"));
+
+        await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/close", new { payments = new[] { new { paymentId = Guid.NewGuid(), method = "Cash", amount = 200m } }, reasonCode = "FB" });
+
+        await AssertRejected(connection, insertLine(Guid.NewGuid().ToString(), "1", "NULL"));
+        await AssertRejected(connection, $@"INSERT INTO fb.tab_payments (tenant_id, id, tab_id, method, currency, amount) SELECT tenant_id, gen_random_uuid(), id, 'Cash', 'TRY', 5 FROM fb.tabs WHERE id = '{tab}'");
+    }
+
+    [Fact]
+    public async Task Recipe_versions_are_kept_with_foreign_keys_and_cannot_be_rewritten()
+    {
+        var (_, _, admin) = await Staff();
+        var (_, burger, meat) = await Setup(admin);
+        var bun = Guid.NewGuid();
+        await admin.PostAsJsonAsync("/api/v1/fb/stock/items", new { itemId = bun, name = "Ekmek", unit = "adet", reasonCode = "FB" });
+        await admin.PutAsJsonAsync($"/api/v1/fb/recipes/{burger}", new { lines = new[] { new { stockItemId = bun, quantity = 1m } }, reasonCode = "FB" });
+
+        var current = await admin.GetFromJsonAsync<RecipeView>($"/api/v1/fb/recipes/{burger}");
+
+        Assert.Equal(bun, Assert.Single(current!.Lines).StockItemId);
+        Assert.Equal(2, await Count($"SELECT count(DISTINCT version) FROM fb.recipe_lines WHERE menu_item_id = '{burger}'"));
+        Assert.Equal(1, await Count($"SELECT count(*) FROM fb.recipe_lines WHERE menu_item_id = '{burger}' AND stock_item_id = '{meat}'"));
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await AssertRejected(connection, $"UPDATE fb.recipe_lines SET quantity = 9 WHERE menu_item_id = '{burger}'");
+        await AssertRejected(connection, $"DELETE FROM fb.recipe_lines WHERE menu_item_id = '{burger}'");
+        await AssertRejected(connection, $"INSERT INTO fb.recipe_lines (tenant_id, menu_item_id, stock_item_id, version, quantity) SELECT tenant_id, menu_item_id, gen_random_uuid(), 3, 1 FROM fb.recipe_lines WHERE menu_item_id = '{burger}' LIMIT 1");
+    }
+
     private async Task<(HttpClient Waiter, HttpClient Manager, HttpClient Admin)> Staff()
     {
         var waiter = UserId.New();

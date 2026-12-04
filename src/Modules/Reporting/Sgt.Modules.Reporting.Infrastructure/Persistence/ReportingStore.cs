@@ -36,17 +36,26 @@ internal sealed class TargetRepository(ReportingDbContext db) : ITargetRepositor
         db.TargetProposals.Add(row);
     }
 
+    public Task<bool> HasPending(TenantId tenantId, TargetPeriod period, TargetKind kind, string currency, CancellationToken ct)
+    {
+        var (p, k, pending) = (period.ToString(), kind.ToString(), nameof(DecisionStatus.Pending));
+        return db.TargetProposals.AsNoTracking().AnyAsync(
+            r => r.TenantId == tenantId.Value && r.Period == p && r.Kind == k && r.Currency == currency && r.Status == pending, ct);
+    }
+
     public void SaveDecision(PerformanceTargetProposal p) => CopyDecision(p, _tracked[p.Id]);
 
     public async Task<IReadOnlyList<ActiveTarget>> Active(TenantId tenantId, CancellationToken ct)
     {
         var approved = nameof(DecisionStatus.Approved);
+
+        // Her (dönem, tür, para birimi) için en son onaylanan; seçim SQL'de yapılır (en çok 2 x 2 x 4 satır döner).
         var rows = await db.TargetProposals.AsNoTracking()
-            .Where(p => p.TenantId == tenantId.Value && p.Status == approved)
+            .Where(p => p.TenantId == tenantId.Value && p.Status == approved
+                && !db.TargetProposals.Any(o => o.TenantId == p.TenantId && o.Status == approved && o.Period == p.Period && o.Kind == p.Kind && o.Currency == p.Currency
+                    && (o.DecidedAt > p.DecidedAt || (o.DecidedAt == p.DecidedAt && o.Id.CompareTo(p.Id) > 0))))
             .ToListAsync(ct);
         return rows
-            .GroupBy(r => (r.Period, r.Kind, r.Currency))
-            .Select(g => g.OrderByDescending(r => r.DecidedAt).ThenByDescending(r => r.Id).First())
             .Select(r => new ActiveTarget(Enum.Parse<TargetPeriod>(r.Period), Enum.Parse<TargetKind>(r.Kind), r.Currency, r.Amount, r.DecidedAt!.Value))
             .ToList();
     }

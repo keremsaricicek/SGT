@@ -208,17 +208,48 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("menu_item_id");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
                     b.Property<Guid>("StockItemId")
                         .HasColumnType("uuid")
                         .HasColumnName("stock_item_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset>("DefinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("defined_at");
+
+                    b.Property<Guid>("DefinedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("defined_by");
 
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("quantity");
 
-                    b.HasKey("TenantId", "MenuItemId", "StockItemId")
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("TenantId", "MenuItemId", "Version", "StockItemId")
                         .HasName("pk_recipe_lines");
+
+                    b.HasIndex("TenantId", "StockItemId")
+                        .HasDatabaseName("ix_recipe_lines_tenant_id_stock_item_id");
 
                     b.ToTable("recipe_lines", "fb");
                 });
@@ -357,6 +388,10 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("at");
 
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
                     b.Property<Guid>("MenuItemId")
                         .HasColumnType("uuid")
                         .HasColumnName("menu_item_id");
@@ -371,6 +406,12 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("quantity");
 
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
                     b.Property<Guid?>("ReversesLineId")
                         .HasColumnType("uuid")
                         .HasColumnName("reverses_line_id");
@@ -383,6 +424,12 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("tax_rate_percent");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 2)
@@ -546,6 +593,20 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("decided_by");
 
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
                     b.Property<Guid>("LineId")
                         .HasColumnType("uuid")
                         .HasColumnName("line_id");
@@ -555,6 +616,22 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("note");
+
+                    b.Property<Guid>("RequestCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_correlation_id");
+
+                    b.Property<string>("RequestReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("request_reason_code");
+
+                    b.Property<string>("RequestTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("request_terminal");
 
                     b.Property<DateTimeOffset>("RequestedAt")
                         .HasColumnType("timestamp with time zone")
@@ -581,6 +658,23 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_void_requests_tenant_id_tab_id");
 
                     b.ToTable("void_requests", "fb");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.FoodBeverage.Infrastructure.Persistence.RecipeLineRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.FoodBeverage.Infrastructure.Persistence.MenuItemRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MenuItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipe_lines_menu_items_tenant_id_menu_item_id");
+
+                    b.HasOne("Sgt.Modules.FoodBeverage.Infrastructure.Persistence.StockItemRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StockItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recipe_lines_stock_items_tenant_id_stock_item_id");
                 });
 
             modelBuilder.Entity("Sgt.Modules.FoodBeverage.Infrastructure.Persistence.StockMovementRow", b =>

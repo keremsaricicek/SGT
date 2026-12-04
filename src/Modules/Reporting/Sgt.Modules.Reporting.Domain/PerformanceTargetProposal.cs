@@ -23,6 +23,9 @@ public sealed class PerformanceTargetProposal
 {
     public const int MaxNoteLength = 1000;
 
+    /// <summary>Hedef/bütçe üst sınırı (para biriminin ana birimi); veritabanı CHECK kısıtıyla aynıdır.</summary>
+    public const decimal MaxAmount = 100_000_000m;
+
     private static readonly string[] Currencies = ["TRY", "EUR", "GBP", "USD"];
 
     private PerformanceTargetProposal(
@@ -79,7 +82,7 @@ public sealed class PerformanceTargetProposal
             return ReportingErrors.UnsupportedCurrency;
         }
 
-        if (amount <= 0m || decimal.Round(amount, 2) != amount)
+        if (amount <= 0m || amount > MaxAmount || decimal.Round(amount, 2) != amount)
         {
             return ReportingErrors.InvalidAmount;
         }

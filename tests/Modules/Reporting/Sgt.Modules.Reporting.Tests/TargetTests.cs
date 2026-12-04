@@ -51,6 +51,8 @@ public sealed class TargetTests
         Assert.Equal(ReportingErrors.InvalidAmount, (await Try("TRY", 0m, "x")).Error);
         Assert.Equal(ReportingErrors.InvalidAmount, (await Try("TRY", 1.234m, "x")).Error);
         Assert.Equal(ReportingErrors.NoteRequired, (await Try("TRY", 1m, " ")).Error);
+        Assert.Equal(ReportingErrors.InvalidAmount, (await Try("TRY", PerformanceTargetProposal.MaxAmount + 0.01m, "x")).Error);
+        Assert.True((await Try("TRY", PerformanceTargetProposal.MaxAmount, "x")).IsSuccess);
     }
 
     [Fact]
@@ -65,6 +67,23 @@ public sealed class TargetTests
 
         Assert.Equal(first.Value, same.Value);
         Assert.Equal(ReportingErrors.DuplicateKeyMismatch, other.Error);
+    }
+
+    [Fact]
+    public async Task KK8_second_pending_proposal_for_the_same_key_is_refused_until_the_first_is_decided()
+    {
+        var repo = new FakeTargets();
+        var propose = new ProposeTargetHandler(repo, new FakeOutbox(), new FakeUow(), new MutableClock(Now));
+        var first = Guid.NewGuid();
+
+        Task<Result<Guid>> Try(Guid id, string currency = "TRY") =>
+            propose.Handle(new ProposeTargetCommand(Tenant, id, TargetPeriod.Daily, TargetKind.WinTarget, currency, 5m, "a", Maker), default);
+
+        Assert.True((await Try(first)).IsSuccess);
+        Assert.Equal(ReportingErrors.PendingProposalExists, (await Try(Guid.NewGuid())).Error);
+        Assert.True((await Try(Guid.NewGuid(), "EUR")).IsSuccess);
+        await new DecideTargetHandler(repo, new FakeOutbox(), new FakeUow(), new MutableClock(Now)).Handle(new DecideTargetCommand(Tenant, first, true, Checker), default);
+        Assert.True((await Try(Guid.NewGuid())).IsSuccess);
     }
 
     [Fact]
@@ -146,6 +165,9 @@ public sealed class TargetTests
             Task.FromResult(_all.SingleOrDefault(p => p.TenantId == tenantId && p.Id == proposalId));
 
         public void Add(PerformanceTargetProposal proposal) => _all.Add(proposal);
+
+        public Task<bool> HasPending(TenantId tenantId, TargetPeriod period, TargetKind kind, string currency, CancellationToken ct) =>
+            Task.FromResult(_all.Any(p => p.TenantId == tenantId && p.Period == period && p.Kind == kind && p.Currency == currency && p.Decision.IsPending));
 
         public void SaveDecision(PerformanceTargetProposal proposal)
         {

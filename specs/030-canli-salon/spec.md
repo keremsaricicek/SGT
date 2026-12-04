@@ -27,6 +27,10 @@ Reporting hiçbir modülün tablosuna erişmez (K2): veri yalnız Contracts sorg
   listesini üretir; olayı yayımlayan ve telefona ileten servis kapsam dışıdır.
 - KK11: Hedef önerisi ve kararı `PerformanceTargetChangedV1` (denetlenebilir olay) ile audit'e düşer.
 
+- KK-V1 (veri sağlığı): Hedef önerisi DB'de CHECK (durum/dönem/tür/para birimi listeleri, tutar > 0 ve en çok 100.000.000, `decided_by <> requested_by`, karar alanı tutarlılığı),
+  karar sonrası UPDATE/DELETE'e kapalı tetikleyici ve (tenant, dönem, tür, para birimi) başına tek bekleyen öneri (kısmi UNIQUE) ile korunur. İkinci bekleyen öneri `Reporting.PendingProposalExists` (409);
+  üst sınırı aşan tutar `Reporting.InvalidAmount` (400). Yürürlükteki hedef SQL'de seçilir (bellekte gruplama yok).
+
 ## Kapsam dışı / bağımlılık
 - Masa/slot anlık verisini sağlayan sorgu sözleşmeleri (GamingFloor Contracts) ve adaptörü ayrı iş; o zamana kadar `ILiveFloorSource` boş döner (KK4).
 - Mobil bildirimin gönderimi (push), TV ekranı arayüzü (web).

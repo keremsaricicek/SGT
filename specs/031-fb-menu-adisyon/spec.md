@@ -34,5 +34,13 @@ kalem eklenir, hatalı kalem dört gözle iptal edilir, hesap nakit / oyuncu com
 - KK10: Adisyon kalemleri, ters kayıtlar ve ödemeler DB'de UPDATE/DELETE'e kapalıdır (tetikleyici); iptal isteğinde yalnız karar alanları, Pending'den çıkarken yazılır.
   Adisyon başlığında kapandıktan sonra tutar/para birimi/yer dışında hiçbir şey değişmez (yer yalnız açıkken).
 
+- KK11 (veri sağlığı): Kalem ve iptal isteği `Terminal`, `ReasonCode`, `CorrelationId` ile saklanır (istek ve karar için ayrı). Kapalı adisyona kalem/ödeme
+  eklemek ve orijinalin tam eksi miktarı/aynı ürün ve fiyatı dışında ters kalem eklemek DB tetikleyicisiyle reddedilir. Fiyatlar KDV dahil (brüt) olduğundan denge brüt toplamla yapılır.
+
+## Tasarım boşluğu (açık)
+Kapalı adisyonun düzeltmesi için yol yoktur: kapanmış adisyonda yanlış kalem/ödeme ters kayıtla düzeltilemez. Sonraki iş: orijinal kapanışa bağlı, tek seferlik,
+dört gözlü "kapanış düzeltmesi" (ters ödeme + ters kalem + ters stok düşümü, Finance ve Loyalty olaylarıyla). O zamana kadar hata yalnız yönetici/DB müdahalesiyle ve
+audit kaydıyla giderilir.
+
 ## Dışı
 Mutfak yazıcısı/ekranı, vergi kuralı, oda servisi, otel folio tüketimi (yalnız olay yayımlanır), sipariş saati/kurye.

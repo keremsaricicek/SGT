@@ -131,6 +131,10 @@ public sealed class DomainTests
         Assert.Equal(FbErrors.InvalidPayment, tab.Close([new PaymentInput(Guid.NewGuid(), PaymentMethod.Comp, 300m, null, null)], T.Audit(), T.Now).Error);
         Assert.Equal(FbErrors.InvalidPayment, tab.Close([new PaymentInput(Guid.NewGuid(), PaymentMethod.RoomCharge, 300m, null, " ")], T.Audit(), T.Now).Error);
         Assert.Equal(FbErrors.InvalidPayment, tab.Close([new PaymentInput(Guid.NewGuid(), PaymentMethod.Cash, 0m, null, null)], T.Audit(), T.Now).Error);
+        foreach (var bad in new[] { "Oda <b>", new string('1', 21), "-205", "Oda\n205" })
+        {
+            Assert.Equal(FbErrors.InvalidPayment, tab.Close([new PaymentInput(Guid.NewGuid(), PaymentMethod.RoomCharge, 300m, null, bad)], T.Audit(), T.Now).Error);
+        }
         Assert.True(tab.IsOpen);
 
         var ok = tab.Close(

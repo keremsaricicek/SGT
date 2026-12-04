@@ -31,6 +31,9 @@ public interface ITargetRepository
 
     void Add(PerformanceTargetProposal proposal);
 
+    /// <summary>Aynı (dönem, tür, para birimi) için karar bekleyen öneri var mı.</summary>
+    Task<bool> HasPending(TenantId tenantId, TargetPeriod period, TargetKind kind, string currency, CancellationToken ct);
+
     /// <summary>Karar alanlarını yazar (aynı unit of work içinde).</summary>
     void SaveDecision(PerformanceTargetProposal proposal);
 

@@ -21,5 +21,10 @@ Kaynak: `docs/kararlar.md` F&B: "ödeme: comp ile ücretsiz (ve satış)"; otel 
 - KK5: Kapatma idempotenttir: aynı ödemelerle tekrar istekte yeni olay üretilmez.
 - KK6: Ödeme kayıtları append-only; comp/nakit/oda toplamı adisyon toplamına eşittir (testli).
 
+- KK-V1 (veri sağlığı): Oda referansı harf/rakamla başlar; harf, rakam, boşluk, `.`, `/`, `-` içerir; en çok 20 karakter (uygulama ve DB CHECK aynı kuralı uygular).
+- KK-V2 (comp hakkı kilidi): Food comp tüketim izi yalnız F&B'dedir (tek yetkili modül). Loyalty yalnız hak verir (`IPlayerCompQuery` toplamı yalnız artar; verilen hak
+  geri alınmaz/harcanmaz). F&B hak okuma ile yazmayı oyuncu başına advisory kilit altında yapar. Loyalty ileride hak iptali/harcaması eklerse bu yalnız Contracts
+  üzerinden "tüket/serbest bırak" çağrısıyla ve aynı kilit sözleşmesiyle yapılır; aksi halde iki modül aynı hakkı iki kez harcayabilir.
+
 ## Dışı
 Finance kasa girişi (tüketici), Loyalty'de comp tüketim izi, otel folio.

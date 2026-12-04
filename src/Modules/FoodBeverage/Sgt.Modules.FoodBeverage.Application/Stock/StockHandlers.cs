@@ -1,11 +1,10 @@
-using System.Security.Cryptography;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.FoodBeverage.Application.Ports;
 using Sgt.Modules.FoodBeverage.Domain;
 
 namespace Sgt.Modules.FoodBeverage.Application.Stock;
 
-/// <summary>Kapanan adisyonun net satışına göre reçete düşümü (Spec 032 KK3). Düşüm kimliği (adisyon, malzeme) çiftinden türetilir.</summary>
+/// <summary>Kapanan adisyonun net satışına göre reçete düşümü (Spec 032 KK3). Hareket kimliği rastgele üretilir (istemci kimlikleriyle çakışamaz); tekrar koruması ux_stock_movements_sale_once (adisyon, malzeme) ile sağlanır.</summary>
 public sealed class StockConsumer(IStockRepository stock)
 {
     public async Task<Result> Consume(Tab tab, AuditContext audit, CancellationToken ct)
@@ -35,7 +34,7 @@ public sealed class StockConsumer(IStockRepository stock)
                 return FbErrors.StockItemNotFound;
             }
 
-            var consumed = item.Consume(MovementId(tab.Id, itemId), tab.Id, quantity, audit, at);
+            var consumed = item.Consume(Guid.NewGuid(), tab.Id, quantity, audit, at);
             if (consumed.IsFailure)
             {
                 return consumed;
@@ -43,14 +42,6 @@ public sealed class StockConsumer(IStockRepository stock)
         }
 
         return Result.Success();
-    }
-
-    private static Guid MovementId(Guid tabId, Guid itemId)
-    {
-        Span<byte> data = stackalloc byte[32];
-        tabId.TryWriteBytes(data[..16]);
-        itemId.TryWriteBytes(data[16..]);
-        return new Guid(SHA256.HashData(data)[..16]);
     }
 }
 

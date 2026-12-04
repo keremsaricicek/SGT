@@ -103,11 +103,58 @@ namespace Sgt.Modules.Reporting.Infrastructure.Persistence.Migrations
                 schema: "reporting",
                 table: "target_proposals",
                 columns: new[] { "tenant_id", "status", "decided_at" });
+
+            migrationBuilder.CreateIndex(
+                name: "ux_target_proposals_one_pending",
+                schema: "reporting",
+                table: "target_proposals",
+                columns: new[] { "tenant_id", "period", "kind", "currency" },
+                unique: true,
+                filter: "status = 'Pending'");
+
+            // Dört göz ve değişmezlik veritabanında da korunur (para kodu kontrol listesi: karar tablosu).
+            migrationBuilder.Sql(@"
+ALTER TABLE reporting.target_proposals
+    ADD CONSTRAINT ck_target_proposals_status CHECK (status IN ('Pending','Approved','Rejected')),
+    ADD CONSTRAINT ck_target_proposals_period CHECK (period IN ('Daily','Weekly')),
+    ADD CONSTRAINT ck_target_proposals_kind CHECK (kind IN ('WinTarget','LossBudget')),
+    ADD CONSTRAINT ck_target_proposals_currency CHECK (currency IN ('TRY','EUR','GBP','USD')),
+    ADD CONSTRAINT ck_target_proposals_amount CHECK (amount > 0 AND amount <= 100000000),
+    ADD CONSTRAINT ck_target_proposals_four_eyes CHECK (decided_by IS NULL OR decided_by <> requested_by),
+    ADD CONSTRAINT ck_target_proposals_decision CHECK (
+        (status = 'Pending' AND decided_by IS NULL AND decided_at IS NULL AND decision_terminal IS NULL AND decision_reason_code IS NULL AND decision_correlation_id IS NULL)
+        OR (status <> 'Pending' AND decided_by IS NOT NULL AND decided_at IS NOT NULL AND decision_terminal IS NOT NULL AND decision_reason_code IS NOT NULL AND decision_correlation_id IS NOT NULL));
+
+-- Öneri silinmez; yalnız Pending'den karar ile çıkar, talep alanları değişmez.
+CREATE FUNCTION reporting.guard_target_proposals() RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'reporting.target_proposals: DELETE yasak';
+    END IF;
+    IF OLD.status <> 'Pending' THEN
+        RAISE EXCEPTION 'reporting.target_proposals: karar verilmiş öneri değiştirilemez';
+    END IF;
+    IF NEW.status = 'Pending' THEN
+        RAISE EXCEPTION 'reporting.target_proposals: bekleyen öneri yalnız karar ile güncellenir';
+    END IF;
+    IF NEW.tenant_id <> OLD.tenant_id OR NEW.id <> OLD.id OR NEW.period <> OLD.period OR NEW.kind <> OLD.kind OR NEW.currency <> OLD.currency
+       OR NEW.amount <> OLD.amount OR NEW.note <> OLD.note OR NEW.requested_by <> OLD.requested_by OR NEW.request_terminal <> OLD.request_terminal
+       OR NEW.request_reason_code <> OLD.request_reason_code OR NEW.request_correlation_id <> OLD.request_correlation_id OR NEW.requested_at <> OLD.requested_at THEN
+        RAISE EXCEPTION 'reporting.target_proposals: talep alanları değiştirilemez';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER target_proposals_guard BEFORE UPDATE OR DELETE ON reporting.target_proposals FOR EACH ROW EXECUTE FUNCTION reporting.guard_target_proposals();");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.Sql(@"
+DROP TRIGGER IF EXISTS target_proposals_guard ON reporting.target_proposals;
+DROP FUNCTION IF EXISTS reporting.guard_target_proposals();");
+
             migrationBuilder.DropTable(
                 name: "inbox_messages",
                 schema: "reporting");

@@ -5,11 +5,12 @@ namespace Sgt.Modules.Reporting.Domain;
 public static class ReportingErrors
 {
     public static readonly Error UnsupportedCurrency = new("Reporting.UnsupportedCurrency", "Desteklenen para birimleri: TRY, EUR, GBP, USD.");
-    public static readonly Error InvalidAmount = new("Reporting.InvalidAmount", "Hedef tutarı sıfırdan büyük ve en çok 2 ondalıklı olmalıdır.");
+    public static readonly Error InvalidAmount = new("Reporting.InvalidAmount", "Hedef tutarı sıfırdan büyük, en çok 100.000.000 ve en çok 2 ondalıklı olmalıdır.");
     public static readonly Error InvalidTargetKind = new("Reporting.InvalidTargetKind", "Geçersiz hedef türü veya dönemi.");
     public static readonly Error NoteRequired = new("Reporting.NoteRequired", "Açıklama zorunludur (en çok 1000 karakter).");
     public static readonly Error TargetNotFound = new("Reporting.TargetNotFound", "Hedef önerisi bulunamadı.", ErrorKind.NotFound);
     public static readonly Error DuplicateKeyMismatch = new("Reporting.DuplicateKeyMismatch", "Bu istek anahtarı farklı bir öneri için kullanılmış.", ErrorKind.Conflict);
+    public static readonly Error PendingProposalExists = new("Reporting.PendingProposalExists", "Aynı dönem, tür ve para birimi için karar bekleyen bir öneri var.", ErrorKind.Conflict);
     public static readonly Error DateOutOfRange = new("Reporting.DateOutOfRange", "Tarih bugünden ileri veya 92 günden eski olamaz.");
     public static readonly Error InvalidPage = new("Reporting.InvalidPage", "Sayfa ve sayfa boyutu geçersiz (sayfa ≥ 1, boyut 1–100).");
 }

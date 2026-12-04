@@ -20,8 +20,10 @@ public enum PaymentMethod
 /// Fiyat KDV dahil (brüt) tutardır.
 /// </summary>
 public sealed record TabLine(
-    Guid Id, Guid MenuItemId, string Name, int Quantity, Money UnitPrice, decimal TaxRatePercent, Guid? ReversesLineId, UserId AddedBy, DateTimeOffset At)
+    Guid Id, Guid MenuItemId, string Name, int Quantity, Money UnitPrice, decimal TaxRatePercent, Guid? ReversesLineId, AuditContext Audit, DateTimeOffset At)
 {
+    public UserId AddedBy => Audit.Actor;
+
     public decimal Total => Quantity * UnitPrice.Amount;
 
     public decimal TaxAmount => Pricing.TaxOf(Total, TaxRatePercent);
@@ -38,13 +40,15 @@ public sealed record TabPayment(Guid Id, PaymentMethod Method, Money Amount, Gui
 /// <summary>Kalem iptal isteği (dört göz). Onayda orijinale bağlı ters kalem eklenir.</summary>
 public sealed class VoidRequest
 {
-    private VoidRequest(Guid id, Guid lineId, string note, FourEyesDecision decision, DateTimeOffset requestedAt)
+    private VoidRequest(Guid id, Guid lineId, string note, FourEyesDecision decision, DateTimeOffset requestedAt, AuditContext requestAudit, AuditContext? decisionAudit)
     {
         Id = id;
         LineId = lineId;
         Note = note;
         Decision = decision;
         RequestedAt = requestedAt;
+        RequestAudit = requestAudit;
+        DecisionAudit = decisionAudit;
     }
 
     public Guid Id { get; }
@@ -58,11 +62,32 @@ public sealed class VoidRequest
 
     public DateTimeOffset RequestedAt { get; }
 
-    public static VoidRequest Create(Guid id, Guid lineId, string note, UserId requestedBy, DateTimeOffset at) =>
-        new(id, lineId, note, FourEyesDecision.Request(requestedBy), at);
+    /// <summary>İstek anındaki Actor, Terminal, ReasonCode, CorrelationId.</summary>
+    public AuditContext RequestAudit { get; }
 
-    public static VoidRequest Restore(Guid id, Guid lineId, string note, FourEyesDecision decision, DateTimeOffset requestedAt) =>
-        new(id, lineId, note, decision, requestedAt);
+    /// <summary>Karar anındaki denetim bilgisi; karar yoksa null.</summary>
+    public AuditContext? DecisionAudit { get; private set; }
+
+    public static VoidRequest Create(Guid id, Guid lineId, string note, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        return new(id, lineId, note, FourEyesDecision.Request(audit.Actor), at, audit, null);
+    }
+
+    public static VoidRequest Restore(Guid id, Guid lineId, string note, FourEyesDecision decision, DateTimeOffset requestedAt, AuditContext requestAudit, AuditContext? decisionAudit) =>
+        new(id, lineId, note, decision, requestedAt, requestAudit, decisionAudit);
+
+    public Result Decide(bool approve, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        var decided = Decision.Decide(audit.Actor, approve, at);
+        if (decided.IsSuccess)
+        {
+            DecisionAudit = audit;
+        }
+
+        return decided;
+    }
 }
 
 /// <summary>
@@ -70,6 +95,12 @@ public sealed class VoidRequest
 /// </summary>
 public sealed class Tab
 {
+    /// <summary>Oda/folio referansı: harf-rakamla başlar; harf, rakam, boşluk, nokta, eğik çizgi, tire; en çok 20 karakter (DB CHECK ile aynı).</summary>
+    public const string RoomReferencePattern = "^[A-Za-z0-9][A-Za-z0-9 ./-]{0,19}$";
+
+    private static readonly System.Text.RegularExpressions.Regex RoomReferenceFormat =
+        new(RoomReferencePattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+
     private readonly List<TabLine> _lines = [];
     private readonly List<VoidRequest> _voids = [];
     private readonly List<TabPayment> _payments = [];
@@ -190,7 +221,7 @@ public sealed class Tab
             return FbErrors.CurrencyMismatch;
         }
 
-        var line = new TabLine(lineId, item.Id, item.Name, quantity, item.Price, item.TaxRatePercent, null, audit.Actor, at);
+        var line = new TabLine(lineId, item.Id, item.Name, quantity, item.Price, item.TaxRatePercent, null, audit, at);
         _lines.Add(line);
         _pending.Add(new FbChange(Guid.NewGuid(), "LineAdded", $"{line.Id} {quantity} x {item.Name} {line.Total} {Currency}", audit, at));
         return line;
@@ -220,7 +251,7 @@ public sealed class Tab
             return FbErrors.LineNotVoidable;
         }
 
-        _voids.Add(VoidRequest.Create(requestId, lineId, note.Trim(), audit.Actor, at));
+        _voids.Add(VoidRequest.Create(requestId, lineId, note.Trim(), audit, at));
         _pending.Add(new FbChange(Guid.NewGuid(), "VoidRequested", $"{requestId} kalem {lineId}", audit, at));
         return Result.Success();
     }
@@ -240,7 +271,7 @@ public sealed class Tab
             return FbErrors.TabClosed;
         }
 
-        var decided = request.Decision.Decide(audit.Actor, approve, at);
+        var decided = request.Decide(approve, audit, at);
         if (decided.IsFailure)
         {
             return decided;
@@ -249,7 +280,7 @@ public sealed class Tab
         if (approve)
         {
             var original = FindLine(request.LineId)!;
-            _lines.Add(original with { Id = Guid.NewGuid(), Quantity = -original.Quantity, ReversesLineId = original.Id, AddedBy = audit.Actor, At = at });
+            _lines.Add(original with { Id = Guid.NewGuid(), Quantity = -original.Quantity, ReversesLineId = original.Id, Audit = audit, At = at });
         }
 
         _pending.Add(new FbChange(Guid.NewGuid(), approve ? "VoidApproved" : "VoidRejected", $"{requestId} kalem {request.LineId}", audit, at));
@@ -335,7 +366,7 @@ public sealed class Tab
         var valid = p.Method switch
         {
             PaymentMethod.Comp => p.PlayerId is not null && room is null,
-            PaymentMethod.RoomCharge => !string.IsNullOrEmpty(room) && room.Length <= 50 && p.PlayerId is null,
+            PaymentMethod.RoomCharge => room is not null && RoomReferenceFormat.IsMatch(room) && p.PlayerId is null,
             _ => p.PlayerId is null && room is null,
         };
 

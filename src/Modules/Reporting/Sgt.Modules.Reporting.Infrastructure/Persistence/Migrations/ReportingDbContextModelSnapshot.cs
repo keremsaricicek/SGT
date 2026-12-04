@@ -210,6 +210,11 @@ namespace Sgt.Modules.Reporting.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Status", "DecidedAt")
                         .HasDatabaseName("ix_target_proposals_tenant_id_status_decided_at");
 
+                    b.HasIndex("TenantId", "Period", "Kind", "Currency")
+                        .IsUnique()
+                        .HasDatabaseName("ux_target_proposals_one_pending")
+                        .HasFilter("status = 'Pending'");
+
                     b.ToTable("target_proposals", "reporting");
                 });
 #pragma warning restore 612, 618

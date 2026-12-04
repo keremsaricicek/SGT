@@ -92,12 +92,18 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                 {
                     tenant_id = table.Column<Guid>(type: "uuid", nullable: false),
                     menu_item_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    version = table.Column<int>(type: "integer", nullable: false),
                     stock_item_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    quantity = table.Column<decimal>(type: "numeric(18,3)", precision: 18, scale: 3, nullable: false)
+                    quantity = table.Column<decimal>(type: "numeric(18,3)", precision: 18, scale: 3, nullable: false),
+                    defined_by = table.Column<Guid>(type: "uuid", nullable: false),
+                    defined_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    terminal = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    reason_code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    correlation_id = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_recipe_lines", x => new { x.tenant_id, x.menu_item_id, x.stock_item_id });
+                    table.PrimaryKey("pk_recipe_lines", x => new { x.tenant_id, x.menu_item_id, x.version, x.stock_item_id });
                 });
 
             migrationBuilder.CreateTable(
@@ -187,7 +193,10 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                     tax_rate_percent = table.Column<decimal>(type: "numeric(5,2)", precision: 5, scale: 2, nullable: false),
                     reverses_line_id = table.Column<Guid>(type: "uuid", nullable: true),
                     added_by = table.Column<Guid>(type: "uuid", nullable: false),
-                    at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                    at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    terminal = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    reason_code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    correlation_id = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -241,7 +250,13 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                     requested_by = table.Column<Guid>(type: "uuid", nullable: false),
                     requested_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     decided_by = table.Column<Guid>(type: "uuid", nullable: true),
-                    decided_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                    decided_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    request_terminal = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    request_reason_code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    request_correlation_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    decision_terminal = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    decision_reason_code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    decision_correlation_id = table.Column<Guid>(type: "uuid", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -254,6 +269,32 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                         principalColumns: new[] { "tenant_id", "id" },
                         onDelete: ReferentialAction.Cascade);
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_recipe_lines_tenant_id_stock_item_id",
+                schema: "fb",
+                table: "recipe_lines",
+                columns: new[] { "tenant_id", "stock_item_id" });
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_recipe_lines_menu_items_tenant_id_menu_item_id",
+                schema: "fb",
+                table: "recipe_lines",
+                columns: new[] { "tenant_id", "menu_item_id" },
+                principalSchema: "fb",
+                principalTable: "menu_items",
+                principalColumns: new[] { "tenant_id", "id" },
+                onDelete: ReferentialAction.Restrict);
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_recipe_lines_stock_items_tenant_id_stock_item_id",
+                schema: "fb",
+                table: "recipe_lines",
+                columns: new[] { "tenant_id", "stock_item_id" },
+                principalSchema: "fb",
+                principalTable: "stock_items",
+                principalColumns: new[] { "tenant_id", "id" },
+                onDelete: ReferentialAction.Restrict);
 
             migrationBuilder.CreateIndex(
                 name: "ix_menu_items_tenant_id_category_name",
@@ -363,8 +404,9 @@ ALTER TABLE fb.tab_lines
 ALTER TABLE fb.void_requests
     ADD CONSTRAINT ck_void_requests_status CHECK (status IN ('Pending','Approved','Rejected')),
     ADD CONSTRAINT ck_void_requests_decision CHECK (
-        (status = 'Pending' AND decided_by IS NULL AND decided_at IS NULL)
-        OR (status IN ('Approved','Rejected') AND decided_by IS NOT NULL AND decided_at IS NOT NULL AND decided_by <> requested_by));
+        (status = 'Pending' AND decided_by IS NULL AND decided_at IS NULL AND decision_terminal IS NULL AND decision_reason_code IS NULL AND decision_correlation_id IS NULL)
+        OR (status IN ('Approved','Rejected') AND decided_by IS NOT NULL AND decided_at IS NOT NULL AND decided_by <> requested_by
+            AND decision_terminal IS NOT NULL AND decision_reason_code IS NOT NULL AND decision_correlation_id IS NOT NULL));
 
 ALTER TABLE fb.tab_payments
     ADD CONSTRAINT ck_tab_payments_amount CHECK (amount > 0),
@@ -376,9 +418,13 @@ ALTER TABLE fb.stock_movements
     ADD CONSTRAINT ck_stock_movements_kind CHECK (kind IN ('Receipt','Sale','CountAdjustment','Waste')),
     ADD CONSTRAINT ck_stock_movements_sign CHECK (quantity <> 0 AND (kind <> 'Receipt' OR quantity > 0) AND (kind NOT IN ('Sale','Waste') OR quantity < 0));
 
-ALTER TABLE fb.recipe_lines ADD CONSTRAINT ck_recipe_lines_quantity CHECK (quantity > 0);
+ALTER TABLE fb.recipe_lines
+    ADD CONSTRAINT ck_recipe_lines_quantity CHECK (quantity > 0),
+    ADD CONSTRAINT ck_recipe_lines_version CHECK (version >= 1);
 
--- Kalem, ödeme ve stok hareketi append-only: UPDATE/DELETE yasak.
+ALTER TABLE fb.tab_payments ADD CONSTRAINT ck_tab_payments_room_reference CHECK (room_reference IS NULL OR room_reference ~ '^[A-Za-z0-9][A-Za-z0-9 ./-]{0,19}$');
+
+-- Kalem, ödeme, stok hareketi ve reçete sürümleri append-only: UPDATE/DELETE yasak.
 CREATE FUNCTION fb.forbid_change() RETURNS trigger AS $$
 BEGIN
     RAISE EXCEPTION '% append-only: % yasak', TG_TABLE_NAME, TG_OP;
@@ -388,6 +434,7 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER tab_lines_append_only BEFORE UPDATE OR DELETE ON fb.tab_lines FOR EACH ROW EXECUTE FUNCTION fb.forbid_change();
 CREATE TRIGGER tab_payments_append_only BEFORE UPDATE OR DELETE ON fb.tab_payments FOR EACH ROW EXECUTE FUNCTION fb.forbid_change();
 CREATE TRIGGER stock_movements_append_only BEFORE UPDATE OR DELETE ON fb.stock_movements FOR EACH ROW EXECUTE FUNCTION fb.forbid_change();
+CREATE TRIGGER recipe_lines_append_only BEFORE UPDATE OR DELETE ON fb.recipe_lines FOR EACH ROW EXECUTE FUNCTION fb.forbid_change();
 
 -- Adisyon silinmez; kapandıktan sonra hiçbir alan değişmez; açıkken kimlik/yer/para birimi/açan değişmez (yer hariç).
 CREATE FUNCTION fb.guard_tabs() RETURNS trigger AS $$
@@ -417,7 +464,8 @@ BEGIN
         RAISE EXCEPTION 'fb.void_requests: karar verilmiş istek değiştirilemez';
     END IF;
     IF NEW.tenant_id <> OLD.tenant_id OR NEW.id <> OLD.id OR NEW.tab_id <> OLD.tab_id OR NEW.line_id <> OLD.line_id OR NEW.note <> OLD.note
-       OR NEW.requested_by <> OLD.requested_by OR NEW.requested_at <> OLD.requested_at THEN
+       OR NEW.requested_by <> OLD.requested_by OR NEW.requested_at <> OLD.requested_at OR NEW.request_terminal <> OLD.request_terminal
+       OR NEW.request_reason_code <> OLD.request_reason_code OR NEW.request_correlation_id <> OLD.request_correlation_id THEN
         RAISE EXCEPTION 'fb.void_requests: talep alanları değiştirilemez';
     END IF;
     RETURN NEW;
@@ -452,13 +500,54 @@ BEGIN
     RETURN NULL;
 END;
 $$ LANGUAGE plpgsql;
-CREATE CONSTRAINT TRIGGER stock_items_balanced AFTER INSERT OR UPDATE ON fb.stock_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fb.check_stock_balance();");
+CREATE CONSTRAINT TRIGGER stock_items_balanced AFTER INSERT OR UPDATE ON fb.stock_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fb.check_stock_balance();
+
+-- Kapalı adisyona kalem/ödeme eklenemez: işlem sonunda kapalı adisyon yine dengede olmalı (kalem ve ödeme eklemek dengeyi bozar).
+-- Fiyatlar KDV dahil (brüt) tutardır; bu yüzden denge brüt toplamla yapılır, KDV ayrıca denge gerektirmez.
+CREATE FUNCTION fb.check_tab_child_balanced() RETURNS trigger AS $$
+DECLARE tab_status text; total numeric; paid numeric;
+BEGIN
+    SELECT status INTO tab_status FROM fb.tabs WHERE tenant_id = NEW.tenant_id AND id = NEW.tab_id;
+    IF tab_status = 'Closed' THEN
+        SELECT COALESCE(SUM(quantity * unit_price), 0) INTO total FROM fb.tab_lines WHERE tenant_id = NEW.tenant_id AND tab_id = NEW.tab_id;
+        SELECT COALESCE(SUM(amount), 0) INTO paid FROM fb.tab_payments WHERE tenant_id = NEW.tenant_id AND tab_id = NEW.tab_id;
+        IF total <> paid THEN
+            RAISE EXCEPTION 'fb: kapalı adisyona kalem/ödeme eklenemez (ödemeler %, kalemler %)', paid, total;
+        END IF;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+CREATE CONSTRAINT TRIGGER tab_lines_closed_check AFTER INSERT ON fb.tab_lines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fb.check_tab_child_balanced();
+CREATE CONSTRAINT TRIGGER tab_payments_closed_check AFTER INSERT ON fb.tab_payments DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fb.check_tab_child_balanced();
+
+-- Ters kalem: aynı adisyonda, ters olmayan orijinalin tam eksi miktarı, aynı ürün ve fiyat.
+CREATE FUNCTION fb.check_line_reversal() RETURNS trigger AS $$
+DECLARE orig fb.tab_lines%ROWTYPE;
+BEGIN
+    IF NEW.reverses_line_id IS NOT NULL THEN
+        SELECT * INTO orig FROM fb.tab_lines WHERE tenant_id = NEW.tenant_id AND id = NEW.reverses_line_id;
+        IF NOT FOUND OR orig.tab_id <> NEW.tab_id OR orig.reverses_line_id IS NOT NULL OR orig.quantity <> -NEW.quantity
+           OR orig.menu_item_id <> NEW.menu_item_id OR orig.unit_price <> NEW.unit_price THEN
+            RAISE EXCEPTION 'fb.tab_lines: ters kalem orijinalin aynı adisyonda, tam eksi miktarı olmalıdır';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER tab_lines_reversal_check BEFORE INSERT ON fb.tab_lines FOR EACH ROW EXECUTE FUNCTION fb.check_line_reversal();");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql(@"
+DROP TRIGGER IF EXISTS tab_lines_reversal_check ON fb.tab_lines;
+DROP FUNCTION IF EXISTS fb.check_line_reversal();
+DROP TRIGGER IF EXISTS tab_payments_closed_check ON fb.tab_payments;
+DROP TRIGGER IF EXISTS tab_lines_closed_check ON fb.tab_lines;
+DROP FUNCTION IF EXISTS fb.check_tab_child_balanced();
+DROP TRIGGER IF EXISTS recipe_lines_append_only ON fb.recipe_lines;
 DROP TRIGGER IF EXISTS stock_items_balanced ON fb.stock_items;
 DROP FUNCTION IF EXISTS fb.check_stock_balance();
 DROP TRIGGER IF EXISTS tabs_balanced ON fb.tabs;
@@ -471,6 +560,10 @@ DROP TRIGGER IF EXISTS stock_movements_append_only ON fb.stock_movements;
 DROP TRIGGER IF EXISTS tab_payments_append_only ON fb.tab_payments;
 DROP TRIGGER IF EXISTS tab_lines_append_only ON fb.tab_lines;
 DROP FUNCTION IF EXISTS fb.forbid_change();");
+
+            migrationBuilder.DropTable(
+                name: "recipe_lines",
+                schema: "fb");
 
             migrationBuilder.DropTable(
                 name: "inbox_messages",
@@ -486,10 +579,6 @@ DROP FUNCTION IF EXISTS fb.forbid_change();");
 
             migrationBuilder.DropTable(
                 name: "outlets",
-                schema: "fb");
-
-            migrationBuilder.DropTable(
-                name: "recipe_lines",
                 schema: "fb");
 
             migrationBuilder.DropTable(

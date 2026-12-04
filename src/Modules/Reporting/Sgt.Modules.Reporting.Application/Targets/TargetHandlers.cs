@@ -33,6 +33,11 @@ public sealed class ProposeTargetHandler(ITargetRepository targets, IReportingOu
             return proposal.Error;
         }
 
+        if (await targets.HasPending(command.TenantId, proposal.Value.Period, proposal.Value.Kind, proposal.Value.Currency, ct))
+        {
+            return ReportingErrors.PendingProposalExists;
+        }
+
         targets.Add(proposal.Value);
         outbox.Add(Changed(proposal.Value, "Proposed", command.Audit, at));
         await unitOfWork.Commit(ct);

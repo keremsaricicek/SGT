@@ -128,16 +128,18 @@ public sealed class StockItem
 /// <summary>Reçete satırı: menü ürününün 1 biri için malzeme miktarı.</summary>
 public sealed record RecipeLine(Guid StockItemId, decimal Quantity);
 
-/// <summary>Menü ürününün reçetesi (Spec 032 KK2). Yeniden tanım eskisinin yerine geçer ve denetime düşer.</summary>
+/// <summary>Menü ürününün reçetesi (Spec 032 KK2). Yeniden tanım yeni bir sürüm ekler (eski sürümler silinmez/değişmez) ve denetime düşer; güncel olan en yüksek sürümdür.</summary>
 public sealed class Recipe
 {
     private readonly List<FbChange> _pending = [];
 
-    private Recipe(TenantId tenantId, Guid menuItemId, IReadOnlyList<RecipeLine> lines)
+    private Recipe(TenantId tenantId, Guid menuItemId, IReadOnlyList<RecipeLine> lines, AuditContext? audit, DateTimeOffset? definedAt)
     {
         TenantId = tenantId;
         MenuItemId = menuItemId;
         Lines = lines;
+        Audit = audit;
+        DefinedAt = definedAt;
     }
 
     public TenantId TenantId { get; }
@@ -147,6 +149,11 @@ public sealed class Recipe
     public IReadOnlyList<RecipeLine> Lines { get; }
 
     public IReadOnlyList<FbChange> PendingChanges => _pending;
+
+    /// <summary>Yeni tanımın denetim bilgisi (saklanan sürüm satırlarına yazılır); geçmişten okunan reçetede null.</summary>
+    public AuditContext? Audit { get; }
+
+    public DateTimeOffset? DefinedAt { get; }
 
     public static Result<Recipe> Define(TenantId tenantId, Guid menuItemId, IReadOnlyList<RecipeLine> lines, AuditContext audit, DateTimeOffset at)
     {
@@ -158,12 +165,12 @@ public sealed class Recipe
             return FbErrors.InvalidRecipe;
         }
 
-        var recipe = new Recipe(tenantId, menuItemId, lines.ToList());
+        var recipe = new Recipe(tenantId, menuItemId, lines.ToList(), audit, at);
         recipe._pending.Add(new FbChange(Guid.NewGuid(), "RecipeDefined", $"{lines.Count} malzeme", audit, at));
         return recipe;
     }
 
-    public static Recipe Restore(TenantId tenantId, Guid menuItemId, IReadOnlyList<RecipeLine> lines) => new(tenantId, menuItemId, lines);
+    public static Recipe Restore(TenantId tenantId, Guid menuItemId, IReadOnlyList<RecipeLine> lines) => new(tenantId, menuItemId, lines, null, null);
 
     public void ClearPendingChanges() => _pending.Clear();
 }

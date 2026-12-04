@@ -22,6 +22,7 @@ public sealed class ReportingDbContext(DbContextOptions<ReportingDbContext> opti
             e.HasKey(x => new { x.TenantId, x.Id });
             e.HasIndex(x => new { x.TenantId, x.RequestedAt, x.Id });
             e.HasIndex(x => new { x.TenantId, x.Status, x.DecidedAt });
+            e.HasIndex(x => new { x.TenantId, x.Period, x.Kind, x.Currency }).IsUnique().HasFilter("status = 'Pending'").HasDatabaseName("ux_target_proposals_one_pending");
             e.Property(x => x.Period).HasMaxLength(20);
             e.Property(x => x.Kind).HasMaxLength(20);
             e.Property(x => x.Currency).HasMaxLength(3);

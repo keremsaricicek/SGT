@@ -67,6 +67,8 @@ public sealed class FbDbContext(DbContextOptions<FbDbContext> options) : DbConte
         {
             e.ToTable("tab_lines");
             e.HasKey(l => new { l.TenantId, l.Id });
+            e.Property(l => l.Terminal).HasMaxLength(100);
+            e.Property(l => l.ReasonCode).HasMaxLength(50);
             e.HasIndex(l => new { l.TenantId, l.ReversesLineId }).IsUnique().HasFilter("reverses_line_id IS NOT NULL").HasDatabaseName("ux_tab_lines_one_reversal");
             e.Property(l => l.Name).HasMaxLength(100);
             e.Property(l => l.UnitPrice).HasPrecision(18, 2);
@@ -79,6 +81,10 @@ public sealed class FbDbContext(DbContextOptions<FbDbContext> options) : DbConte
             e.HasKey(v => new { v.TenantId, v.Id });
             e.Property(v => v.Note).HasMaxLength(500);
             e.Property(v => v.Status).HasMaxLength(10);
+            e.Property(v => v.RequestTerminal).HasMaxLength(100);
+            e.Property(v => v.RequestReasonCode).HasMaxLength(50);
+            e.Property(v => v.DecisionTerminal).HasMaxLength(100);
+            e.Property(v => v.DecisionReasonCode).HasMaxLength(50);
         });
 
         modelBuilder.Entity<TabPaymentRow>(e =>
@@ -119,8 +125,12 @@ public sealed class FbDbContext(DbContextOptions<FbDbContext> options) : DbConte
         modelBuilder.Entity<RecipeLineRow>(e =>
         {
             e.ToTable("recipe_lines");
-            e.HasKey(r => new { r.TenantId, r.MenuItemId, r.StockItemId });
+            e.HasKey(r => new { r.TenantId, r.MenuItemId, r.Version, r.StockItemId });
+            e.HasOne<MenuItemRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.MenuItemId }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<StockItemRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.StockItemId }).OnDelete(DeleteBehavior.Restrict);
             e.Property(r => r.Quantity).HasPrecision(18, 3);
+            e.Property(r => r.Terminal).HasMaxLength(100);
+            e.Property(r => r.ReasonCode).HasMaxLength(50);
         });
     }
 }
@@ -218,6 +228,12 @@ internal sealed class TabLineRow
     public Guid AddedBy { get; set; }
 
     public DateTimeOffset At { get; set; }
+
+    public string Terminal { get; set; } = string.Empty;
+
+    public string ReasonCode { get; set; } = string.Empty;
+
+    public Guid CorrelationId { get; set; }
 }
 
 internal sealed class VoidRequestRow
@@ -242,6 +258,18 @@ internal sealed class VoidRequestRow
     public Guid? DecidedBy { get; set; }
 
     public DateTimeOffset? DecidedAt { get; set; }
+
+    public string RequestTerminal { get; set; } = string.Empty;
+
+    public string RequestReasonCode { get; set; } = string.Empty;
+
+    public Guid RequestCorrelationId { get; set; }
+
+    public string? DecisionTerminal { get; set; }
+
+    public string? DecisionReasonCode { get; set; }
+
+    public Guid? DecisionCorrelationId { get; set; }
 }
 
 internal sealed class TabPaymentRow
@@ -316,7 +344,20 @@ internal sealed class RecipeLineRow
 
     public Guid MenuItemId { get; set; }
 
+    /// <summary>Reçete sürümü (1'den başlar); güncel olan en yüksek sürümdür, eskiler değişmez.</summary>
+    public int Version { get; set; }
+
     public Guid StockItemId { get; set; }
 
     public decimal Quantity { get; set; }
+
+    public Guid DefinedBy { get; set; }
+
+    public DateTimeOffset DefinedAt { get; set; }
+
+    public string Terminal { get; set; } = string.Empty;
+
+    public string ReasonCode { get; set; } = string.Empty;
+
+    public Guid CorrelationId { get; set; }
 }
