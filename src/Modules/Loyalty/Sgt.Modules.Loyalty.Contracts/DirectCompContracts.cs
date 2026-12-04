@@ -46,3 +46,15 @@ public sealed record CashCompGrantedV1(
 {
     public string Summary => $"Nakit comp {CompId}: {Kind} {Amount} {Currency}";
 }
+
+/// <summary>Oyuncunun bir para birimindeki etkin Food comp toplamı.</summary>
+public sealed record PlayerCompTotal(string Currency, decimal Amount);
+
+/// <summary>
+/// Diğer modüllerin (F&amp;B ödemesi) oyuncunun verilmiş yemek/içecek comp hakkını okuması. Yalnızca etkin (Granted/Approved) Food türü sayılır;
+/// tüketim izi çağıran modülde tutulur (Spec 033).
+/// </summary>
+public interface IPlayerCompQuery
+{
+    Task<IReadOnlyList<PlayerCompTotal>> EffectiveFoodComp(TenantId tenantId, Guid playerId, CancellationToken ct);
+}

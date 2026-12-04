@@ -17,6 +17,8 @@ using Sgt.Modules.GamingFloor.Api;
 using Sgt.Modules.GamingFloor.Infrastructure;
 using Sgt.Modules.Configuration.Infrastructure;
 using Sgt.Modules.Identity.Api;
+using Sgt.Modules.FoodBeverage.Api;
+using Sgt.Modules.FoodBeverage.Infrastructure;
 using Sgt.Modules.Loyalty.Api;
 using Sgt.Modules.Loyalty.Infrastructure;
 using Sgt.Modules.Reporting.Api;
@@ -94,6 +96,7 @@ builder.Services.AddGamingFloorModule(
     builder.Configuration.GetValue<int?>("GamingFloor:DeviceLockout:MaxFailures"),
     builder.Configuration.GetValue<int?>("GamingFloor:DeviceLockout:LockMinutes"));
 builder.Services.AddLoyaltyModule(connectionString);
+builder.Services.AddFoodBeverageModule(connectionString);
 builder.Services.AddReportingModule(connectionString);
 
 // Kişisel veri anahtarları secret manager'dan gelir (ADR-0005).
@@ -120,6 +123,7 @@ app.MapCasinoPlayerEndpoints();
 app.MapFinanceEndpoints();
 app.MapGamingFloorEndpoints();
 app.MapLoyaltyEndpoints();
+app.MapFoodBeverageEndpoints();
 app.MapReportingEndpoints();
 app.MapOutboxAdminEndpoints();
 
@@ -135,6 +139,7 @@ if (migrateOnly || demoOptions is not null || app.Environment.IsDevelopment())
     await scope.ServiceProvider.MigrateFinanceDatabase(default);
     await scope.ServiceProvider.MigrateGamingFloorDatabase(default);
     await scope.ServiceProvider.MigrateLoyaltyDatabase(default);
+    await scope.ServiceProvider.MigrateFoodBeverageDatabase(default);
     await scope.ServiceProvider.MigrateReportingDatabase(default);
 
     if (migrateOnly)

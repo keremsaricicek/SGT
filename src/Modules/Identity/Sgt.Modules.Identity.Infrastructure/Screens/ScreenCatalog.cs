@@ -86,6 +86,13 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("loyalty.host_portfolio", Product.SPlus, []),
         new("loyalty.rules", Product.SPlus, ["propose", "approve", "run_expiry"]),
 
+        // F&B (Spec 031-033; lisans anahtarı S Plus)
+        new("fb.outlets", Product.SPlus, ["define"]),
+        new("fb.menu", Product.SPlus, ["define"]),
+        new("fb.tabs", Product.SPlus, ["open", "add_line", "assign", "close", "void_request", "void_approve"]),
+        new("fb.stock", Product.SPlus, ["receive", "count", "waste"]),
+        new("fb.recipes", Product.SPlus, ["define"]),
+
         // Raporlar
         new("report.daily", Product.SPlus, []),
         new("report.live_floor", Product.SPlus, []),

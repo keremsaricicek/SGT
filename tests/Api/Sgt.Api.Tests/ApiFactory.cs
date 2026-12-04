@@ -15,6 +15,7 @@ using Sgt.Modules.CasinoPlayer.Infrastructure;
 using Sgt.Modules.Configuration.Infrastructure;
 using Sgt.Modules.Finance.Infrastructure;
 using Sgt.Modules.GamingFloor.Infrastructure;
+using Sgt.Modules.FoodBeverage.Infrastructure;
 using Sgt.Modules.Loyalty.Infrastructure;
 using Sgt.Modules.Reporting.Infrastructure;
 using Sgt.Modules.Identity.Domain;
@@ -69,6 +70,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await scope.ServiceProvider.MigrateFinanceDatabase(default);
         await scope.ServiceProvider.MigrateGamingFloorDatabase(default);
         await scope.ServiceProvider.MigrateLoyaltyDatabase(default);
+        await scope.ServiceProvider.MigrateFoodBeverageDatabase(default);
         await scope.ServiceProvider.MigrateReportingDatabase(default);
         await IdentityDevelopmentSeed.Run(scope.ServiceProvider, Tenant, SuperAdmin, [Product.SPlus], default);
     }

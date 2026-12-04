@@ -56,6 +56,11 @@
     <ProjectReference Include="..\..\src\Modules\Reporting\Sgt.Modules.Reporting.Api\Sgt.Modules.Reporting.Api.csproj" />
     <ProjectReference Include="..\..\src\Bootstrapper\Sgt.DemoData\Sgt.DemoData.csproj" />
     <ProjectReference Include="..\..\src\Bootstrapper\Sgt.Api\Sgt.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FoodBeverage\Sgt.Modules.FoodBeverage.Contracts\Sgt.Modules.FoodBeverage.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FoodBeverage\Sgt.Modules.FoodBeverage.Domain\Sgt.Modules.FoodBeverage.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FoodBeverage\Sgt.Modules.FoodBeverage.Application\Sgt.Modules.FoodBeverage.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FoodBeverage\Sgt.Modules.FoodBeverage.Infrastructure\Sgt.Modules.FoodBeverage.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FoodBeverage\Sgt.Modules.FoodBeverage.Api\Sgt.Modules.FoodBeverage.Api.csproj" />
   </ItemGroup>
 
 </Project>

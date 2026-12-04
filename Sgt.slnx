@@ -38,6 +38,13 @@
     <Project Path="src/Modules/Finance/Sgt.Modules.Finance.Domain/Sgt.Modules.Finance.Domain.csproj" />
     <Project Path="src/Modules/Finance/Sgt.Modules.Finance.Infrastructure/Sgt.Modules.Finance.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/FoodBeverage/">
+    <Project Path="src/Modules/FoodBeverage/Sgt.Modules.FoodBeverage.Api/Sgt.Modules.FoodBeverage.Api.csproj" />
+    <Project Path="src/Modules/FoodBeverage/Sgt.Modules.FoodBeverage.Application/Sgt.Modules.FoodBeverage.Application.csproj" />
+    <Project Path="src/Modules/FoodBeverage/Sgt.Modules.FoodBeverage.Contracts/Sgt.Modules.FoodBeverage.Contracts.csproj" />
+    <Project Path="src/Modules/FoodBeverage/Sgt.Modules.FoodBeverage.Domain/Sgt.Modules.FoodBeverage.Domain.csproj" />
+    <Project Path="src/Modules/FoodBeverage/Sgt.Modules.FoodBeverage.Infrastructure/Sgt.Modules.FoodBeverage.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/GamingFloor/">
     <Project Path="src/Modules/GamingFloor/Sgt.Modules.GamingFloor.Api/Sgt.Modules.GamingFloor.Api.csproj" />
     <Project Path="src/Modules/GamingFloor/Sgt.Modules.GamingFloor.Application/Sgt.Modules.GamingFloor.Application.csproj" />
@@ -92,6 +99,9 @@
   </Folder>
   <Folder Name="/tests/Modules/Finance/">
     <Project Path="tests/Modules/Finance/Sgt.Modules.Finance.Tests/Sgt.Modules.Finance.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Modules/FoodBeverage/">
+    <Project Path="tests/Modules/FoodBeverage/Sgt.Modules.FoodBeverage.Tests/Sgt.Modules.FoodBeverage.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Modules/GamingFloor/">
     <Project Path="tests/Modules/GamingFloor/Sgt.Modules.GamingFloor.Tests/Sgt.Modules.GamingFloor.Tests.csproj" />
