@@ -166,6 +166,19 @@ public sealed class CashierShift
     }
 
     /// <summary>
+    /// F&B adisyonunda tahsil edilen nakdin çekmeceye girişi (Spec 033 KK3): nakit girer, karşı hesap F&B satışlarıdır. Vardiya sahibi yapar.
+    /// İşlem kimliği F&B ödeme kimliğidir (idempotency). Oyuncu bağı yoktur.
+    /// </summary>
+    public Result<CageTransaction> ReceiveFbCash(Guid transactionId, Money amount, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+        ArgumentNullException.ThrowIfNull(audit);
+        return Execute(transactionId, CageTransactionType.FbCashReceipt, Guid.Empty, amount, audit, at, rate: null, () => Build(
+            null,
+            () => [Drawer(Instrument.Cash, amount.Currency, amount.Amount), new LedgerEntry(LedgerAccount.FbSales, Instrument.Cash, amount.Currency, -amount.Amount)]));
+    }
+
+    /// <summary>
     /// Ters kayıt (Spec 010): asıl işlemin satırlarını ters işaretle yazar. Onaylayan yetkili yapar; kasiyer şartı yoktur.
     /// Vardiya açık olmalı, işlem bir kez ters çevrilir, çekmece yetmelidir.
     /// </summary>
@@ -212,6 +225,11 @@ public sealed class CashierShift
         if (original.Type == CageTransactionType.CashCompPayout)
         {
             return FinanceErrors.CannotReversePayout;
+        }
+
+        if (original.Type == CageTransactionType.FbCashReceipt)
+        {
+            return FinanceErrors.CannotReverseFbReceipt;
         }
 
         if (original.ReversesId is not null)

@@ -112,13 +112,28 @@ public sealed class PreferencesBirthdayTests
         await Register("U1", new DateOnly(1980, 10, 28));
         await Register("U2", new DateOnly(1999, 10, 26));
         await Register("U3", new DateOnly(1999, 12, 25)); // 31 gün dışı
-        var handler = new ListUpcomingBirthdaysHandler(Journal());
+        var handler = new ListUpcomingBirthdaysHandler(Journal(), new FakeUserNames());
 
         var list = await handler.Handle(new ListUpcomingBirthdaysQuery(PlayerTests.Tenant, new DateOnly(2026, 10, 26), 7), default);
         var bad = await handler.Handle(new ListUpcomingBirthdaysQuery(PlayerTests.Tenant, new DateOnly(2026, 10, 26), 32), default);
 
         Assert.Equal([new DateOnly(2026, 10, 26), new DateOnly(2026, 10, 28)], list.Value.Select(b => b.Date));
         Assert.Equal(ListUpcomingBirthdaysHandler.InvalidRange, bad.Error);
+    }
+
+    [Fact]
+    public async Task KK3_upcoming_carries_host_display_name_when_host_exists_and_null_otherwise()
+    {
+        var host = new UserId(Guid.Parse("00000000-0000-0000-0000-0000000000b1"));
+        var withHost = await Register("U4", new DateOnly(1980, 10, 26));
+        await Register("U5", new DateOnly(1981, 10, 26));
+        await new Hosts_(_players, _unitOfWork, _clock).Assign(withHost, host.Value);
+        var handler = new ListUpcomingBirthdaysHandler(Journal(), new FakeUserNames().Add(host, "Ayşe Host"));
+
+        var list = (await handler.Handle(new ListUpcomingBirthdaysQuery(PlayerTests.Tenant, new DateOnly(2026, 10, 26), 1), default)).Value;
+
+        Assert.Equal("Ayşe Host", Assert.Single(list, b => b.PlayerId == withHost.Value).HostName);
+        Assert.Null(Assert.Single(list, b => b.HostUserId is null).HostName);
     }
 
     [Fact]

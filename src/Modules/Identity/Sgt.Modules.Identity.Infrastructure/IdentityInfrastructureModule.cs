@@ -45,6 +45,7 @@ public static class IdentityInfrastructureModule
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IUserAccessRepository, UserAccessRepository>();
         services.AddScoped<IIdentityUnitOfWork, IdentityUnitOfWork>();
+        services.AddScoped<Sgt.Modules.Identity.Contracts.IUserNameQuery, UserNameQuery>();
         services.AddScoped<IPermissionChangeReader, PermissionChangeReader>();
         services.AddScoped<ILicensedProducts, LicensedProducts>();
         services.AddSingleton<IScreenCatalog, ScreenCatalog>();

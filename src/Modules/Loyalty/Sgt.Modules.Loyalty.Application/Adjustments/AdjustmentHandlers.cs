@@ -71,3 +71,51 @@ public sealed class DecidePointsAdjustmentHandler(
         return Result.Success();
     }
 }
+
+/// <summary>Status boşsa Pending (onay bekleyenler); "Approved", "Rejected" veya "All" de verilebilir. Geçersiz değer Validation hatasıdır.</summary>
+public sealed record ListPointsAdjustmentsQuery(TenantId TenantId, string? Status, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);
+
+/// <summary>Text serbest metindir (kişisel/sağlık verisi yazılmaz).</summary>
+public sealed record PointsAdjustmentView(
+    Guid Id, Guid PlayerId, long Points, string Text, string Status, DateTimeOffset RequestedAt, Guid RequestedBy, Guid? DecidedBy, DateTimeOffset? DecidedAt);
+
+/// <summary>NextBeforeAt/NextBeforeId: sonraki sayfa için imleç; son sayfada null.</summary>
+public sealed record PointsAdjustmentPage(IReadOnlyList<PointsAdjustmentView> Items, DateTimeOffset? NextBeforeAt, Guid? NextBeforeId);
+
+/// <summary>Onay bekleyen (veya durumla süzülmüş) puan düzeltme istekleri; sayfalı, kiracı kapsamlı (Spec 008 KK5).</summary>
+public sealed class ListPointsAdjustmentsHandler(IAdjustmentReader reader) : IQueryHandler<ListPointsAdjustmentsQuery, Result<PointsAdjustmentPage>>
+{
+    public const int MaxTake = 100;
+
+    public static readonly Error InvalidStatus = new("Loyalty.InvalidStatusFilter", "Durum Pending, Approved, Rejected veya All olmalıdır.", ErrorKind.Validation);
+
+    public async Task<Result<PointsAdjustmentPage>> Handle(ListPointsAdjustmentsQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        DecisionStatus? status = DecisionStatus.Pending;
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            if (string.Equals(query.Status, "All", StringComparison.OrdinalIgnoreCase))
+            {
+                status = null;
+            }
+            else if (Enum.TryParse<DecisionStatus>(query.Status, true, out var parsed) && Enum.IsDefined(parsed))
+            {
+                status = parsed;
+            }
+            else
+            {
+                return InvalidStatus;
+            }
+        }
+
+        var take = Math.Clamp(query.Take <= 0 ? 50 : query.Take, 1, MaxTake);
+        var rows = await reader.List(query.TenantId, new AdjustmentPageRequest(status, query.BeforeAt, query.BeforeId, take), ct);
+        var page = rows.Take(take).ToList();
+        var more = rows.Count > take;
+        return new PointsAdjustmentPage(
+            page.Select(r => new PointsAdjustmentView(r.Id, r.PlayerId, r.Points, r.Text, r.Status, r.RequestedAt, r.RequestedBy, r.DecidedBy, r.DecidedAt)).ToList(),
+            more ? page[^1].RequestedAt : null,
+            more ? page[^1].Id : null);
+    }
+}

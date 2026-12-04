@@ -122,6 +122,31 @@ public sealed class PlayerExtensionsApiTests(ApiFactory api) : IClassFixture<Api
     }
 
     [Fact]
+    public async Task Player_host_read_and_birthday_list_carry_the_host_display_name()
+    {
+        var desk = await Desk();
+        var staff = Guid.NewGuid();
+        await desk.PostAsJsonAsync("/api/v1/identity/users", new { userId = staff, displayName = "Host Ayşe", employeeCode = $"H-{Guid.NewGuid():N}"[..10], reasonCode = "HIRE" });
+        var day = new DateOnly(2026, 6, 21);
+        var player = (await (await desk.PostAsJsonAsync("/api/v1/players", new
+        {
+            firstName = "Host", lastName = "Okuma", birthDate = "1988-06-21", nationality = "TR", documentType = "Passport",
+            documentNumber = $"HN-{Guid.NewGuid():N}", reasonCode = "NEW_PLAYER",
+        })).Content.ReadFromJsonAsync<PlayerRegistered>())!;
+
+        var none = await desk.GetFromJsonAsync<PlayerHostView>($"/api/v1/players/{player.PlayerId}/host");
+        await desk.PutAsJsonAsync($"/api/v1/players/{player.PlayerId}/host", new { hostUserId = staff, reasonCode = "HOST_ASSIGN" });
+        var assigned = await desk.GetFromJsonAsync<PlayerHostView>($"/api/v1/players/{player.PlayerId}/host");
+        var birthdays = await desk.GetFromJsonAsync<List<UpcomingBirthdayView>>($"/api/v1/players/birthdays?from={day:yyyy-MM-dd}&days=1");
+        var unknown = await desk.GetAsync(new Uri($"/api/v1/players/{Guid.NewGuid()}/host", UriKind.Relative));
+
+        Assert.Equal((null, null), (none!.HostUserId, none.HostName));
+        Assert.Equal((staff, "Host Ayşe"), (assigned!.HostUserId, assigned.HostName));
+        Assert.Equal("Host Ayşe", Assert.Single(birthdays!, b => b.PlayerId == player.PlayerId).HostName);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
     public async Task Location_is_empty_when_player_is_not_at_a_table_and_404_for_unknown_player()
     {
         var desk = await Desk();

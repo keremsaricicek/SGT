@@ -49,6 +49,12 @@ public static class LoyaltyEndpoints
             .RequirePermission("loyalty.points:adjust")
             .ProducesCreatedCommand();
 
+        api.MapGet("/adjustments", async (string? status, DateTimeOffset? beforeAt, Guid? beforeId, int? take, IRequestContext request, IQueryHandler<ListPointsAdjustmentsQuery, Result<PointsAdjustmentPage>> handler, CancellationToken ct) =>
+            (await handler.Handle(new ListPointsAdjustmentsQuery(request.TenantId, status, beforeAt, beforeId, take ?? 50), ct)).ToHttp(Results.Ok))
+            .RequirePermission("loyalty.points:view")
+            .Produces<PointsAdjustmentPage>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
         api.MapPost("/adjustments/{requestId:guid}/decision", async (Guid requestId, DecisionRequest body, IRequestContext request, ICommandHandler<DecidePointsAdjustmentCommand> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new DecidePointsAdjustmentCommand(request.TenantId, requestId, body.Approve, audit), ct)).ToHttp()))

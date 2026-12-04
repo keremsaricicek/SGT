@@ -85,14 +85,12 @@ public sealed class InspectorApiTests(ApiFactory api) : IClassFixture<ApiFactory
         Assert.Equal(HttpStatusCode.NoContent, finish.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, afterFinish.StatusCode);
 
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        List<AuditEntryView>? entries;
-        do
-        {
-            await Task.Delay(200);
-            entries = await admin.GetFromJsonAsync<List<AuditEntryView>>($"/api/v1/audit/entries?correlationId={correlation}");
-        }
-        while (entries!.Count(e => e.EventType == typeof(PlayerChipsChangedV1).FullName) < 2 && DateTime.UtcNow < deadline);
+        // Hepsi (2 chip, el sonu derecelendirmesi, reddedilen cihaz) gelene dek bekle: olaylar aynı anda değil, outbox turlarıyla ve farklı sırada tüketilir.
+        var entries = await Eventually.Until(
+            () => admin.GetFromJsonAsync<List<AuditEntryView>>($"/api/v1/audit/entries?correlationId={correlation}")!,
+            list => list!.Count(e => e.EventType == typeof(PlayerChipsChangedV1).FullName) >= 2
+                && list!.Any(e => e.EventType == typeof(PlayerRatedV1).FullName)
+                && list!.Any(e => e.EventType == typeof(FloorChangedV1).FullName && e.Summary.Contains("DeviceRejected", StringComparison.Ordinal)));
 
         Assert.Equal(2, entries!.Count(e => e.EventType == typeof(PlayerChipsChangedV1).FullName));
         Assert.Contains(entries!, e => e.EventType == typeof(PlayerRatedV1).FullName);

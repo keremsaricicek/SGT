@@ -93,6 +93,7 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
         ConfigureCashComps(modelBuilder);
         ConfigureSettings(modelBuilder);
         ConfigureHandIntake(modelBuilder);
+        ConfigureFbCash(modelBuilder);
 
         modelBuilder.Entity<ClosingCountRow>(e =>
         {

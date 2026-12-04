@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Contracts;
+using Sgt.Modules.Identity.Contracts;
 
 namespace Sgt.Modules.CasinoPlayer.Application.Birthdays;
 
@@ -63,9 +64,10 @@ public sealed class PublishBirthdaysHandler(IBirthdayJournal journal, IClock clo
 
 public sealed record ListUpcomingBirthdaysQuery(TenantId TenantId, DateOnly From, int Days);
 
-public sealed record UpcomingBirthdayView(DateOnly Date, Guid PlayerId, string PlayerNumber, string FirstName, string LastName, Guid? HostUserId);
+/// <summary>HostName: host personelin görünen adı; host yoksa veya kullanıcı bulunamazsa null.</summary>
+public sealed record UpcomingBirthdayView(DateOnly Date, Guid PlayerId, string PlayerNumber, string FirstName, string LastName, Guid? HostUserId, string? HostName = null);
 
-public sealed class ListUpcomingBirthdaysHandler(IBirthdayJournal journal)
+public sealed class ListUpcomingBirthdaysHandler(IBirthdayJournal journal, IUserNameQuery userNames)
     : IQueryHandler<ListUpcomingBirthdaysQuery, Result<IReadOnlyList<UpcomingBirthdayView>>>
 {
     public const int MaxDays = 31;
@@ -81,15 +83,19 @@ public sealed class ListUpcomingBirthdaysHandler(IBirthdayJournal journal)
             return InvalidRange;
         }
 
-        var list = new List<UpcomingBirthdayView>();
+        var list = new List<(DateOnly Date, BirthdayCandidate Candidate)>();
         for (var i = 0; i < query.Days && list.Count < MaxResults; i++)
         {
             var date = query.From.AddDays(i);
-            list.AddRange((await journal.On(query.TenantId, date, ct))
-                .Select(c => new UpcomingBirthdayView(date, c.PlayerId, c.PlayerNumber, c.FirstName, c.LastName, c.HostUserId)));
+            list.AddRange((await journal.On(query.TenantId, date, ct)).Select(c => (date, c)));
         }
 
-        return Result.Success<IReadOnlyList<UpcomingBirthdayView>>(list.Take(MaxResults).ToList());
+        var page = list.Take(MaxResults).ToList();
+        var hostIds = page.Where(b => b.Candidate.HostUserId is not null).Select(b => b.Candidate.HostUserId!.Value).Distinct().ToList();
+        var names = await userNames.DisplayNames(query.TenantId, hostIds, ct);
+        return Result.Success<IReadOnlyList<UpcomingBirthdayView>>(page.Select(b => new UpcomingBirthdayView(
+            b.Date, b.Candidate.PlayerId, b.Candidate.PlayerNumber, b.Candidate.FirstName, b.Candidate.LastName, b.Candidate.HostUserId,
+            b.Candidate.HostUserId is { } h && names.TryGetValue(h, out var name) ? name : null)).ToList());
     }
 }
 

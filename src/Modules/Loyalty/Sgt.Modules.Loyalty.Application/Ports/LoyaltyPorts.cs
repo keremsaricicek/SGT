@@ -21,6 +21,17 @@ public interface IApprovalRequestRepository
     void Add(PointsAdjustmentRequest request);
 }
 
+public sealed record AdjustmentPageRequest(DecisionStatus? Status, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);
+
+public sealed record AdjustmentRow(
+    Guid Id, Guid PlayerId, long Points, string Text, string Status, DateTimeOffset RequestedAt, Guid RequestedBy, Guid? DecidedBy, DateTimeOffset? DecidedAt);
+
+public interface IAdjustmentReader
+{
+    /// <summary>En yeniden eskiye imleçli liste: (RequestedAt, Id) çiftinden öncekiler; filtre SQL'de, Take+1 satır döner.</summary>
+    Task<IReadOnlyList<AdjustmentRow>> List(TenantId tenantId, AdjustmentPageRequest page, CancellationToken ct);
+}
+
 public interface ILoyaltyRuleStore
 {
     /// <summary>Son sürüm; onaylı kural seti yoksa varsayılan (Version 0).</summary>

@@ -6,6 +6,7 @@
     <ProjectReference Include="..\Sgt.Modules.Finance.Contracts\Sgt.Modules.Finance.Contracts.csproj" />
     <ProjectReference Include="..\..\CasinoPlayer\Sgt.Modules.CasinoPlayer.Contracts\Sgt.Modules.CasinoPlayer.Contracts.csproj" />
     <ProjectReference Include="..\..\Configuration\Sgt.Modules.Configuration.Contracts\Sgt.Modules.Configuration.Contracts.csproj" />
+    <ProjectReference Include="..\..\FoodBeverage\Sgt.Modules.FoodBeverage.Contracts\Sgt.Modules.FoodBeverage.Contracts.csproj" />
     <ProjectReference Include="..\..\Loyalty\Sgt.Modules.Loyalty.Contracts\Sgt.Modules.Loyalty.Contracts.csproj" />
     <ProjectReference Include="..\..\GamingFloor\Sgt.Modules.GamingFloor.Contracts\Sgt.Modules.GamingFloor.Contracts.csproj" />
   </ItemGroup>

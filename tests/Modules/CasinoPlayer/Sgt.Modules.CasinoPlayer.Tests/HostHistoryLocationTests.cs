@@ -57,6 +57,22 @@ public sealed class HostHistoryLocationTests
     }
 
     [Fact]
+    public async Task KK3_player_host_is_read_with_name_empty_without_host_and_not_found_for_unknown_player()
+    {
+        var id = await Register("H5");
+        var handler = new GetPlayerHostHandler(_players, new FakeUserNames().Add(Host, "Mehmet Host"));
+
+        var none = (await handler.Handle(new GetPlayerHostQuery(PlayerTests.Tenant, id), default)).Value;
+        await new AssignPlayerHostHandler(_players, _unitOfWork, _clock).Handle(new AssignPlayerHostCommand(PlayerTests.Tenant, id, Host, PlayerTests.Audit()), default);
+        var assigned = (await handler.Handle(new GetPlayerHostQuery(PlayerTests.Tenant, id), default)).Value;
+        var unknown = await handler.Handle(new GetPlayerHostQuery(PlayerTests.Tenant, new PlayerId(Guid.NewGuid())), default);
+
+        Assert.Equal((id.Value, (Guid?)null, (string?)null), (none.PlayerId, none.HostUserId, none.HostName));
+        Assert.Equal((Host.Value, "Mehmet Host"), (assigned.HostUserId, assigned.HostName));
+        Assert.Equal(PlayerErrors.PlayerNotFound, unknown.Error);
+    }
+
+    [Fact]
     public async Task KK2_history_range_is_required_ordered_and_bounded()
     {
         var id = await Register("H5");

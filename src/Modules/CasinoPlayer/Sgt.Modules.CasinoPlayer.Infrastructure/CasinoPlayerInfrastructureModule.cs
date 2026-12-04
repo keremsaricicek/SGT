@@ -61,6 +61,7 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<IQueryHandler<SearchPlayersQuery, IReadOnlyList<PlayerSummary>>, SearchPlayersHandler>();
         services.AddScoped<ICommandHandler<AssignPlayerHostCommand>, AssignPlayerHostHandler>();
         services.AddScoped<IQueryHandler<ListHostPlayersQuery, IReadOnlyList<HostPlayerView>>, ListHostPlayersHandler>();
+        services.AddScoped<IQueryHandler<GetPlayerHostQuery, Result<PlayerHostView>>, GetPlayerHostHandler>();
         services.AddScoped<IQueryHandler<GetPlayerHistoryQuery, Result<PlayerHistoryPage>>, GetPlayerHistoryHandler>();
         services.AddScoped<IQueryHandler<LocatePlayerQuery, Result<IReadOnlyList<PlayerLocationView>>>, LocatePlayerHandler>();
         services.AddScoped<ICommandHandler<UploadPlayerDocumentCommand, Guid>, UploadPlayerDocumentHandler>();

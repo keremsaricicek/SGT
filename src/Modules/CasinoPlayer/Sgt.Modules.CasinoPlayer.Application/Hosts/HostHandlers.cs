@@ -2,6 +2,7 @@ using Sgt.BuildingBlocks;
 using Sgt.Modules.CasinoPlayer.Application.Ports;
 using Sgt.Modules.CasinoPlayer.Contracts;
 using Sgt.Modules.CasinoPlayer.Domain;
+using Sgt.Modules.Identity.Contracts;
 
 namespace Sgt.Modules.CasinoPlayer.Application.Hosts;
 
@@ -55,4 +56,31 @@ public sealed class HostPortfolioQuery(IPlayerRepository players) : IHostPortfol
         (await players.ListByHost(tenantId, new UserId(hostUserId), ListHostPlayersHandler.MaxResults, ct))
         .Select(p => new HostPlayerDto(p.PlayerId, p.PlayerNumber))
         .ToList();
+}
+
+public sealed record GetPlayerHostQuery(TenantId TenantId, PlayerId PlayerId);
+
+/// <summary>Oyuncunun hostu: host atanmamışsa HostUserId ve HostName null. HostName host personelin görünen adıdır (kullanıcı bulunamazsa null).</summary>
+public sealed record PlayerHostView(Guid PlayerId, Guid? HostUserId, string? HostName);
+
+/// <summary>Tek oyuncunun hostunu okur (Spec 020 KK3); oyuncu bulunamazsa PlayerNotFound.</summary>
+public sealed class GetPlayerHostHandler(IPlayerRepository players, IUserNameQuery userNames) : IQueryHandler<GetPlayerHostQuery, Result<PlayerHostView>>
+{
+    public async Task<Result<PlayerHostView>> Handle(GetPlayerHostQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var player = await players.Get(query.TenantId, query.PlayerId, ct);
+        if (player is null)
+        {
+            return PlayerErrors.PlayerNotFound;
+        }
+
+        if (player.HostId is not { } host)
+        {
+            return new PlayerHostView(query.PlayerId.Value, null, null);
+        }
+
+        var names = await userNames.DisplayNames(query.TenantId, [host.Value], ct);
+        return new PlayerHostView(query.PlayerId.Value, host.Value, names.GetValueOrDefault(host.Value));
+    }
 }

@@ -36,6 +36,8 @@ public static class LoyaltyInfrastructureModule
         services.AddScoped<IExpiryCandidates, ExpiryCandidates>();
         services.AddScoped<DirectCompRepository>();
         services.AddScoped<IDirectCompRepository>(p => p.GetRequiredService<DirectCompRepository>());
+        services.AddScoped<IAdjustmentReader, AdjustmentReader>();
+        services.AddScoped<IQueryHandler<ListPointsAdjustmentsQuery, Result<PointsAdjustmentPage>>, ListPointsAdjustmentsHandler>();
         services.AddScoped<IDirectCompReader>(p => p.GetRequiredService<DirectCompRepository>());
         services.AddScoped<ICompPolicyStore, CompPolicyStore>();
         services.AddScoped<CompContextReader>();

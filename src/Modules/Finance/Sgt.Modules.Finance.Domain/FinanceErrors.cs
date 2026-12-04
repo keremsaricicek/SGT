@@ -62,6 +62,9 @@ public static class FinanceErrors
     public static readonly Error CashCompNeedsApproval = new("Finance.CashCompNeedsApproval", "Bu tutar eşik üstünde; ikinci kişinin onayı gerekir.", ErrorKind.Conflict);
     public static readonly Error CashCompShiftMismatch = new("Finance.CashCompShiftMismatch", "Ödeme isteği başka bir vardiyada yapılmış.", ErrorKind.Conflict);
     public static readonly Error DailyPayoutLimit = new("Finance.DailyPayoutLimit", "Kasiyerin günlük nakit comp ödeme limiti aşılıyor.", ErrorKind.Conflict);
+    public static readonly Error CannotReverseFbReceipt = new("Finance.CannotReverseFbReceipt", "F&B nakit tahsilatı ters çevrilemez.", ErrorKind.Conflict);
+    public static readonly Error FbCashNotFound = new("Finance.FbCashNotFound", "F&B nakit tahsilat kaydı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error FbCashNotPending = new("Finance.FbCashNotPending", "F&B nakit tahsilatı bekleyen durumda değil.", ErrorKind.Conflict);
     public static readonly Error CannotReversePayout = new("Finance.CannotReversePayout", "Nakit comp ödemesi ters çevrilemez.", ErrorKind.Conflict);
     public static readonly Error SettingNotFound = new("Finance.SettingNotFound", "Ayar değişikliği isteği bulunamadı.", ErrorKind.NotFound);
     public static readonly Error SettingChanged = new("Finance.SettingChanged", "Ayar, istek yapıldıktan sonra değişti; güncel sürümle yeniden önerin.", ErrorKind.Conflict);

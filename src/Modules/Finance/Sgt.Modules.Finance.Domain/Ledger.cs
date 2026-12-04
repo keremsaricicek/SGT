@@ -26,6 +26,9 @@ public enum LedgerAccount
 
     /// <summary>Nakit comp ödeme yükümlülüğünün kapanışı: çekmeceden çıkan nakdin karşı hesabı (Spec 019).</summary>
     CompPayout,
+
+    /// <summary>F&B (restoran/bar) nakit tahsilatının karşı hesabı: çekmeceye giren nakdin kaynağı (Spec 033 KK3).</summary>
+    FbSales,
 }
 
 /// <summary>Bir araç ve para birimindeki tutar (açılış ve sayım için).</summary>
@@ -46,6 +49,9 @@ public enum CageTransactionType
 
     /// <summary>Kasiyerin çekmeceden ödediği nakit/cashback comp (Spec 019).</summary>
     CashCompPayout,
+
+    /// <summary>F&B adisyonunda tahsil edilen nakdin kasiyerin çekmecesine girişi (Spec 033 KK3). Oyuncu bağı yoktur (PlayerId boş).</summary>
+    FbCashReceipt,
 }
 
 /// <summary>

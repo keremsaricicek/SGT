@@ -57,6 +57,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("cage.adjustment", Product.SPlus, ["request", "approve"]),
         new("cage.summary", Product.SPlus, []),
         new("cage.comp_payout", Product.SPlus, ["pay", "approve"]),
+        new("cage.fb_cash", Product.SPlus, ["apply"]),
         new("settings.finance", Product.SPlus, ["propose", "approve"]),
         new("vault.stock", Product.SPlus, []),
         new("vault.external", Product.SPlus, ["request", "approve"]),

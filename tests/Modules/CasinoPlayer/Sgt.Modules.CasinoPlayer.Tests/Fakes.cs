@@ -126,3 +126,18 @@ internal sealed class FakeDocumentStore : IPlayerDocumentStore
         return Task.CompletedTask;
     }
 }
+
+/// <summary>Identity'nin personel adı sorgusunun sahtesi: yalnız eklenen kullanıcılar bilinir.</summary>
+internal sealed class FakeUserNames : Sgt.Modules.Identity.Contracts.IUserNameQuery
+{
+    private readonly Dictionary<Guid, string> _names = [];
+
+    public FakeUserNames Add(UserId user, string name)
+    {
+        _names[user.Value] = name;
+        return this;
+    }
+
+    public Task<IReadOnlyDictionary<Guid, string>> DisplayNames(TenantId tenantId, IReadOnlyCollection<Guid> userIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(userIds.Where(_names.ContainsKey).ToDictionary(id => id, id => _names[id]));
+}

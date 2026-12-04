@@ -4,6 +4,7 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\Sgt.BuildingBlocks\Sgt.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Sgt.Modules.CasinoPlayer.Domain\Sgt.Modules.CasinoPlayer.Domain.csproj" />
     <ProjectReference Include="..\Sgt.Modules.CasinoPlayer.Contracts\Sgt.Modules.CasinoPlayer.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\Sgt.Modules.Identity.Contracts\Sgt.Modules.Identity.Contracts.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

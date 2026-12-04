@@ -137,6 +137,12 @@ public static class CasinoPlayerEndpoints
             .RequirePermission("player.host:assign")
             .ProducesNoContentCommand();
 
+        api.MapGet("/{playerId:guid}/host", async (Guid playerId, IRequestContext request, IQueryHandler<GetPlayerHostQuery, Result<PlayerHostView>> handler, CancellationToken ct) =>
+            (await handler.Handle(new GetPlayerHostQuery(request.TenantId, new PlayerId(playerId)), ct)).ToHttp(Results.Ok))
+            .RequirePermission("player.host:view")
+            .Produces<PlayerHostView>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
         api.MapGet("/hosts/{hostUserId:guid}/players", async (Guid hostUserId, IRequestContext request, IQueryHandler<ListHostPlayersQuery, IReadOnlyList<HostPlayerView>> handler, CancellationToken ct) =>
             Results.Ok(await handler.Handle(new ListHostPlayersQuery(request.TenantId, new UserId(hostUserId)), ct)))
             .RequirePermission("player.host:view")

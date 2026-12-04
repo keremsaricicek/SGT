@@ -89,6 +89,29 @@ internal sealed class ApprovalRequestRepository(LoyaltyDbContext db, TrackedLoya
         new UserId(row.RequestedBy), Enum.Parse<DecisionStatus>(row.Status), row.DecidedBy is { } by ? new UserId(by) : null, row.DecidedAt);
 }
 
+internal sealed class AdjustmentReader(LoyaltyDbContext db) : IAdjustmentReader
+{
+    public async Task<IReadOnlyList<AdjustmentRow>> List(TenantId tenantId, AdjustmentPageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var query = db.Adjustments.AsNoTracking().Where(r => r.TenantId == tenantId.Value);
+        if (page.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(r => r.Status == name);
+        }
+
+        if (page.BeforeAt is { } at && page.BeforeId is { } id)
+        {
+            query = query.Where(r => r.RequestedAt < at || (r.RequestedAt == at && r.Id.CompareTo(id) < 0));
+        }
+
+        return await query.OrderByDescending(r => r.RequestedAt).ThenByDescending(r => r.Id).Take(page.Take + 1)
+            .Select(r => new AdjustmentRow(r.Id, r.PlayerId, r.Points, r.Text, r.Status, r.RequestedAt, r.RequestedBy, r.DecidedBy, r.DecidedAt))
+            .ToListAsync(ct);
+    }
+}
+
 internal sealed class LoyaltyRuleStore(LoyaltyDbContext db, TrackedLoyalty tracked) : ILoyaltyRuleStore
 {
     public async Task<LoyaltyRules> Current(TenantId tenantId, CancellationToken ct)
