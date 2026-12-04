@@ -18,6 +18,7 @@ import { Tabs } from "@/shared/ui/Tabs";
 import type { PlayerView } from "../api/types";
 import { usePlayer, usePlayerChange } from "../hooks/usePlayers";
 import { PlayerDocumentsTab } from "./PlayerDocumentsTab";
+import { PreferencesTab } from "./PreferencesTab";
 import { PlayerHistoryTab, RestrictionHistoryTab } from "./PlayerHistoryTab";
 import { RestrictionsSection } from "./RestrictionsSection";
 import { SCREEN_DOCUMENTS, SCREEN_HISTORY, SCREEN_PROFILE, SCREEN_RESTRICTIONS, SCREEN_SEARCH } from "./screens";
@@ -127,6 +128,9 @@ function DetailContent({ playerId }: { playerId: string }) {
     }
     if (policy.canView(SCREEN_DOCUMENTS)) {
       tabs.push({ id: "documents", label: t("players.documents.title"), flush: true, content: <PlayerDocumentsTab playerId={playerId} /> });
+    }
+    if (policy.canView("player.preferences")) {
+      tabs.push({ id: "preferences", label: t("prefs.title"), flush: true, content: <PreferencesTab playerId={playerId} /> });
     }
     if (cardForms.length > 0) {
       tabs.push({ id: "cards", label: t("players.cardOps"), content: <div className="columns">{cardForms}</div> });

@@ -55,3 +55,13 @@ describe("LoyaltyService", () => {
     expect(fake.requests.filter((r) => r.method === "POST")).toHaveLength(5);
   });
 });
+
+describe("puan düzeltme", () => {
+  it("miktarı işaretli tam sayı olarak ayrıştırır; sıfır ve ondalık geçersizdir", async () => {
+    const { parsePointsDelta } = await import("./loyaltyService");
+    expect(parsePointsDelta("-500")).toBe(-500);
+    expect(parsePointsDelta("+20")).toBe(20);
+    expect(parsePointsDelta("0")).toBeNull();
+    expect(parsePointsDelta("1.5")).toBeNull();
+  });
+});

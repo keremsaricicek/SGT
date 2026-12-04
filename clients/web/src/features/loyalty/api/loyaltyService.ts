@@ -8,6 +8,15 @@ export type LoyaltyRules = Schemas["LoyaltyRulesView"];
 export type LoyaltyRulesInput = Schemas["LoyaltyRulesProposalRequest"];
 export type ExpiryInput = Schemas["ExpirePointsRequest"];
 export type ExpiryResult = Schemas["ExpiryResult"];
+export type PointsAdjustmentInput = Schemas["PointsRequest"];
+
+/** Puan düzeltme miktarı: pozitif ya da negatif tam sayı, sıfır olamaz. */
+export function parsePointsDelta(value: string): number | null {
+  const text = value.trim();
+  if (!/^[+-]?\d{1,9}$/.test(text)) return null;
+  const n = Number(text);
+  return n === 0 ? null : n;
+}
 
 export const COMP_KINDS = ["Food", "Room", "Transport", "Cashback", "Cash"] as const;
 export const COMP_STATUSES = ["Granted", "Pending", "Approved", "Rejected"] as const;
@@ -49,6 +58,8 @@ export interface LoyaltyService {
   proposeRules(body: LoyaltyRulesInput): Promise<void>;
   decideRules(proposalId: string, approve: boolean, reasonCode: string): Promise<void>;
   expirePoints(body: ExpiryInput): Promise<ExpiryResult>;
+  requestPointsAdjustment(body: PointsAdjustmentInput): Promise<string>;
+  decidePointsAdjustment(requestId: string, approve: boolean, reasonCode: string): Promise<void>;
 }
 
 export function createLoyaltyService(api: SgtApi): LoyaltyService {
@@ -81,5 +92,8 @@ export function createLoyaltyService(api: SgtApi): LoyaltyService {
         client.POST("/api/v1/loyalty/rules/proposals/{proposalId}/decision", { params: { path: { proposalId } }, body: decision(approve, reasonCode) }),
       ),
     expirePoints: (body) => api.data<ExpiryResult>(client.POST("/api/v1/loyalty/jobs/expire-points", { body })),
+    requestPointsAdjustment: async (body) => (await api.data<Schemas["CreatedId"]>(client.POST("/api/v1/loyalty/adjustments", { body }))).id,
+    decidePointsAdjustment: (requestId, approve, reasonCode) =>
+      api.done(client.POST("/api/v1/loyalty/adjustments/{requestId}/decision", { params: { path: { requestId } }, body: decision(approve, reasonCode) })),
   };
 }

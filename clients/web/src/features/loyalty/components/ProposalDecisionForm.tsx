@@ -9,8 +9,9 @@ import { TextField } from "@/shared/ui/form";
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Öneri kimliğiyle karar: öneriyi ikinci kişi, öneren kişinin ilettiği (ya da bu oturumda önerilen) kimlikle onaylar/reddeder. */
-export function ProposalDecisionForm({ lastProposalId, onCancel, onDone, decide }: {
+export function ProposalDecisionForm({ lastProposalId, onCancel, onDone, decide, label }: {
   lastProposalId: string;
+  label?: string;
   onCancel: () => void;
   onDone: () => void;
   decide: (proposalId: string, approve: boolean, reasonCode: string) => ApiCall;
@@ -23,7 +24,7 @@ export function ProposalDecisionForm({ lastProposalId, onCancel, onDone, decide 
       onDone={onDone}
       decide={(approve, reasonCode) => (GUID.test(proposalId.trim()) ? decide(proposalId.trim(), approve, reasonCode) : null)}
     >
-      <TextField label={t("loyalty.proposalId")} value={proposalId} onChange={(e) => setProposalId(e.target.value)} required className="span-all" autoComplete="off" />
+      <TextField label={label ?? t("loyalty.proposalId")} value={proposalId} onChange={(e) => setProposalId(e.target.value)} required className="span-all" autoComplete="off" />
     </DecisionForm>
   );
 }

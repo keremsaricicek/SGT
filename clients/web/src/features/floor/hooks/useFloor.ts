@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import { createFloorService } from "../api/floorService";
 
@@ -12,17 +12,7 @@ export function useTableChips(tableId: string, token: number) {
   return useApiQuery(tableId ? `floor/tables/${tableId}/chips#${token}` : null, (api) => createFloorService(api).tableChips(tableId));
 }
 
-/** Belirli aralıkla (ms) yenileme sayacı; `enabled` false ise durur. Canlı görünümler sayacı sorgu anahtarına ekler. */
-export function useRefreshTicker(enabled: boolean, everyMs: number): [number, () => void] {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!enabled) return;
-    const id = window.setInterval(() => setTick((n) => n + 1), everyMs);
-    return () => window.clearInterval(id);
-  }, [enabled, everyMs]);
-  const bump = useCallback(() => setTick((n) => n + 1), []);
-  return [tick, bump];
-}
+export { useRefreshTicker } from "@/shared/hooks/useRefreshTicker";
 
 const DEVICE_KEY = "sgt.deviceKey";
 
