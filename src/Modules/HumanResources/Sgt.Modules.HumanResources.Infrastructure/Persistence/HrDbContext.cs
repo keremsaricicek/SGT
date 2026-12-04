@@ -29,6 +29,7 @@ public sealed partial class HrDbContext(DbContextOptions<HrDbContext> options) :
         ConfigureStaff(modelBuilder);
         ConfigureWorkforce(modelBuilder);
         ConfigurePayroll(modelBuilder);
+        ConfigureCasino(modelBuilder);
     }
 }
 

@@ -18,6 +18,8 @@ public interface IGamingBanRepository
 
     Task<bool> ActiveExists(TenantId tenantId, EmployeeId employeeId, CancellationToken ct);
 
+    Task<GamingBan?> ActiveFor(TenantId tenantId, EmployeeId employeeId, CancellationToken ct);
+
     void Add(GamingBan ban);
 
     void SaveRemoval(GamingBan ban);

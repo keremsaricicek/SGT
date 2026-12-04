@@ -5,6 +5,7 @@ using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.HumanResources.Application;
 using Sgt.Modules.HumanResources.Application.Credentials;
 using Sgt.Modules.HumanResources.Application.Attendance;
+using Sgt.Modules.HumanResources.Application.Casino;
 using Sgt.Modules.HumanResources.Application.Documents;
 using Sgt.Modules.HumanResources.Application.Employees;
 using Sgt.Modules.HumanResources.Application.Leave;
@@ -35,6 +36,7 @@ public static class HumanResourcesInfrastructureModule
         services.AddIntegrationEventType<StaffAdvanceApprovedV1>();
         services.AddIntegrationEventType<TroncDistributedV1>();
         services.AddIntegrationEventType<PayrollChangedV1>();
+        services.AddIntegrationEventType<StaffGamingBanChangedV1>();
 
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<EmployeeOnboarding>();
@@ -42,7 +44,7 @@ public static class HumanResourcesInfrastructureModule
         services.AddScoped<ICredentialRepository, CredentialRepository>();
         services.AddScoped<IHrOutbox, HrOutbox>();
         services.AddScoped<IHrUnitOfWork, HrUnitOfWork>();
-        services.AddScoped<IHiringGuard, OpenHiringGuard>();
+        services.AddScoped<IHiringGuard, BlacklistHiringGuard>();
         services.AddSingleton<IEmployeeDocumentStore>(new FileSystemEmployeeDocumentStore(DocumentRootPolicy.Resolve(documentRoot, allowTemporaryDocumentRoot)));
 
         services.AddScoped<ICommandHandler<HireEmployeeCommand, EmployeeHired>, HireEmployeeHandler>();
@@ -117,6 +119,33 @@ public static class HumanResourcesInfrastructureModule
         services.AddScoped<IQueryHandler<GetPayrollRunQuery, PayrollRunView?>, GetPayrollRunHandler>();
         services.AddScoped<IQueryHandler<ListPayrollRunsQuery, Result<Page<PayrollRunView>>>, ListPayrollRunsHandler>();
         services.AddScoped<IQueryHandler<ListPayrollLinesQuery, Result<Page<PayrollLineView>>>, ListPayrollLinesHandler>();
+
+        services.AddScoped<IGamingBanRepository, GamingBanRepository>();
+        services.AddScoped<IBlacklistRepository, BlacklistRepository>();
+        services.AddScoped<IBackgroundCheckRepository, BackgroundCheckRepository>();
+        services.AddScoped<IPerformanceRepository, PerformanceRepository>();
+        services.AddScoped<IDisciplineRepository, DisciplineRepository>();
+        services.AddScoped<ICandidateRepository, CandidateRepository>();
+        services.AddScoped<IPlayerDirectory, PlayerDirectory>();
+        services.AddScoped<IStaffGamingBanQuery, StaffGamingBanQuery>();
+        services.AddScoped<ICommandHandler<LinkPlayerCommand>, LinkPlayerHandler>();
+        services.AddScoped<ICommandHandler<AddGamingBanCommand, Guid>, AddGamingBanHandler>();
+        services.AddScoped<ICommandHandler<RemoveGamingBanCommand>, RemoveGamingBanHandler>();
+        services.AddScoped<IQueryHandler<ListGamingBansQuery, Result<Page<GamingBanView>>>, ListGamingBansHandler>();
+        services.AddScoped<ICommandHandler<AddBlacklistCommand, Guid>, AddBlacklistHandler>();
+        services.AddScoped<ICommandHandler<RemoveBlacklistCommand>, RemoveBlacklistHandler>();
+        services.AddScoped<IQueryHandler<ListBlacklistQuery, Result<Page<BlacklistView>>>, ListBlacklistHandler>();
+        services.AddScoped<ICommandHandler<RecordBackgroundCheckCommand, Guid>, RecordBackgroundCheckHandler>();
+        services.AddScoped<IQueryHandler<ListBackgroundChecksQuery, Result<Page<BackgroundCheckView>>>, ListBackgroundChecksHandler>();
+        services.AddScoped<ICommandHandler<RecordPerformanceCommand, Guid>, RecordPerformanceHandler>();
+        services.AddScoped<IQueryHandler<ListPerformanceQuery, Result<Page<PerformanceView>>>, ListPerformanceHandler>();
+        services.AddScoped<ICommandHandler<RecordDisciplineCommand, Guid>, RecordDisciplineHandler>();
+        services.AddScoped<IQueryHandler<ListDisciplineQuery, Result<Page<DisciplineView>>>, ListDisciplineHandler>();
+        services.AddScoped<ICommandHandler<AddCandidateCommand, Guid>, AddCandidateHandler>();
+        services.AddScoped<ICommandHandler<MoveCandidateCommand>, MoveCandidateHandler>();
+        services.AddScoped<ICommandHandler<HireCandidateCommand, EmployeeHired>, HireCandidateHandler>();
+        services.AddScoped<IQueryHandler<GetCandidateQuery, CandidateView?>, GetCandidateHandler>();
+        services.AddScoped<IQueryHandler<ListCandidatesQuery, Result<Page<CandidateListItem>>>, ListCandidatesHandler>();
 
         services.AddScoped<ICommandHandler<RecordCredentialCommand, Guid>, RecordCredentialHandler>();
         services.AddScoped<IQueryHandler<ListCredentialsQuery, Result<IReadOnlyList<CredentialView>>>, ListCredentialsHandler>();

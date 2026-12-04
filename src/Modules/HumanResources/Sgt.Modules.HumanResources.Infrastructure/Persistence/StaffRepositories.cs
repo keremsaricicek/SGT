@@ -275,9 +275,3 @@ internal sealed class CredentialRepository(HrDbContext db) : ICredentialReposito
         Credential.Restore(
             r.Id, new TenantId(r.TenantId), new EmployeeId(r.EmployeeId), Enum.Parse<CredentialKind>(r.Kind), r.Label, r.IssuedOn, r.ExpiresOn, AuditMapping.ToAudit(r), r.CreatedAt);
 }
-
-/// <summary>Kara liste modülü gelene kadar (Spec 040) işe alım her kimliğe açıktır.</summary>
-internal sealed class OpenHiringGuard : IHiringGuard
-{
-    public Task<Result> CanHire(TenantId tenantId, IdentityDocumentType type, string documentNumber, CancellationToken ct) => Task.FromResult(Result.Success());
-}

@@ -18,6 +18,7 @@ public static partial class HumanResourcesEndpoints
         MapStaff(api);
         MapWorkforce(api);
         MapPayroll(api);
+        MapCasino(api);
         return app;
     }
 }

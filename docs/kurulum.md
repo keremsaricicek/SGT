@@ -367,5 +367,8 @@ Aynı tenant'a iki yükleme aynı anda çalışamaz (PostgreSQL advisory lock).
 
 ## Oyuncu belge deposu
 `CasinoPlayer:DocumentRoot` üretimde zorunludur (yoksa API başlamaz; Development ve `--migrate` geçici dizine düşer).
+
+`HumanResources:DocumentRoot` (personel özlük belgeleri) üretimde zorunludur (yoksa API başlamaz; Development ve `--migrate` geçici dizine düşer).
+`HumanResources:SimulatedCardReader` yalnız Development/demo içindir; gerçek kart okuyucu adaptörü ayrı bağlanır.
 Kalıcı, yedeklenen bir dizin olmalıdır; dosyalar şifrelidir, anahtarlar secret manager'dadır (ADR-0005). Arşivlenen belgenin
 dosyası silinmez; imha yalnız ayrı saklama süreciyle yapılır (Spec 021 "Sonraki iş").

@@ -8,7 +8,7 @@ namespace Sgt.Modules.HumanResources.Application.Casino;
 /// <summary>Personeli oyuncu kaydıyla eşler (PlayerId boşsa eşleşmeyi çözer). Oyun yasağı bu eşleşmeyle oyuncu tarafında işler.</summary>
 public sealed record LinkPlayerCommand(TenantId TenantId, EmployeeId EmployeeId, Guid? PlayerId, AuditContext Audit);
 
-public sealed class LinkPlayerHandler(IEmployeeRepository employees, IPlayerDirectory players, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock) : ICommandHandler<LinkPlayerCommand>
+public sealed class LinkPlayerHandler(IEmployeeRepository employees, IPlayerDirectory players, IGamingBanRepository bans, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock) : ICommandHandler<LinkPlayerCommand>
 {
     public async Task<Result> Handle(LinkPlayerCommand command, CancellationToken ct)
     {
@@ -17,6 +17,13 @@ public sealed class LinkPlayerHandler(IEmployeeRepository employees, IPlayerDire
         if (employee is null)
         {
             return HrErrors.EmployeeNotFound;
+        }
+
+        // Etkin oyun yasağı varken MEVCUT bağ değiştirilemez/çözülemez (yasak, dört gözlü kaldırma akışı olmadan atlatılamaz).
+        var ban = await bans.ActiveFor(command.TenantId, employee.Id, ct);
+        if (ban is not null && employee.LinkedPlayerId is not null && employee.LinkedPlayerId != command.PlayerId)
+        {
+            return HrErrors.GamingBanActive;
         }
 
         if (command.PlayerId is { } player)
@@ -41,9 +48,25 @@ public sealed class LinkPlayerHandler(IEmployeeRepository employees, IPlayerDire
             return Result.Success();
         }
 
+        var previous = employee.LinkedPlayerId;
+        var at = clock.UtcNow;
         employee.LinkPlayer(command.PlayerId);
         employees.Save(employee);
-        outbox.Add(Staff.Changed(employee, command.Audit, clock.UtcNow, employee.Id.Value, command.PlayerId is null ? "PlayerUnlinked" : "PlayerLinked"));
+        outbox.Add(Staff.Changed(employee, command.Audit, at, employee.Id.Value, command.PlayerId is null ? "PlayerUnlinked" : "PlayerLinked"));
+        if (ban is not null)
+        {
+            // Yasak yeni bağlanan oyuncu için yürürlüğe girer; bağ değişirse eski/yeni PlayerId için olay yayımlanır.
+            if (previous is not null && previous != command.PlayerId)
+            {
+                outbox.Add(new StaffGamingBanChangedV1(Guid.NewGuid(), command.Audit.CorrelationId, at, command.TenantId, command.Audit, ban.Id, employee.Number.Value, previous, false));
+            }
+
+            if (command.PlayerId is not null)
+            {
+                outbox.Add(new StaffGamingBanChangedV1(Guid.NewGuid(), command.Audit.CorrelationId, at, command.TenantId, command.Audit, ban.Id, employee.Number.Value, command.PlayerId, true));
+            }
+        }
+
         await unitOfWork.Commit(ct);
         return Result.Success();
     }

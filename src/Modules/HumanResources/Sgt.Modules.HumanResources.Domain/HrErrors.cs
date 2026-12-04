@@ -83,6 +83,7 @@ public static class HrErrors
     public static readonly Error InvalidReason = new("Hr.InvalidReason", "Gerekçe 3-200 karakter olmalıdır (kişisel/sağlık verisi yazmayın).");
     public static readonly Error GamingBanExists = new("Hr.GamingBanExists", "Personelin etkin oyun yasağı zaten var.", ErrorKind.Conflict);
     public static readonly Error GamingBanNotFound = new("Hr.GamingBanNotFound", "Oyun yasağı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error GamingBanActive = new("Hr.GamingBanActive", "Etkin oyun yasağı varken oyuncu bağı değiştirilemez veya çözülemez; önce yasak dört gözle kaldırılmalıdır.", ErrorKind.Conflict);
     public static readonly Error AlreadyRemoved = new("Hr.AlreadyRemoved", "Kayıt zaten kaldırılmış.", ErrorKind.Conflict);
     public static readonly Error BlacklistExists = new("Hr.BlacklistExists", "Bu kimlik zaten kara listede.", ErrorKind.Conflict);
     public static readonly Error BlacklistNotFound = new("Hr.BlacklistNotFound", "Kara liste kaydı bulunamadı.", ErrorKind.NotFound);

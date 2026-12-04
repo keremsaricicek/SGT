@@ -314,6 +314,333 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                     b.ToTable("attendance_records", "hr");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.BackgroundCheckRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid?>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("result");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_background_checks");
+
+                    b.HasIndex("TenantId", "CandidateId")
+                        .HasDatabaseName("ix_background_checks_tenant_id_candidate_id");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_background_checks_tenant_id_employee_id");
+
+                    b.HasIndex("TenantId", "RecordedAt", "Id")
+                        .HasDatabaseName("ix_background_checks_tenant_id_recorded_at_id");
+
+                    b.ToTable("background_checks", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.BlacklistRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("DocumentBlindIndex")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("document_blind_index");
+
+                    b.Property<string>("DocumentEncrypted")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("document_encrypted");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("document_type");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("first_name");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("last_name");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<Guid?>("RemovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("removed_by");
+
+                    b.Property<Guid?>("RemovedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("removed_correlation_id");
+
+                    b.Property<string>("RemovedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("removed_reason_code");
+
+                    b.Property<string>("RemovedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("removed_terminal");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_staff_blacklist");
+
+                    b.HasIndex("TenantId", "AddedAt", "Id")
+                        .HasDatabaseName("ix_staff_blacklist_tenant_id_added_at_id");
+
+                    b.HasIndex("TenantId", "DocumentType", "DocumentBlindIndex")
+                        .IsUnique()
+                        .HasDatabaseName("ux_staff_blacklist_one_active")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.ToTable("staff_blacklist", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.CandidateRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("ContactEncrypted")
+                        .HasColumnType("text")
+                        .HasColumnName("contact_encrypted");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("first_name");
+
+                    b.Property<Guid?>("HiredEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hired_employee_id");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("last_name");
+
+                    b.Property<string>("Position")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("position");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("stage");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_candidates");
+
+                    b.HasIndex("TenantId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_candidates_tenant_id_created_at_id");
+
+                    b.HasIndex("TenantId", "Stage", "CreatedAt")
+                        .HasDatabaseName("ix_candidates_tenant_id_stage_created_at");
+
+                    b.ToTable("candidates", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.CandidateStageRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("integer")
+                        .HasColumnName("seq");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("FromStage")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("from_stage");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<string>("ToStage")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("to_stage");
+
+                    b.HasKey("TenantId", "CandidateId", "Seq")
+                        .HasName("pk_candidate_stage_changes");
+
+                    b.ToTable("candidate_stage_changes", "hr");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.ContractRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -627,6 +954,72 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                     b.ToTable("deductions", "hr");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.DisciplineRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_discipline_records");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_discipline_records_tenant_id_employee_id");
+
+                    b.HasIndex("TenantId", "RecordedAt", "Id")
+                        .HasDatabaseName("ix_discipline_records_tenant_id_recorded_at_id");
+
+                    b.ToTable("discipline_records", "hr");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeCounterRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -865,6 +1258,92 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_employees_tenant_id_last_name_first_name");
 
                     b.ToTable("employees", "hr");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.GamingBanRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<Guid?>("RemovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("removed_by");
+
+                    b.Property<Guid?>("RemovedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("removed_correlation_id");
+
+                    b.Property<string>("RemovedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("removed_reason_code");
+
+                    b.Property<string>("RemovedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("removed_terminal");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_staff_gaming_bans");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_staff_gaming_bans_one_active")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.HasIndex("TenantId", "AddedAt", "Id")
+                        .HasDatabaseName("ix_staff_gaming_bans_tenant_id_added_at_id");
+
+                    b.ToTable("staff_gaming_bans", "hr");
                 });
 
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.LeaveRow", b =>
@@ -1402,6 +1881,74 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                     b.ToTable("payroll_runs", "hr");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PerformanceRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comment");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateOnly>("PeriodEnd")
+                        .HasColumnType("date")
+                        .HasColumnName("period_end");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date")
+                        .HasColumnName("period_start");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("score");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_performance_reviews");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_performance_reviews_tenant_id_employee_id");
+
+                    b.HasIndex("TenantId", "RecordedAt", "Id")
+                        .HasDatabaseName("ix_performance_reviews_tenant_id_recorded_at_id");
+
+                    b.ToTable("performance_reviews", "hr");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.ShiftRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1738,6 +2285,31 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_attendance_records_employees_tenant_id_employee_id");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.BackgroundCheckRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.CandidateRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CandidateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_background_checks_candidates_tenant_id_candidate_id");
+
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_background_checks_employees_tenant_id_employee_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.CandidateStageRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.CandidateRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CandidateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidate_stage_changes_candidates_tenant_id_candidate_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.ContractRow", b =>
                 {
                     b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
@@ -1795,6 +2367,16 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_deductions_employees_tenant_id_employee_id");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.DisciplineRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_discipline_records_employees_tenant_id_employee_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeDocumentRow", b =>
                 {
                     b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
@@ -1803,6 +2385,16 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_employee_documents_employees_tenant_id_employee_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.GamingBanRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_gaming_bans_employees_tenant_id_employee_id");
                 });
 
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.LeaveRow", b =>
@@ -1860,6 +2452,16 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_payroll_runs_payroll_rates_tenant_id_rates_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PerformanceRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_performance_reviews_employees_tenant_id_employee_id");
                 });
 
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.ShiftRow", b =>
