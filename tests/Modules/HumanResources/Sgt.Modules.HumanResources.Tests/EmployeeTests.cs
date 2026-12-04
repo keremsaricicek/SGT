@@ -18,7 +18,7 @@ public sealed class EmployeeTests
     private static (HireEmployeeHandler Handler, FakeEmployees Repo, FakeOutbox Outbox, FakeUnitOfWork Uow, OpenGuard Guard) Setup()
     {
         var (repo, outbox, uow, guard) = (new FakeEmployees(), new FakeOutbox(), new FakeUnitOfWork(), new OpenGuard());
-        return (new HireEmployeeHandler(repo, guard, outbox, uow, new FixedClock()), repo, outbox, uow, guard);
+        return (new HireEmployeeHandler(repo, new EmployeeOnboarding(repo, guard, outbox, new FixedClock()), uow, new FixedClock()), repo, outbox, uow, guard);
     }
 
     [Fact]

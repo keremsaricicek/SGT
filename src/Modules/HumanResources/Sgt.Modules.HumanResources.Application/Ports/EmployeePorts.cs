@@ -28,6 +28,9 @@ public interface IEmployeeRepository
     /// <summary>Verilenlerden aktif (işten çıkmamış) olanların numaraları; yoksa/çıkmışsa sonuçta yer almaz.</summary>
     Task<IReadOnlyDictionary<EmployeeId, string>> ActiveNumbers(TenantId tenantId, IReadOnlyCollection<EmployeeId> ids, CancellationToken ct);
 
+    /// <summary>Oyuncu kaydı başka bir personele bağlı mı.</summary>
+    Task<bool> PlayerLinkedElsewhere(TenantId tenantId, Guid playerId, EmployeeId except, CancellationToken ct);
+
     void AddContract(EmploymentContract contract);
 
     /// <summary>Başlangıca göre yeniden eskiye (yeni olan önce); en çok take satır.</summary>

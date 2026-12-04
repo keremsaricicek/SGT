@@ -35,8 +35,11 @@ public interface IAdvanceRepository
     /// </summary>
     Task LockEmployee(TenantId tenantId, EmployeeId employeeId, CancellationToken ct);
 
-    /// <summary>Bekleyen + onaylı avansların (except hariç) geri alınmamış toplamı: tutar − bordroya bağlı taksitler.</summary>
-    Task<decimal> Outstanding(TenantId tenantId, EmployeeId employeeId, Guid? except, CancellationToken ct);
+    /// <summary>
+    /// Bekleyen + onaylı avansların (except hariç, yalnız verilen para biriminde) geri alınmamış toplamı: tutar − ÖDENMİŞ bordrolarda kesilen taksitler.
+    /// Bekleyen/onaylı-ödenmemiş/reddedilen bordro taksiti bakiyeyi azaltmaz.
+    /// </summary>
+    Task<decimal> Outstanding(TenantId tenantId, EmployeeId employeeId, string currency, Guid? except, CancellationToken ct);
 
     void SaveDecision(Advance advance);
 

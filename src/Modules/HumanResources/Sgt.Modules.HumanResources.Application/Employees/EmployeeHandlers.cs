@@ -12,7 +12,7 @@ public sealed record HireEmployeeCommand(TenantId TenantId, Guid RequestId, Empl
 public sealed record EmployeeHired(Guid EmployeeId, string EmployeeNumber);
 
 /// <summary>Personel kaydı + ilk sözleşme (Spec 037 KK1–KK3, KK5). Tekrar istek aynı sonucu döner.</summary>
-public sealed class HireEmployeeHandler(IEmployeeRepository employees, IHiringGuard guard, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock)
+public sealed class HireEmployeeHandler(IEmployeeRepository employees, EmployeeOnboarding onboarding, IHrUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<HireEmployeeCommand, EmployeeHired>
 {
     public async Task<Result<EmployeeHired>> Handle(HireEmployeeCommand command, CancellationToken ct)
@@ -37,29 +37,50 @@ public sealed class HireEmployeeHandler(IEmployeeRepository employees, IHiringGu
                 : HrErrors.DuplicateRequestMismatch;
         }
 
-        var details = normalized.Value;
-        if (await employees.DocumentInUse(command.TenantId, details.DocumentType, details.DocumentNumber, null, ct))
+        var added = await onboarding.Add(command.TenantId, command.RequestId, normalized.Value, command.HireDate, contractData, command.Audit, ct);
+        if (added.IsFailure)
+        {
+            return added.Error;
+        }
+
+        await unitOfWork.Commit(ct);
+        return added.Value;
+    }
+}
+
+/// <summary>
+/// Personel kaydı + ilk sözleşmeyi (kimlik tekilliği ve kara liste kontrolüyle) aynı unit of work'e ekler; commit çağırana aittir.
+/// Hem doğrudan işe alım hem adaydan işe alım aynı kuralı kullanır.
+/// </summary>
+public sealed class EmployeeOnboarding(IEmployeeRepository employees, IHiringGuard guard, IHrOutbox outbox, IClock clock)
+{
+    public async Task<Result<EmployeeHired>> Add(
+        TenantId tenantId, Guid employeeId, EmployeeDetails details, DateOnly hireDate, ContractData contractData, AuditContext audit, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        ArgumentNullException.ThrowIfNull(contractData);
+        if (await employees.DocumentInUse(tenantId, details.DocumentType, details.DocumentNumber, null, ct))
         {
             return HrErrors.DocumentInUse;
         }
 
-        var allowed = await guard.CanHire(command.TenantId, details.DocumentType, details.DocumentNumber, ct);
+        var allowed = await guard.CanHire(tenantId, details.DocumentType, details.DocumentNumber, ct);
         if (allowed.IsFailure)
         {
             return allowed.Error;
         }
 
         var at = clock.UtcNow;
-        var number = EmployeeNumber.FromSequence(await employees.NextSequence(command.TenantId, ct));
-        var hired = Employee.Hire(id, command.TenantId, number, details, command.HireDate, today, command.Audit, at);
+        var number = EmployeeNumber.FromSequence(await employees.NextSequence(tenantId, ct));
+        var hired = Employee.Hire(new EmployeeId(employeeId), tenantId, number, details, hireDate, clock.LocalToday(), audit, at);
         if (hired.IsFailure)
         {
             return hired.Error;
         }
 
         var contract = EmploymentContract.Create(
-            Guid.NewGuid(), hired.Value, contractData.Position, contractData.Department, contractData.Kind, contractData.StartDate ?? command.HireDate,
-            contractData.EndDate, contractData.Currency, contractData.MonthlyGross, command.Audit, at);
+            Guid.NewGuid(), hired.Value, contractData.Position, contractData.Department, contractData.Kind, contractData.StartDate ?? hireDate,
+            contractData.EndDate, contractData.Currency, contractData.MonthlyGross, audit, at);
         if (contract.IsFailure)
         {
             return contract.Error;
@@ -67,9 +88,8 @@ public sealed class HireEmployeeHandler(IEmployeeRepository employees, IHiringGu
 
         employees.Add(hired.Value);
         employees.AddContract(contract.Value);
-        outbox.Add(Staff.Changed(hired.Value, command.Audit, at, hired.Value.Id.Value, "EmployeeHired"));
-        await unitOfWork.Commit(ct);
-        return new EmployeeHired(hired.Value.Id.Value, number.Value);
+        outbox.Add(Staff.Changed(hired.Value, audit, at, hired.Value.Id.Value, "EmployeeHired"));
+        return new EmployeeHired(employeeId, number.Value);
     }
 }
 

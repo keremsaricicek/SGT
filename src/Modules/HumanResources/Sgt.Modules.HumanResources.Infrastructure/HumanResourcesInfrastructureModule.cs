@@ -37,6 +37,7 @@ public static class HumanResourcesInfrastructureModule
         services.AddIntegrationEventType<PayrollChangedV1>();
 
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
+        services.AddScoped<EmployeeOnboarding>();
         services.AddScoped<IEmployeeDocumentRepository, EmployeeDocumentRepository>();
         services.AddScoped<ICredentialRepository, CredentialRepository>();
         services.AddScoped<IHrOutbox, HrOutbox>();

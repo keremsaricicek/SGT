@@ -35,8 +35,8 @@ public sealed class RequestAdvanceHandler(IEmployeeRepository employees, IPayrol
         await advances.LockEmployee(command.TenantId, employee.Id, ct);
         var today = clock.LocalToday();
         var at = clock.UtcNow;
-        var outstanding = await advances.Outstanding(command.TenantId, employee.Id, null, ct);
         var contract = await employees.CurrentContract(command.TenantId, employee.Id, today, ct);
+        var outstanding = await advances.Outstanding(command.TenantId, employee.Id, contract?.Currency ?? string.Empty, null, ct);
         var active = await rates.Active(command.TenantId, ct);
         var advance = Advance.Open(command.RequestId, employee, contract, active, command.Amount, outstanding, command.Installments, command.FirstYear, command.FirstMonth, today, command.Audit, at);
         if (advance.IsFailure)
@@ -121,7 +121,7 @@ public sealed class DecideAdvanceHandler(IEmployeeRepository employees, IPayroll
             return HrErrors.NoContract;
         }
 
-        return Advance.LimitCheck(contract, active, advance.Amount, await advances.Outstanding(tenantId, employee.Id, advance.Id, ct));
+        return Advance.LimitCheck(contract, active, advance.Amount, await advances.Outstanding(tenantId, employee.Id, contract.Currency, advance.Id, ct));
     }
 }
 

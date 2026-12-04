@@ -13,6 +13,13 @@ internal static class Staff
         new(Guid.NewGuid(), audit.CorrelationId, at, employee.TenantId, audit, subjectId, employee.Number.Value, change, detail);
 }
 
+/// <summary>Personel dışı konular (aday, kara liste) için denetim olayı; Label personel numarası yerine konu etiketidir (kişisel veri yok).</summary>
+internal static class StaffAudit
+{
+    public static StaffChangedV1 For(TenantId tenantId, AuditContext audit, DateTimeOffset at, Guid subjectId, string label, string change, string detail = "") =>
+        new(Guid.NewGuid(), audit.CorrelationId, at, tenantId, audit, subjectId, label, change, detail);
+}
+
 /// <summary>İmleç ve sayfa yardımcıları: "ticks.guid" (zaman + kimlik) ve sayısal imleçler.</summary>
 internal static class Cursors
 {

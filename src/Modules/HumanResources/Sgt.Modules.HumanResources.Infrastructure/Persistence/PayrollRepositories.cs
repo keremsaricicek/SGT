@@ -124,12 +124,12 @@ internal sealed class AdvanceRepository(HrDbContext db) : IAdvanceRepository
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
     }
 
-    public async Task<decimal> Outstanding(TenantId tenantId, EmployeeId employeeId, Guid? except, CancellationToken ct)
+    public async Task<decimal> Outstanding(TenantId tenantId, EmployeeId employeeId, string currency, Guid? except, CancellationToken ct)
     {
         var tenant = tenantId.Value;
-        var open = db.Advances.AsNoTracking().Where(a => a.TenantId == tenant && a.EmployeeId == employeeId.Value && (a.Status == "Pending" || a.Status == "Approved") && (except == null || a.Id != except));
+        var open = db.Advances.AsNoTracking().Where(a => a.TenantId == tenant && a.EmployeeId == employeeId.Value && a.Currency == currency && (a.Status == "Pending" || a.Status == "Approved") && (except == null || a.Id != except));
         var total = await open.SumAsync(a => (decimal?)a.Amount, ct) ?? 0m;
-        var recovered = await db.AdvanceRecoveries.AsNoTracking().Where(r => r.TenantId == tenant && open.Any(a => a.Id == r.AdvanceId)).SumAsync(r => (decimal?)r.Amount, ct) ?? 0m;
+        var recovered = await db.AdvanceRecoveries.AsNoTracking().Where(r => r.TenantId == tenant && open.Any(a => a.Id == r.AdvanceId) && db.PayrollRuns.Any(p => p.TenantId == r.TenantId && p.Id == r.RunId && p.PaidAt != null)).SumAsync(r => (decimal?)r.Amount, ct) ?? 0m;
         return total - recovered;
     }
 

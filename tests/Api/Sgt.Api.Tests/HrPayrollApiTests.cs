@@ -388,3 +388,63 @@ public sealed class HrPayrollNegativeApiTests(ApiFactory api) : IClassFixture<Ap
         Assert.Equal(0L, await HrApi.Scalar(api, "SELECT count(*) FROM hr.payroll_lines"));
     }
 }
+
+/// <summary>Avans kalan bakiyesi yalnız ÖDENMİŞ bordro geri alımlarıyla düşer; bekleyen/reddedilen bordro bakiyeyi azaltmaz. Taze veritabanı (dönem çakışması olmasın).</summary>
+public sealed class HrPayrollAdvanceBalanceApiTests(ApiFactory api) : IClassFixture<ApiFactory>
+{
+    [Fact]
+    public async Task Only_paid_payroll_recoveries_reduce_the_outstanding_advance_balance()
+    {
+        var maker = await HrApi.UserWith(api, HrPay.Maker);
+        var checker = await HrApi.UserWith(api, HrPay.Checker);
+        var payer = await HrApi.UserWith(api, HrPay.Payer);
+        var rates = await HrPay.EnsureRates(maker, checker);
+        var (employee, _, _) = await HrApi.Hire(maker, gross: 10_000m, hireDate: HrPay.OldHire);
+        var (year, month) = HrPay.Months(0);
+        var cap = HrPay.R(10_000m * rates.Rates.MaxAdvancePercent / 100m);
+        object Body(decimal amount) => new { requestId = Guid.NewGuid(), employeeId = employee, amount, installments = 2, firstYear = year, firstMonth = month, reasonCode = "HR" };
+
+        await HrPay.Decide(maker, "/api/v1/hr/advances", Body(cap), checker);
+        var run = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/runs", new { requestId = run, year, month, reasonCode = "HR" })).StatusCode);
+
+        // Bekleyen bordro: taksit henüz kesilmedi, avans tam açık.
+        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(0.01m))).StatusCode);
+
+        // Reddedilen bordro: bağlantılar serbest, avans yine tam açık.
+        Assert.Equal(HttpStatusCode.NoContent, (await checker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{run}/decision", new { approve = false, reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(0.01m))).StatusCode);
+
+        // Ödenmiş bordro: kesilen 1. taksit bakiyeden düşer ve yeni avansa yer açar.
+        var paid = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/runs", new { requestId = paid, year, month, reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await checker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{paid}/decision", new { approve = true, reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(0.01m))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await payer.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{paid}/pay", new { reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(HrPay.R(cap / 2)))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(cap))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Outstanding_balance_is_summed_per_contract_currency_only()
+    {
+        var maker = await HrApi.UserWith(api, HrPay.Maker);
+        var checker = await HrApi.UserWith(api, HrPay.Checker);
+        var rates = await HrPay.EnsureRates(maker, checker);
+        var (employee, _, _) = await HrApi.Hire(maker, gross: 10_000m, hireDate: HrPay.OldHire);
+        var (year, month) = HrPay.Months(0);
+        var cap = HrPay.R(10_000m * rates.Rates.MaxAdvancePercent / 100m);
+        object Body(decimal amount) => new { requestId = Guid.NewGuid(), employeeId = employee, amount, installments = 2, firstYear = year, firstMonth = month, reasonCode = "HR" };
+
+        await HrPay.Decide(maker, "/api/v1/hr/advances", Body(cap), checker);
+        // Sözleşme para birimi değişti: önceki TRY avansı yeni (EUR) bakiyeye eklenmez.
+        var define = await maker.PostAsJsonAsync($"/api/v1/hr/employees/{employee}/contracts", new
+        {
+            requestId = Guid.NewGuid(),
+            contract = new { position = "Krupiye", department = "Oyun", kind = "Permanent", startDate = DateOnly.FromDateTime(DateTime.UtcNow), endDate = (DateOnly?)null, currency = "EUR", monthlyGross = 10_000m },
+            reasonCode = "HR",
+        });
+        Assert.Equal(HttpStatusCode.Created, define.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(cap))).StatusCode);
+    }
+}

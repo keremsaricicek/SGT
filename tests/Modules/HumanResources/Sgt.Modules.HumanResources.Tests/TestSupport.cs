@@ -70,6 +70,9 @@ internal sealed class FakeEmployees : IEmployeeRepository
     public Task<IReadOnlyDictionary<EmployeeId, string>> ActiveNumbers(TenantId tenantId, IReadOnlyCollection<EmployeeId> ids, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<EmployeeId, string>>(_employees.Values.Where(e => ids.Contains(e.Id) && e.IsActive).ToDictionary(e => e.Id, e => e.Number.Value));
 
+    public Task<bool> PlayerLinkedElsewhere(TenantId tenantId, Guid playerId, EmployeeId except, CancellationToken ct) =>
+        Task.FromResult(_employees.Values.Any(e => e.LinkedPlayerId == playerId && e.Id != except));
+
     public void AddContract(EmploymentContract contract) => _contracts.Add(contract);
 
     public Task<IReadOnlyList<EmploymentContract>> Contracts(TenantId tenantId, EmployeeId employeeId, int take, CancellationToken ct) =>
