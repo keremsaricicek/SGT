@@ -33,3 +33,23 @@ public sealed record ManagementAlertRaisedV1(
     string Currency,
     decimal Target,
     decimal Actual) : IIntegrationEvent;
+
+/// <summary>
+/// Rapor dışa aktarımı istendi veya indirildi (Kind: Requested/Downloaded); denetime düşer (Spec 047 KK5).
+/// Filtre (rapor kodu, tarih aralığı, biçim) bulunur; satır içeriği yoktur.
+/// </summary>
+public sealed record ReportExportedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid JobId,
+    string Kind,
+    string ReportCode,
+    DateOnly From,
+    DateOnly To,
+    string Format) : IAuditableEvent
+{
+    public string Summary => $"Rapor dışa aktarım {Kind}: {ReportCode} {From:yyyy-MM-dd}..{To:yyyy-MM-dd} {Format}";
+}

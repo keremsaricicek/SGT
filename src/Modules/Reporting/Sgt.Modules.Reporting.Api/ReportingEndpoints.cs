@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
 using Sgt.Modules.Reporting.Application.Daily;
+using Sgt.Modules.Reporting.Application.Export;
+using Sgt.Modules.Reporting.Application.Ports;
 using Sgt.Modules.Reporting.Application.Live;
 using Sgt.Modules.Reporting.Application.Panel;
 using Sgt.Modules.Reporting.Application.Reports;
@@ -13,6 +15,8 @@ using Sgt.Modules.Reporting.Domain;
 namespace Sgt.Modules.Reporting.Api;
 
 public sealed record TargetProposalRequest(Guid RequestId, string Period, string Kind, string Currency, decimal Amount, string? Note, string ReasonCode);
+
+public sealed record ExportRequest(Guid RequestId, string ReportCode, DateOnly? From, DateOnly? To, string Format, string ReasonCode);
 
 public sealed record TargetDecisionRequest(bool Approve, string ReasonCode);
 
@@ -44,6 +48,7 @@ public static class ReportingEndpoints
             .ProducesQueryProblems();
 
         MapReports(api);
+        MapExports(api.MapGroup("/exports"));
 
         var targets = api.MapGroup("/targets");
 
@@ -99,6 +104,53 @@ public static class ReportingEndpoints
                 .Produces<ReportPage>(StatusCodes.Status200OK)
                 .ProducesQueryProblems();
         }
+    }
+
+    /// <summary>
+    /// Dışa aktarım (Spec 047): report.export:run + istenen raporun kendi yetkisi. İş arka planda üretilir; durum ve indirme yalnız isteyene açıktır.
+    /// </summary>
+    private static void MapExports(RouteGroupBuilder exports)
+    {
+        exports.MapPost("/", async (
+            ExportRequest body, IRequestContext request, ReportCatalog catalog, IPermissionChecker permissions,
+            ICommandHandler<RequestExportCommand, Guid> handler, CancellationToken ct) =>
+        {
+            if (!Enum.TryParse<ExportFormat>(body.Format, true, out var format) || !Enum.IsDefined(format))
+            {
+                return ResultHttpExtensions.Problem(ReportingErrors.InvalidFormat);
+            }
+
+            var definition = catalog.Find(body.ReportCode);
+            if (definition is null)
+            {
+                return ResultHttpExtensions.Problem(ReportingErrors.ReportNotFound);
+            }
+
+            if (!await permissions.HasPermission(request.TenantId, request.UserId, definition.Permission, ct))
+            {
+                return ResultHttpExtensions.Problem(PermissionEndpointFilter.Forbidden);
+            }
+
+            return await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RequestExportCommand(request.TenantId, body.RequestId, body.ReportCode, body.From, body.To, format, audit), ct))
+                .ToHttp(id => Results.Accepted($"/api/v1/reports/exports/{id}", new CreatedId(id))));
+        })
+            .RequirePermission("report.export:run")
+            .Produces<CreatedId>(StatusCodes.Status202Accepted)
+            .ProducesCommandProblems();
+
+        exports.MapGet("/{jobId:guid}", async (Guid jobId, IRequestContext request, IQueryHandler<GetExportQuery, Result<ExportJobView>> handler, CancellationToken ct) =>
+            (await handler.Handle(new GetExportQuery(request.TenantId, request.UserId, jobId), ct)).ToHttp(Results.Ok))
+            .RequirePermission("report.export:run")
+            .Produces<ExportJobView>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        exports.MapGet("/{jobId:guid}/download", async (Guid jobId, IRequestContext request, ICommandHandler<DownloadExportCommand, ExportFile> handler, CancellationToken ct) =>
+            await WithReason("REPORT_DOWNLOAD", request, async audit =>
+                (await handler.Handle(new DownloadExportCommand(request.TenantId, jobId, audit), ct)).ToHttp(f => Results.File(f.Content, f.ContentType, f.FileName))))
+            .RequirePermission("report.export:run")
+            .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
+            .ProducesCommandProblems();
     }
 
     private static async Task<IResult> WithReason(string? reason, IRequestContext request, Func<AuditContext, Task<IResult>> action)

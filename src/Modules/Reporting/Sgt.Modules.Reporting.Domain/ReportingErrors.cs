@@ -15,4 +15,9 @@ public static class ReportingErrors
     public static readonly Error InvalidPage = new("Reporting.InvalidPage", "Sayfa ve sayfa boyutu geçersiz (sayfa ≥ 1, boyut 1–100).");
     public static readonly Error InvalidRange = new("Reporting.InvalidRange", "Tarih aralığı zorunludur: başlangıç ≤ bitiş, bitiş bugünden ileri değil, en çok 93 gün.");
     public static readonly Error ReportNotFound = new("Reporting.ReportNotFound", "Rapor bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error ExportNotFound = new("Reporting.ExportNotFound", "Dışa aktarım işi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error ExportNotReady = new("Reporting.ExportNotReady", "Dışa aktarım henüz hazır değil.", ErrorKind.Conflict);
+    public static readonly Error ExportExpired = new("Reporting.ExportExpired", "Dışa aktarım dosyasının saklama süresi doldu; yeniden isteyin.", ErrorKind.NotFound);
+    public static readonly Error ExportTooLarge = new("Reporting.ExportTooLarge", "Rapor 100.000 satırdan büyük; tarih aralığını daraltın.");
+    public static readonly Error InvalidFormat = new("Reporting.InvalidFormat", "Biçim Csv, Xlsx veya Pdf olmalıdır.");
 }

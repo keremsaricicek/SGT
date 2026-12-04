@@ -4,6 +4,7 @@ using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.Reporting.Application;
 using Sgt.Modules.Reporting.Application.Daily;
+using Sgt.Modules.Reporting.Application.Export;
 using Sgt.Modules.Reporting.Application.Live;
 using Sgt.Modules.Reporting.Application.Panel;
 using Sgt.Modules.Reporting.Application.Ports;
@@ -11,6 +12,7 @@ using Sgt.Modules.Reporting.Application.Reports;
 using Sgt.Modules.Reporting.Application.Targets;
 using Sgt.Modules.Reporting.Contracts;
 using Sgt.Modules.Reporting.Infrastructure.Persistence;
+using Sgt.Modules.Reporting.Infrastructure.Rendering;
 
 namespace Sgt.Modules.Reporting.Infrastructure;
 
@@ -26,6 +28,7 @@ public static class ReportingInfrastructureModule
         services.AddOutbox<ReportingDbContext>("Reporting");
         services.AddIntegrationEventType<PerformanceTargetChangedV1>();
         services.AddIntegrationEventType<ManagementAlertRaisedV1>();
+        services.AddIntegrationEventType<ReportExportedV1>();
 
         services.AddSingleton<ReportCache>();
         services.AddScoped<ILiveFloorSource, GamingFloorLiveSource>();
@@ -69,6 +72,16 @@ public static class ReportingInfrastructureModule
         services.AddScoped<ReportCatalog>();
         services.AddScoped<ReportRunner>();
         services.AddScoped<IQueryHandler<RunReportQuery, Result<ReportPage>>, RunReportHandler>();
+
+        services.AddScoped<IExportJobRepository, ExportJobRepository>();
+        services.AddSingleton<IReportRenderer, CsvReportRenderer>();
+        services.AddSingleton<IReportRenderer, XlsxReportRenderer>();
+        services.AddSingleton<IReportRenderer, PdfReportRenderer>();
+        services.AddScoped<ICommandHandler<RequestExportCommand, Guid>, RequestExportHandler>();
+        services.AddScoped<IQueryHandler<GetExportQuery, Result<ExportJobView>>, GetExportHandler>();
+        services.AddScoped<ICommandHandler<DownloadExportCommand, ExportFile>, DownloadExportHandler>();
+        services.AddScoped<ICommandHandler<ProcessExportCommand>, ProcessExportHandler>();
+        services.AddHostedService<ExportWorkerService>();
     }
 
     public static Task MigrateReportingDatabase(this IServiceProvider services, CancellationToken ct)

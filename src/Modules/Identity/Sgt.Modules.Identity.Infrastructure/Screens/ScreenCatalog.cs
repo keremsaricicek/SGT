@@ -120,6 +120,18 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("hr.advances", Product.SPlus, ["request", "approve"]),
         new("hr.deductions", Product.SPlus, ["request", "approve"]),
         new("hr.tronc", Product.SPlus, ["create", "approve"]),
+        new("hr.background_checks", Product.SPlus, ["record"]),
+        new("hr.gaming_ban", Product.SPlus, ["add", "remove"]),
+        new("hr.blacklist", Product.SPlus, ["add", "remove"]),
+        new("hr.performance", Product.SPlus, ["record"]),
+        new("hr.discipline", Product.SPlus, ["record"]),
+        new("hr.recruitment", Product.SPlus, ["manage", "hire"]),
+
+        // Casino asistanı (Spec 048-050; lisans: Assistant, S Plus'a bağlı)
+        new("assistant.chat", Product.Assistant, ["confirm", "delete"]),
+        new("assistant.stay_requests", Product.Assistant, ["create", "approve"]),
+        new("assistant.work_items", Product.Assistant, ["complete"]),
+        new("assistant.history", Product.Assistant, ["purge"]),
 
         // Raporlar
         new("report.daily", Product.SPlus, []),
@@ -135,5 +147,6 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("report.fnb", Product.SPlus, []),
         new("report.accounting", Product.SPlus, []),
         new("report.hr", Product.SPlus, []),
+        new("report.export", Product.SPlus, ["run"]),
     ];
 }
