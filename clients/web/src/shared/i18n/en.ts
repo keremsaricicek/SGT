@@ -1,3 +1,4 @@
+import { enFbAccounting } from "./en.fbAccounting";
 import type { MessageKey } from "./tr";
 
 /** English dictionary. Must define every key of the Turkish dictionary. */
@@ -623,4 +624,5 @@ export const en: Record<MessageKey, string> = {
   "points.created": "Adjustment request created; give this id to the approver",
   "points.requestId": "Adjustment request id",
   "points.hint": "A second authorised person approves the request. The server has no list endpoint for pending requests; the id comes from the requester.",
+  ...enFbAccounting,
 };

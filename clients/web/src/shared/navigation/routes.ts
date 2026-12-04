@@ -4,10 +4,10 @@ import type { IconName } from "@/shared/ui/Icon";
  * Web panelindeki sayfalar ve bağlı oldukları ekran kodları. Menü, yalnızca kullanıcının menüsünde
  * (GET /identity/me/menu) bulunan ve burada web sayfası olan ekranları gösterir.
  */
-export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "reports" | "admin";
+export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "fb" | "accounting" | "reports" | "admin";
 
 /** Yan menüdeki grup sırası (Spec 013 KK4); kısayol sırası NAV_ENTRIES sırasıdır ve bununla uyumludur. */
-export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "reports", "admin"];
+export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "fb", "accounting", "reports", "admin"];
 
 export interface NavEntry {
   readonly screen: string;
@@ -30,12 +30,27 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   { screen: "account.handrejects", href: "/reddedilen-eller", group: "cage", icon: "warning" },
   { screen: "marker.follow", href: "/marker", group: "cage", icon: "receipt" },
   { screen: "crypto.purchase", href: "/kripto", group: "cage", icon: "coins" },
+  { screen: "cage.fb_cash", href: "/kasa/fb-nakit", group: "cage", icon: "receipt" },
   { screen: "live.hands", href: "/inspector", group: "floor", icon: "tablet" },
   { screen: "live.chip_tracking", href: "/canli-chip", group: "floor", icon: "table" },
   { screen: "live.devices", href: "/cihazlar", group: "floor", icon: "tablet" },
   { screen: "loyalty.comp", href: "/loyalty/comp", group: "loyalty", icon: "gift" },
   { screen: "loyalty.rules", href: "/loyalty/kurallar", group: "loyalty", icon: "document" },
   { screen: "loyalty.points", href: "/loyalty/puan-duzeltme", group: "loyalty", icon: "coins" },
+  { screen: "fb.tabs", href: "/fb/adisyon", group: "fb", icon: "receipt" },
+  { screen: "fb.menu", href: "/fb/menu", group: "fb", icon: "food" },
+  { screen: "fb.outlets", href: "/fb/satis-yerleri", group: "fb", icon: "shop" },
+  { screen: "fb.stock", href: "/fb/stok", group: "fb", icon: "box" },
+  { screen: "fb.recipes", href: "/fb/recete", group: "fb", icon: "list" },
+  { screen: "accounting.chart", href: "/muhasebe/hesap-plani", group: "accounting", icon: "book" },
+  { screen: "accounting.journal", href: "/muhasebe/yevmiye", group: "accounting", icon: "document" },
+  { screen: "accounting.reversal", href: "/muhasebe/ters-kayit", group: "accounting", icon: "undo" },
+  { screen: "accounting.mapping", href: "/muhasebe/esleme", group: "accounting", icon: "link" },
+  { screen: "accounting.suspense", href: "/muhasebe/askida", group: "accounting", icon: "pause" },
+  { screen: "accounting.period", href: "/muhasebe/donem", group: "accounting", icon: "lock" },
+  { screen: "accounting.trial_balance", href: "/muhasebe/mizan", group: "accounting", icon: "calculator" },
+  { screen: "accounting.balance_sheet", href: "/muhasebe/bilanco", group: "accounting", icon: "scales" },
+  { screen: "accounting.income_statement", href: "/muhasebe/gelir-tablosu", group: "accounting", icon: "chart" },
   { screen: "report.daily", href: "/raporlar/gunluk", group: "reports", icon: "report" },
   { screen: "report.live_floor", href: "/reports/live-floor", group: "reports", icon: "table" },
   { screen: "report.targets", href: "/reports/management-panel", group: "reports", icon: "chart" },
@@ -61,6 +76,22 @@ export const routes = {
   vault: "/kasa/ana-kasa",
   drawerTransfer: "/kasa/devir",
   cashComps: "/kasa/comp-odeme",
+  fbCash: "/kasa/fb-nakit",
+  fbTabs: "/fb/adisyon",
+  fbTab: (tabId: string) => `/fb/adisyon/${encodeURIComponent(tabId)}`,
+  fbMenu: "/fb/menu",
+  fbOutlets: "/fb/satis-yerleri",
+  fbStock: "/fb/stok",
+  fbRecipes: "/fb/recete",
+  accChart: "/muhasebe/hesap-plani",
+  accJournal: "/muhasebe/yevmiye",
+  accReversals: "/muhasebe/ters-kayit",
+  accMappings: "/muhasebe/esleme",
+  accSuspense: "/muhasebe/askida",
+  accPeriods: "/muhasebe/donem",
+  accTrialBalance: "/muhasebe/mizan",
+  accBalanceSheet: "/muhasebe/bilanco",
+  accIncomeStatement: "/muhasebe/gelir-tablosu",
   inspector: "/inspector",
   liveChips: "/canli-chip",
   entryCheck: "/giris-kontrol",

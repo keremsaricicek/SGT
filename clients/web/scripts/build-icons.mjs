@@ -51,6 +51,18 @@ export const ICONS = {
   tablet: "tablet_20_regular",
   vault: "building_bank_20_regular",
   wallet: "wallet_20_regular",
+  food: "food_20_regular",
+  drink: "drink_beer_20_regular",
+  box: "box_20_regular",
+  book: "book_open_20_regular",
+  calculator: "calculator_20_regular",
+  scales: "scales_20_regular",
+  lock: "lock_closed_20_regular",
+  undo: "arrow_undo_20_regular",
+  link: "link_20_regular",
+  shop: "building_shop_20_regular",
+  list: "text_bullet_list_ltr_20_regular",
+  pause: "pause_circle_20_regular",
 };
 
 const require = createRequire(import.meta.url);

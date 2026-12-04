@@ -1,3 +1,5 @@
+import { trFbAccounting } from "./tr.fbAccounting";
+
 /** Türkçe sözlük (varsayılan dil). Anahtarlar tüm dillerde aynıdır; en.ts bu tipe uymak zorundadır. */
 export const tr = {
   "app.title": "SGT Yönetim Paneli",
@@ -621,6 +623,7 @@ export const tr = {
   "points.created": "Düzeltme talebi oluşturuldu; onaylayacak kişiye bu kimliği iletin",
   "points.requestId": "Düzeltme talebi kimliği",
   "points.hint": "Düzeltme talebini ikinci bir yetkili onaylar. Sunucuda bekleyen talepleri listeleyen uç yok; kimlik talebi açan kişiden alınır.",
+  ...trFbAccounting,
 } as const;
 
 export type MessageKey = keyof typeof tr;

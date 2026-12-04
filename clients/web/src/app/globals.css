@@ -1055,7 +1055,7 @@ kbd {
   min-width: 10rem;
 }
 
-.figure span {
+.figure > span {
   display: block;
   font-size: var(--text-small);
   color: var(--ink-muted);
