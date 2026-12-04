@@ -73,7 +73,27 @@ public static class HrErrors
     public static readonly Error PayrollTooLarge = new("Hr.PayrollTooLarge", "Bordro en çok 5000 satır içerebilir.", ErrorKind.Conflict);
     public static readonly Error PayrollRunNotFound = new("Hr.PayrollRunNotFound", "Bordro koşusu bulunamadı.", ErrorKind.NotFound);
     public static readonly Error PayrollNotApproved = new("Hr.PayrollNotApproved", "Yalnız onaylı bordro ödenebilir.", ErrorKind.Conflict);
+    public static readonly Error PayerNotSeparate = new("Hr.PayerNotSeparate", "Bordroyu ödeyen kişi, bordroyu oluşturan ve onaylayandan farklı olmalıdır.", ErrorKind.Forbidden);
     public static readonly Error PayrollAlreadyPaid = new("Hr.PayrollAlreadyPaid", "Bordro zaten ödenmiş.", ErrorKind.Conflict);
+
+    public static readonly Error PlayerNotFound = new("Hr.PlayerNotFound", "Oyuncu kaydı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error PlayerAlreadyLinked = new("Hr.PlayerAlreadyLinked", "Bu oyuncu başka bir personele bağlı.", ErrorKind.Conflict);
+    public static readonly Error InvalidBackgroundCheck = new("Hr.InvalidBackgroundCheck", "Geçmiş kontrolü geçersiz (tür, sonuç; geçerlilik bugünden önce olamaz; personel veya aday tam biri).");
+    public static readonly Error BackgroundCheckNotFound = new("Hr.BackgroundCheckNotFound", "Geçmiş kontrolü bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error InvalidReason = new("Hr.InvalidReason", "Gerekçe 3-200 karakter olmalıdır (kişisel/sağlık verisi yazmayın).");
+    public static readonly Error GamingBanExists = new("Hr.GamingBanExists", "Personelin etkin oyun yasağı zaten var.", ErrorKind.Conflict);
+    public static readonly Error GamingBanNotFound = new("Hr.GamingBanNotFound", "Oyun yasağı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error AlreadyRemoved = new("Hr.AlreadyRemoved", "Kayıt zaten kaldırılmış.", ErrorKind.Conflict);
+    public static readonly Error BlacklistExists = new("Hr.BlacklistExists", "Bu kimlik zaten kara listede.", ErrorKind.Conflict);
+    public static readonly Error BlacklistNotFound = new("Hr.BlacklistNotFound", "Kara liste kaydı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error Blacklisted = new("Hr.Blacklisted", "Bu kimlik personel kara listesinde; işe alınamaz.", ErrorKind.Conflict);
+    public static readonly Error InvalidPerformance = new("Hr.InvalidPerformance", "Değerlendirme geçersiz (dönem başı <= sonu <= bugün, puan 1-5, yorum en çok 500).");
+    public static readonly Error InvalidDiscipline = new("Hr.InvalidDiscipline", "Disiplin kaydı geçersiz (tür, tarih gelecekte olamaz, açıklama 3-500 karakter).");
+    public static readonly Error InvalidCandidate = new("Hr.InvalidCandidate", "Aday geçersiz (ad, soyad, pozisyon zorunlu; iletişim en çok 100 karakter).");
+    public static readonly Error CandidateNotFound = new("Hr.CandidateNotFound", "Aday bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error InvalidStageTransition = new("Hr.InvalidStageTransition", "Aday aşaması bu geçişe izin vermiyor.", ErrorKind.Conflict);
+    public static readonly Error HireRequiresCommand = new("Hr.HireRequiresCommand", "Aday işe alma komutuyla işe alınır; aşama elle Hired yapılamaz.");
+    public static readonly Error CandidateNotInOffer = new("Hr.CandidateNotInOffer", "Yalnız teklif aşamasındaki aday işe alınabilir.", ErrorKind.Conflict);
 
     public static Error NegativeNet(string employeeNumber) => new("Hr.NegativeNet", $"Personel {employeeNumber} için net ücret negatif; avans/kesinti/oranları gözden geçirin.", ErrorKind.Conflict);
 }

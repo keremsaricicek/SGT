@@ -116,6 +116,23 @@ internal sealed class AdvanceRepository(HrDbContext db) : IAdvanceRepository
         db.Advances.Add(row);
     }
 
+    public async Task LockEmployee(TenantId tenantId, EmployeeId employeeId, CancellationToken ct)
+    {
+        // Açık transaction'a bağlı kilit; HrUnitOfWork.Commit aynı transaction'ı yazımla birlikte tamamlar.
+        await db.Database.BeginTransactionAsync(ct);
+        var key = $"hr-advance:{tenantId.Value}:{employeeId.Value}";
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+    }
+
+    public async Task<decimal> Outstanding(TenantId tenantId, EmployeeId employeeId, Guid? except, CancellationToken ct)
+    {
+        var tenant = tenantId.Value;
+        var open = db.Advances.AsNoTracking().Where(a => a.TenantId == tenant && a.EmployeeId == employeeId.Value && (a.Status == "Pending" || a.Status == "Approved") && (except == null || a.Id != except));
+        var total = await open.SumAsync(a => (decimal?)a.Amount, ct) ?? 0m;
+        var recovered = await db.AdvanceRecoveries.AsNoTracking().Where(r => r.TenantId == tenant && open.Any(a => a.Id == r.AdvanceId)).SumAsync(r => (decimal?)r.Amount, ct) ?? 0m;
+        return total - recovered;
+    }
+
     public void SaveDecision(Advance a) => AuditMapping.CopyDecision(a.Decision, a.DecisionAudit, _tracked[a.Id]);
 
     public async Task<IReadOnlyList<Advance>> List(TenantId tenantId, DecisionPageRequest page, CancellationToken ct)

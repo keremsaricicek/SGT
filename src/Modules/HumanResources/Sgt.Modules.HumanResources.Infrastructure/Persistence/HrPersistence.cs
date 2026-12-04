@@ -50,9 +50,14 @@ internal sealed class HrUnitOfWork(HrDbContext db) : IHrUnitOfWork
 {
     public async Task Commit(CancellationToken ct)
     {
+        var transaction = db.Database.CurrentTransaction;
         try
         {
             await db.SaveChangesAsync(ct);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(ct);
+            }
         }
         catch (DbUpdateConcurrencyException e)
         {

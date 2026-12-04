@@ -29,6 +29,15 @@ public interface IAdvanceRepository
 
     void Add(Advance advance);
 
+    /// <summary>
+    /// Personel başına kilit (transaction sonuna kadar; pg_advisory_xact_lock): eşzamanlı avans talep/onayları tavan kontrolünde sıraya girer.
+    /// Kilit, sonraki Commit ile bırakılır; Commit çağrılmazsa bağlam atılınca geri alınır.
+    /// </summary>
+    Task LockEmployee(TenantId tenantId, EmployeeId employeeId, CancellationToken ct);
+
+    /// <summary>Bekleyen + onaylı avansların (except hariç) geri alınmamış toplamı: tutar − bordroya bağlı taksitler.</summary>
+    Task<decimal> Outstanding(TenantId tenantId, EmployeeId employeeId, Guid? except, CancellationToken ct);
+
     void SaveDecision(Advance advance);
 
     Task<IReadOnlyList<Advance>> List(TenantId tenantId, DecisionPageRequest page, CancellationToken ct);

@@ -71,6 +71,11 @@
     <ProjectReference Include="..\..\src\Modules\HumanResources\Sgt.Modules.HumanResources.Application\Sgt.Modules.HumanResources.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\HumanResources\Sgt.Modules.HumanResources.Infrastructure\Sgt.Modules.HumanResources.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\HumanResources\Sgt.Modules.HumanResources.Api\Sgt.Modules.HumanResources.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Assistant\Sgt.Modules.Assistant.Contracts\Sgt.Modules.Assistant.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Assistant\Sgt.Modules.Assistant.Domain\Sgt.Modules.Assistant.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Assistant\Sgt.Modules.Assistant.Application\Sgt.Modules.Assistant.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Assistant\Sgt.Modules.Assistant.Infrastructure\Sgt.Modules.Assistant.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Assistant\Sgt.Modules.Assistant.Api\Sgt.Modules.Assistant.Api.csproj" />
   </ItemGroup>
 
 </Project>

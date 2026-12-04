@@ -244,6 +244,12 @@ public sealed class PayrollRun : DecisionRecord
             return HrErrors.PayrollNotApproved;
         }
 
+        // Görev ayrımı: ödeyen, bordroyu oluşturan ve onaylayandan farklı olmalı (oluştur + onayla + öde tek kişide toplanamaz).
+        if (audit.Actor == RequestAudit.Actor || audit.Actor == Decision.DecidedBy)
+        {
+            return HrErrors.PayerNotSeparate;
+        }
+
         PaidAt = at;
         PaidAudit = audit;
         return Result.Success();

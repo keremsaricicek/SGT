@@ -39,7 +39,7 @@ public sealed record EmployeeDetails(
             return HrErrors.DocumentRequired;
         }
 
-        var document = new string((DocumentNumber ?? string.Empty).Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
+        var document = IdentityNumber.Normalize(DocumentNumber);
         if (document.Length == 0 || document.Length > 30)
         {
             return HrErrors.DocumentRequired;
@@ -53,4 +53,12 @@ public sealed record EmployeeDetails(
         var phone = string.IsNullOrWhiteSpace(Phone) ? null : Phone.Trim();
         return this with { FirstName = first, LastName = last, Nationality = nationality, DocumentNumber = document, Phone = phone };
     }
+}
+
+/// <summary>Kimlik belgesi numarası normalleştirme (personel ve kara liste aynı kuralı kullanır; kör indeks eşleşmesi için).</summary>
+public static class IdentityNumber
+{
+    public static string Normalize(string? number) => new string((number ?? string.Empty).Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
+
+    public static string Mask(string number) => number.Length <= 4 ? new string('*', number.Length) : $"****{number[^4..]}";
 }

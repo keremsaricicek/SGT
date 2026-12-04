@@ -10,8 +10,10 @@ internal static class HrPay
 {
     public static readonly string[] Maker =
     [
-        .. HrApi.Staff, "hr.payroll_rates:propose", "hr.payroll:create", "hr.payroll:pay", "hr.advances:request", "hr.deductions:request", "hr.tronc:create", "hr.overtime:request",
+        .. HrApi.Staff, "hr.payroll_rates:propose", "hr.payroll:create", "hr.advances:request", "hr.deductions:request", "hr.tronc:create", "hr.overtime:request",
     ];
+
+    public static readonly string[] Payer = ["hr.payroll:pay"];
 
     public static readonly string[] Checker = ["hr.payroll_rates:approve", "hr.payroll:approve", "hr.advances:approve", "hr.deductions:approve", "hr.tronc:approve", "hr.overtime:approve"];
 
@@ -165,6 +167,38 @@ public sealed class HrPayrollApiTests(ApiFactory api) : IClassFixture<ApiFactory
     }
 
     [Fact]
+    public async Task Advances_cannot_exceed_the_cap_in_total_even_when_requested_in_parallel()
+    {
+        var maker = await HrApi.UserWith(api, HrPay.Maker);
+        var checker = await HrApi.UserWith(api, HrPay.Checker);
+        var rates = await HrPay.EnsureRates(maker, checker);
+        var (employee, _, _) = await HrApi.Hire(maker, gross: 10_000m, hireDate: HrPay.OldHire);
+        var (year, month) = HrPay.Months(0);
+        var cap = HrPay.R(10_000m * rates.Rates.MaxAdvancePercent / 100m);
+        object Body(decimal amount) => new { requestId = Guid.NewGuid(), employeeId = employee, amount, installments = 2, firstYear = year, firstMonth = month, reasonCode = "HR" };
+
+        // Sıralı: tavanın yarısı iki kez geçer, üçüncüsü (kalan bakiye + yeni tutar > tavan) reddedilir.
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(cap / 2))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(cap / 2))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(0.01m))).StatusCode);
+
+        // Paralel: ikinci personel, her biri tavanın %60'ı olan 4 istek; en çok biri geçer.
+        var (second, _, _) = await HrApi.Hire(maker, gross: 10_000m, hireDate: HrPay.OldHire);
+        object SecondBody() => new { requestId = Guid.NewGuid(), employeeId = second, amount = HrPay.R(cap * 0.6m), installments = 2, firstYear = year, firstMonth = month, reasonCode = "HR" };
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => maker.PostAsJsonAsync("/api/v1/hr/advances", SecondBody())));
+        Assert.Equal(1, results.Count(r => r.StatusCode == HttpStatusCode.Created));
+        Assert.All(results.Where(r => r.StatusCode != HttpStatusCode.Created), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+        var pending = (await maker.GetFromJsonAsync<Page<AdvanceView>>($"/api/v1/hr/advances?status=Pending&employeeId={second}"))!;
+        Assert.Single(pending.Items);
+
+        // Onayda da yeniden denetlenir: aynı personel için iki bekleyen yarı-tavan avansı varken ikisi de onaylanabilir (toplam tavan), üçüncü eklenemez.
+        var first = (await maker.GetFromJsonAsync<Page<AdvanceView>>($"/api/v1/hr/advances?status=Pending&employeeId={employee}"))!;
+        var approvals = await Task.WhenAll(first.Items.Select(a => checker.PostAsJsonAsync($"/api/v1/hr/advances/{a.Id}/decision", new { approve = true, reasonCode = "HR" })));
+        Assert.All(approvals, r => Assert.Equal(HttpStatusCode.NoContent, r.StatusCode));
+        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync("/api/v1/hr/advances", Body(0.01m))).StatusCode);
+    }
+
+    [Fact]
     public async Task Tronc_distributes_to_the_cent_for_active_staff_only_with_four_eyes()
     {
         var maker = await HrApi.UserWith(api, HrPay.Maker);
@@ -202,8 +236,9 @@ public sealed class HrPayrollApiTests(ApiFactory api) : IClassFixture<ApiFactory
     [Fact]
     public async Task Payroll_run_computes_net_pays_once_publishes_one_event_and_ledger_rows_are_immutable()
     {
-        var maker = await HrApi.UserWith(api, HrPay.Maker);
-        var checker = await HrApi.UserWith(api, HrPay.Checker);
+        var maker = await HrApi.UserWith(api, [.. HrPay.Maker, .. HrPay.Payer]);
+        var checker = await HrApi.UserWith(api, [.. HrPay.Checker, .. HrPay.Payer]);
+        var payer = await HrApi.UserWith(api, HrPay.Payer);
         var rates = (await HrPay.EnsureRates(maker, checker)).Rates;
         var (employee, number, _) = await HrApi.Hire(maker, gross: 10_000m, hireDate: HrPay.OldHire);
         var (year, month) = HrPay.Months(0);
@@ -240,13 +275,21 @@ public sealed class HrPayrollApiTests(ApiFactory api) : IClassFixture<ApiFactory
         Assert.Equal(run.Totals.Sum(t => t.Net), summary.Items.Single(r => r.Id == runId).Totals.Sum(t => t.Net));
 
         // Dört göz ve ödeme sırası.
-        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/pay", new { reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await payer.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/pay", new { reasonCode = "HR" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await maker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/decision", new { approve = true, reasonCode = "HR" })).StatusCode);
         var approvals = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => checker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/decision", new { approve = true, reasonCode = "HR" })));
         Assert.Equal(1, approvals.Count(r => r.StatusCode == HttpStatusCode.NoContent));
         Assert.All(approvals.Where(r => r.StatusCode != HttpStatusCode.NoContent), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
 
-        var payments = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => maker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/pay", new { reasonCode = "HR" })));
+        // Görev ayrımı: oluşturan ve onaylayan ödeyemez (yetkileri olsa bile); yalnız üçüncü kişi öder.
+        var superAdmin = api.ClientFor(ApiFactory.SuperAdmin);
+        Assert.Equal(HttpStatusCode.Forbidden, (await checker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/pay", new { reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await maker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/pay", new { reasonCode = "HR" })).StatusCode);
+        Assert.Equal(1L, await HrApi.Scalar(api, $"SELECT count(*) FROM hr.payroll_runs WHERE id = '{runId}' AND paid_at IS NULL"));
+        Assert.NotNull(await HrApi.Exec(api, $"UPDATE hr.payroll_runs SET paid_at = now(), paid_by = decided_by WHERE id = '{runId}'"));
+        Assert.NotNull(await HrApi.Exec(api, $"UPDATE hr.payroll_runs SET paid_at = now(), paid_by = actor_id WHERE id = '{runId}'"));
+        Assert.NotNull(superAdmin);
+        var payments = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => payer.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/pay", new { reasonCode = "HR" })));
         Assert.Equal(1, payments.Count(r => r.StatusCode == HttpStatusCode.NoContent));
         Assert.All(payments.Where(r => r.StatusCode != HttpStatusCode.NoContent), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
         Assert.Equal(1L, await HrApi.Scalar(api, $"SELECT count(*) FROM hr.outbox_messages WHERE type LIKE '%PayrollPaidV1%' AND payload::text LIKE '%{runId}%'"));
@@ -287,7 +330,7 @@ public sealed class HrPayrollApiTests(ApiFactory api) : IClassFixture<ApiFactory
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await checker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{first}/decision", new { approve = false, reasonCode = "HR" })).StatusCode);
         Assert.Equal(0L, await HrApi.Scalar(api, $"SELECT count(*) FROM hr.payroll_deduction_links WHERE deduction_id = '{deduction}'"));
-        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{first}/pay", new { reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await (await HrApi.UserWith(api, HrPay.Payer)).PostAsJsonAsync($"/api/v1/hr/payroll/runs/{first}/pay", new { reasonCode = "HR" })).StatusCode);
 
         var second = Guid.NewGuid();
         Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/runs", new { requestId = second, year, month, reasonCode = "HR" })).StatusCode);

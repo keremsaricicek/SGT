@@ -32,11 +32,13 @@ public sealed class RequestAdvanceHandler(IEmployeeRepository employees, IPayrol
             return existing.IsSameAs(employee.Id, command.Amount, command.Installments, command.FirstYear, command.FirstMonth) ? existing.Id : HrErrors.DuplicateRequestMismatch;
         }
 
+        await advances.LockEmployee(command.TenantId, employee.Id, ct);
         var today = clock.LocalToday();
         var at = clock.UtcNow;
+        var outstanding = await advances.Outstanding(command.TenantId, employee.Id, null, ct);
         var contract = await employees.CurrentContract(command.TenantId, employee.Id, today, ct);
         var active = await rates.Active(command.TenantId, ct);
-        var advance = Advance.Open(command.RequestId, employee, contract, active, command.Amount, command.Installments, command.FirstYear, command.FirstMonth, today, command.Audit, at);
+        var advance = Advance.Open(command.RequestId, employee, contract, active, command.Amount, outstanding, command.Installments, command.FirstYear, command.FirstMonth, today, command.Audit, at);
         if (advance.IsFailure)
         {
             return advance.Error;
@@ -78,6 +80,7 @@ public sealed class DecideAdvanceHandler(IEmployeeRepository employees, IPayroll
                 return active;
             }
 
+            await advances.LockEmployee(command.TenantId, employee.Id, ct);
             var limit = await CheckLimit(command.TenantId, employee, advance, ct);
             if (limit.IsFailure)
             {
@@ -118,7 +121,7 @@ public sealed class DecideAdvanceHandler(IEmployeeRepository employees, IPayroll
             return HrErrors.NoContract;
         }
 
-        return Advance.LimitCheck(contract, active, advance.Amount);
+        return Advance.LimitCheck(contract, active, advance.Amount, await advances.Outstanding(tenantId, employee.Id, advance.Id, ct));
     }
 }
 

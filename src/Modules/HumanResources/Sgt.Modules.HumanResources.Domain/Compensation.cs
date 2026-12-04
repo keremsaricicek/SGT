@@ -33,7 +33,7 @@ public sealed class Advance : DecisionRecord
     public int FirstMonth { get; }
 
     public static Result<Advance> Open(
-        Guid id, Employee employee, EmploymentContract? contract, PayrollRates? rates, decimal amount, int installments, int firstYear, int firstMonth, DateOnly today,
+        Guid id, Employee employee, EmploymentContract? contract, PayrollRates? rates, decimal amount, decimal outstanding, int installments, int firstYear, int firstMonth, DateOnly today,
         AuditContext audit, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(employee);
@@ -60,17 +60,20 @@ public sealed class Advance : DecisionRecord
             return HrErrors.NoContract;
         }
 
-        return LimitCheck(contract, rates, amount) is { IsFailure: true } limit
+        return LimitCheck(contract, rates, amount, outstanding) is { IsFailure: true } limit
             ? limit.Error
             : new Advance(id, employee.TenantId, employee.Id, contract.Currency, amount, installments, firstYear, firstMonth, audit, at, FourEyesDecision.Request(audit.Actor), null);
     }
 
-    /// <summary>Tek avans tavanı: tutar ≤ aylık brüt × azami yüzde; para birimi sözleşmeyle aynı (talep ve onayda yeniden uygulanır).</summary>
-    public static Result LimitCheck(EmploymentContract contract, PayrollRates rates, decimal amount)
+    /// <summary>
+    /// Avans tavanı: (kalan bakiye + yeni tutar) ≤ aylık brüt × azami yüzde. Kalan bakiye = personelin bekleyen + onaylı avanslarının geri alınmamış kısmı
+    /// (birden çok avansla tavan aşılamaz). Talep ve onayda yeniden uygulanır.
+    /// </summary>
+    public static Result LimitCheck(EmploymentContract contract, PayrollRates rates, decimal amount, decimal outstanding)
     {
         ArgumentNullException.ThrowIfNull(contract);
         ArgumentNullException.ThrowIfNull(rates);
-        return amount > MoneyRules.Round(contract.MonthlyGross * rates.MaxAdvancePercent / 100m) ? HrErrors.AdvanceLimitExceeded : Result.Success();
+        return outstanding < 0 || outstanding + amount > MoneyRules.Round(contract.MonthlyGross * rates.MaxAdvancePercent / 100m) ? HrErrors.AdvanceLimitExceeded : Result.Success();
     }
 
     public static Advance Restore(

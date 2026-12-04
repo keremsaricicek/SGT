@@ -200,7 +200,10 @@ public sealed class PayrollTests
         Assert.Equal(inputs.Rates.Id, run.Rates.Id);
         Assert.Equal(HrErrors.PayrollNotApproved, run.MarkPaid(T.Audit(), T.Now).Error);
         Assert.Equal(FourEyesDecision.SameUser, run.Decide(true, T.Audit(creator), T.Now).Error);
-        Assert.True(run.Decide(true, T.Audit(), T.Now).IsSuccess);
+        var approver = UserId.New();
+        Assert.True(run.Decide(true, T.Audit(approver), T.Now).IsSuccess);
+        Assert.Equal(HrErrors.PayerNotSeparate, run.MarkPaid(T.Audit(creator), T.Now).Error);
+        Assert.Equal(HrErrors.PayerNotSeparate, run.MarkPaid(T.Audit(approver), T.Now).Error);
         Assert.True(run.MarkPaid(T.Audit(), T.Now).IsSuccess);
         Assert.Equal(HrErrors.PayrollAlreadyPaid, run.MarkPaid(T.Audit(), T.Now).Error);
         var total = Assert.Single(run.TotalsByCurrency());
@@ -241,12 +244,15 @@ public sealed class PayrollTests
         var contract = EmploymentContract.Create(Guid.NewGuid(), employee, "Krupiye", "Oyun", ContractKind.Permanent, new DateOnly(2026, 1, 1), null, "TRY", 10_000m, T.Audit(), T.Now).Value;
         var rates = Rates(maxAdvance: 50m);
 
-        Assert.True(Advance.Open(Guid.NewGuid(), employee, contract, rates, 5_000m, 5, 2026, 12, T.Today, T.Audit(), T.Now).IsSuccess);
-        Assert.Equal(HrErrors.AdvanceLimitExceeded, Advance.Open(Guid.NewGuid(), employee, contract, rates, 5_000.01m, 5, 2026, 12, T.Today, T.Audit(), T.Now).Error);
-        Assert.Equal(HrErrors.RatesNotConfigured, Advance.Open(Guid.NewGuid(), employee, contract, null, 100m, 5, 2026, 12, T.Today, T.Audit(), T.Now).Error);
-        Assert.Equal(HrErrors.NoContract, Advance.Open(Guid.NewGuid(), employee, null, rates, 100m, 5, 2026, 12, T.Today, T.Audit(), T.Now).Error);
-        Assert.Equal(HrErrors.InvalidAdvance, Advance.Open(Guid.NewGuid(), employee, contract, rates, 100m, 25, 2026, 12, T.Today, T.Audit(), T.Now).Error);
-        Assert.Equal(HrErrors.InvalidAdvance, Advance.Open(Guid.NewGuid(), employee, contract, rates, 100m, 2, 2026, 10, T.Today, T.Audit(), T.Now).Error);
-        Assert.Equal(HrErrors.InvalidAdvance, Advance.Open(Guid.NewGuid(), employee, contract, rates, 100.005m, 2, 2026, 12, T.Today, T.Audit(), T.Now).Error);
+        Assert.True(Advance.Open(Guid.NewGuid(), employee, contract, rates, 5_000m, 0m, 5, 2026, 12, T.Today, T.Audit(), T.Now).IsSuccess);
+        Assert.Equal(HrErrors.AdvanceLimitExceeded, Advance.Open(Guid.NewGuid(), employee, contract, rates, 5_000.01m, 0m, 5, 2026, 12, T.Today, T.Audit(), T.Now).Error);
+        // Birden çok avansla tavan aşılamaz: kalan bakiye yeni tutarla toplanır.
+        Assert.Equal(HrErrors.AdvanceLimitExceeded, Advance.Open(Guid.NewGuid(), employee, contract, rates, 1_000m, 4_500m, 5, 2026, 12, T.Today, T.Audit(), T.Now).Error);
+        Assert.True(Advance.Open(Guid.NewGuid(), employee, contract, rates, 500m, 4_500m, 5, 2026, 12, T.Today, T.Audit(), T.Now).IsSuccess);
+        Assert.Equal(HrErrors.RatesNotConfigured, Advance.Open(Guid.NewGuid(), employee, contract, null, 100m, 0m, 5, 2026, 12, T.Today, T.Audit(), T.Now).Error);
+        Assert.Equal(HrErrors.NoContract, Advance.Open(Guid.NewGuid(), employee, null, rates, 100m, 0m, 5, 2026, 12, T.Today, T.Audit(), T.Now).Error);
+        Assert.Equal(HrErrors.InvalidAdvance, Advance.Open(Guid.NewGuid(), employee, contract, rates, 100m, 0m, 25, 2026, 12, T.Today, T.Audit(), T.Now).Error);
+        Assert.Equal(HrErrors.InvalidAdvance, Advance.Open(Guid.NewGuid(), employee, contract, rates, 100m, 0m, 2, 2026, 10, T.Today, T.Audit(), T.Now).Error);
+        Assert.Equal(HrErrors.InvalidAdvance, Advance.Open(Guid.NewGuid(), employee, contract, rates, 100.005m, 0m, 2, 2026, 12, T.Today, T.Audit(), T.Now).Error);
     }
 }
