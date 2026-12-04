@@ -83,6 +83,9 @@ public static class ReportingEndpoints
         ("player-value", "report.player:view"),
         ("host", "report.host:view"),
         ("reconciliation", "report.reconciliation:view"),
+        ("fnb", "report.fnb:view"),
+        ("accounting", "report.accounting:view"),
+        ("hr", "report.hr:view"),
     ];
 
     private static void MapReports(RouteGroupBuilder api)

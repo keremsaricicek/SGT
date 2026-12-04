@@ -34,3 +34,18 @@ internal sealed class CageReconciliationSource(IDailyCageQuery cage) : IReconcil
     public async Task<IReadOnlyList<ReconciliationFigure>?> Figures(TenantId tenantId, BusinessDay day, CancellationToken ct) =>
         (await cage.For(tenantId, day, ct)).Currencies.Select(c => new ReconciliationFigure(c.Currency, c.ChipSales - c.ChipRedemptions)).ToList();
 }
+
+internal sealed class UnavailableFbReportSource : IFbReportSource
+{
+    public Task<IReadOnlyList<FbReportRow>?> Rows(TenantId tenantId, ReportRange range, CancellationToken ct) => Task.FromResult<IReadOnlyList<FbReportRow>?>(null);
+}
+
+internal sealed class UnavailableAccountingReportSource : IAccountingReportSource
+{
+    public Task<IReadOnlyList<AccountingReportRow>?> Rows(TenantId tenantId, ReportRange range, CancellationToken ct) => Task.FromResult<IReadOnlyList<AccountingReportRow>?>(null);
+}
+
+internal sealed class UnavailableHrReportSource : IHrReportSource
+{
+    public Task<IReadOnlyList<HrReportRow>?> Rows(TenantId tenantId, ReportRange range, CancellationToken ct) => Task.FromResult<IReadOnlyList<HrReportRow>?>(null);
+}

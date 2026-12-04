@@ -41,3 +41,27 @@ public interface IReconciliationSource
 
     Task<IReadOnlyList<ReconciliationFigure>?> Figures(TenantId tenantId, BusinessDay day, CancellationToken ct);
 }
+
+/// <summary>F&B satış/stok satırı (Spec 046 KK1): ürün bazında; stok değeri dönem sonu.</summary>
+public sealed record FbReportRow(string Product, string Currency, decimal Quantity, decimal SalesAmount, decimal CompCost, decimal StockValue);
+
+/// <summary>Muhasebe özet satırı (Spec 046 KK2): bölüm (Mizan/Gelir/Departman), kalem ve tutarlar.</summary>
+public sealed record AccountingReportRow(string Section, string Item, string Currency, decimal Debit, decimal Credit, decimal Balance);
+
+/// <summary>İK özet satırı (Spec 046 KK3): departman toplamları; kişi bilgisi içermez.</summary>
+public sealed record HrReportRow(string Department, int Headcount, int AttendanceDays, decimal OvertimeHours, string Currency, decimal PayrollTotal);
+
+public interface IFbReportSource
+{
+    Task<IReadOnlyList<FbReportRow>?> Rows(TenantId tenantId, ReportRange range, CancellationToken ct);
+}
+
+public interface IAccountingReportSource
+{
+    Task<IReadOnlyList<AccountingReportRow>?> Rows(TenantId tenantId, ReportRange range, CancellationToken ct);
+}
+
+public interface IHrReportSource
+{
+    Task<IReadOnlyList<HrReportRow>?> Rows(TenantId tenantId, ReportRange range, CancellationToken ct);
+}

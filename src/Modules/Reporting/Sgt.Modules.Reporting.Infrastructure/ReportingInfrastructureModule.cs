@@ -47,6 +47,9 @@ public static class ReportingInfrastructureModule
     {
         services.AddScoped<IPlayerValueSource, UnavailablePlayerValueSource>();
         services.AddScoped<IHostActivitySource, UnavailableHostActivitySource>();
+        services.AddScoped<IFbReportSource, UnavailableFbReportSource>();
+        services.AddScoped<IAccountingReportSource, UnavailableAccountingReportSource>();
+        services.AddScoped<IHrReportSource, UnavailableHrReportSource>();
         services.AddScoped<IReconciliationSource, CageReconciliationSource>();
         foreach (var area in new[] { ReconciliationArea.Drop, ReconciliationArea.Accounting, ReconciliationArea.FoodBeverage, ReconciliationArea.Folio })
         {
@@ -60,6 +63,9 @@ public static class ReportingInfrastructureModule
         services.AddScoped<IReportDefinition, PlayerValueReport>();
         services.AddScoped<IReportDefinition, HostReport>();
         services.AddScoped<IReportDefinition, ReconciliationReport>();
+        services.AddScoped<IReportDefinition, FbReport>();
+        services.AddScoped<IReportDefinition, AccountingSummaryReport>();
+        services.AddScoped<IReportDefinition, HrSummaryReport>();
         services.AddScoped<ReportCatalog>();
         services.AddScoped<ReportRunner>();
         services.AddScoped<IQueryHandler<RunReportQuery, Result<ReportPage>>, RunReportHandler>();
