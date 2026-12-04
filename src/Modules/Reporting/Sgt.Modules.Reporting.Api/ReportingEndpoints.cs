@@ -6,6 +6,7 @@ using Sgt.BuildingBlocks.Web;
 using Sgt.Modules.Reporting.Application.Daily;
 using Sgt.Modules.Reporting.Application.Live;
 using Sgt.Modules.Reporting.Application.Panel;
+using Sgt.Modules.Reporting.Application.Reports;
 using Sgt.Modules.Reporting.Application.Targets;
 using Sgt.Modules.Reporting.Domain;
 
@@ -42,6 +43,8 @@ public static class ReportingEndpoints
             .Produces<ManagementPanel>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
+        MapReports(api);
+
         var targets = api.MapGroup("/targets");
 
         targets.MapGet("/proposals", async (string? status, string? cursor, int? limit, IRequestContext request, IQueryHandler<ListTargetProposalsQuery, TargetProposalPage> handler, CancellationToken ct) =>
@@ -68,6 +71,31 @@ public static class ReportingEndpoints
             .ProducesNoContentCommand();
 
         return app;
+    }
+
+    /// <summary>Rapor kodu başına sabit uç nokta: yetki kodu rapora bağlıdır (Spec 045 KK8).</summary>
+    public static readonly IReadOnlyList<(string Code, string Permission)> ReportRoutes =
+    [
+        ("cage", "report.cage:view"),
+        ("drop-hold", "report.cage:view"),
+        ("table-performance", "report.live:view"),
+        ("slot-performance", "report.slot:view"),
+        ("player-value", "report.player:view"),
+        ("host", "report.host:view"),
+        ("reconciliation", "report.reconciliation:view"),
+    ];
+
+    private static void MapReports(RouteGroupBuilder api)
+    {
+        foreach (var (code, permission) in ReportRoutes)
+        {
+            api.MapGet($"/{code}", async (DateOnly? from, DateOnly? to, int? page, int? pageSize, IRequestContext request, IQueryHandler<RunReportQuery, Result<ReportPage>> handler, CancellationToken ct) =>
+                (await handler.Handle(new RunReportQuery(request.TenantId, code, from, to, page ?? 1, pageSize ?? 100), ct)).ToHttp(Results.Ok))
+                .RequirePermission(permission)
+                .WithName($"Report_{code.Replace('-', '_')}")
+                .Produces<ReportPage>(StatusCodes.Status200OK)
+                .ProducesQueryProblems();
+        }
     }
 
     private static async Task<IResult> WithReason(string? reason, IRequestContext request, Func<AuditContext, Task<IResult>> action)

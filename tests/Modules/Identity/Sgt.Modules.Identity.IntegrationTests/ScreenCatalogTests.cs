@@ -15,7 +15,7 @@ public sealed class ScreenCatalogTests
     [Fact]
     public void Catalog_has_the_38_listed_screens_with_unique_codes()
     {
-        Assert.Equal(96, Catalog.All.Count);
+        Assert.Equal(98, Catalog.All.Count);
         Assert.Equal(Catalog.All.Count, Catalog.All.Select(s => s.Code).Distinct().Count());
     }
 

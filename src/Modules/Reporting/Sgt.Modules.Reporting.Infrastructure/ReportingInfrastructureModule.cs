@@ -7,6 +7,7 @@ using Sgt.Modules.Reporting.Application.Daily;
 using Sgt.Modules.Reporting.Application.Live;
 using Sgt.Modules.Reporting.Application.Panel;
 using Sgt.Modules.Reporting.Application.Ports;
+using Sgt.Modules.Reporting.Application.Reports;
 using Sgt.Modules.Reporting.Application.Targets;
 using Sgt.Modules.Reporting.Contracts;
 using Sgt.Modules.Reporting.Infrastructure.Persistence;
@@ -38,7 +39,30 @@ public static class ReportingInfrastructureModule
         services.AddScoped<ICommandHandler<ProposeTargetCommand, Guid>, ProposeTargetHandler>();
         services.AddScoped<ICommandHandler<DecideTargetCommand>, DecideTargetHandler>();
         services.AddScoped<IQueryHandler<ListTargetProposalsQuery, TargetProposalPage>, ListTargetProposalsHandler>();
+        services.AddReportDefinitions();
         return services;
+    }
+
+    private static void AddReportDefinitions(this IServiceCollection services)
+    {
+        services.AddScoped<IPlayerValueSource, UnavailablePlayerValueSource>();
+        services.AddScoped<IHostActivitySource, UnavailableHostActivitySource>();
+        services.AddScoped<IReconciliationSource, CageReconciliationSource>();
+        foreach (var area in new[] { ReconciliationArea.Drop, ReconciliationArea.Accounting, ReconciliationArea.FoodBeverage, ReconciliationArea.Folio })
+        {
+            services.AddScoped<IReconciliationSource>(_ => new UnavailableReconciliationSource(area));
+        }
+
+        services.AddScoped<IReportDefinition, CageReport>();
+        services.AddScoped<IReportDefinition, DropHoldReport>();
+        services.AddScoped<IReportDefinition, TablePerformanceReport>();
+        services.AddScoped<IReportDefinition, SlotPerformanceReport>();
+        services.AddScoped<IReportDefinition, PlayerValueReport>();
+        services.AddScoped<IReportDefinition, HostReport>();
+        services.AddScoped<IReportDefinition, ReconciliationReport>();
+        services.AddScoped<ReportCatalog>();
+        services.AddScoped<ReportRunner>();
+        services.AddScoped<IQueryHandler<RunReportQuery, Result<ReportPage>>, RunReportHandler>();
     }
 
     public static Task MigrateReportingDatabase(this IServiceProvider services, CancellationToken ct)

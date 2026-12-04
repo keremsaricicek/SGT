@@ -130,5 +130,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("report.cage", Product.SPlus, []),
         new("report.player", Product.SPlus, []),
         new("report.official", Product.SPlus, []),
+        new("report.host", Product.SPlus, []),
+        new("report.reconciliation", Product.SPlus, []),
     ];
 }

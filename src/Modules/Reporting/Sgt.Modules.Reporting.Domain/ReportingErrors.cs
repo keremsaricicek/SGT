@@ -13,4 +13,6 @@ public static class ReportingErrors
     public static readonly Error PendingProposalExists = new("Reporting.PendingProposalExists", "Aynı dönem, tür ve para birimi için karar bekleyen bir öneri var.", ErrorKind.Conflict);
     public static readonly Error DateOutOfRange = new("Reporting.DateOutOfRange", "Tarih bugünden ileri veya 92 günden eski olamaz.");
     public static readonly Error InvalidPage = new("Reporting.InvalidPage", "Sayfa ve sayfa boyutu geçersiz (sayfa ≥ 1, boyut 1–100).");
+    public static readonly Error InvalidRange = new("Reporting.InvalidRange", "Tarih aralığı zorunludur: başlangıç ≤ bitiş, bitiş bugünden ileri değil, en çok 93 gün.");
+    public static readonly Error ReportNotFound = new("Reporting.ReportNotFound", "Rapor bulunamadı.", ErrorKind.NotFound);
 }
