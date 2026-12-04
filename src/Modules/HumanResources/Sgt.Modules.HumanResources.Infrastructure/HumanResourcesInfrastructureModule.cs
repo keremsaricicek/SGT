@@ -4,10 +4,15 @@ using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.HumanResources.Application;
 using Sgt.Modules.HumanResources.Application.Credentials;
+using Sgt.Modules.HumanResources.Application.Attendance;
 using Sgt.Modules.HumanResources.Application.Documents;
 using Sgt.Modules.HumanResources.Application.Employees;
+using Sgt.Modules.HumanResources.Application.Leave;
 using Sgt.Modules.HumanResources.Application.Ports;
+using Sgt.Modules.HumanResources.Application.Scheduling;
 using Sgt.Modules.HumanResources.Contracts;
+using Sgt.Modules.HumanResources.Domain;
+using Sgt.Modules.HumanResources.Infrastructure.Devices;
 using Sgt.Modules.HumanResources.Infrastructure.Persistence;
 
 namespace Sgt.Modules.HumanResources.Infrastructure;
@@ -15,7 +20,7 @@ namespace Sgt.Modules.HumanResources.Infrastructure;
 /// <summary>İK kayıtları. Host, <see cref="IPersonalDataProtector"/> kaydını ayrıca yapar (ADR-0005).</summary>
 public static class HumanResourcesInfrastructureModule
 {
-    public static IServiceCollection AddHumanResourcesModule(this IServiceCollection services, string connectionString, string? documentRoot, bool allowTemporaryDocumentRoot = false)
+    public static IServiceCollection AddHumanResourcesModule(this IServiceCollection services, string connectionString, string? documentRoot, bool allowTemporaryDocumentRoot = false, bool simulatedCardReader = false)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddDbContext<HrDbContext>(o => o
@@ -46,6 +51,39 @@ public static class HumanResourcesInfrastructureModule
         services.AddScoped<ICommandHandler<DownloadEmployeeDocumentCommand, EmployeeDocumentFile>, DownloadEmployeeDocumentHandler>();
         services.AddScoped<ICommandHandler<ArchiveEmployeeDocumentCommand>, ArchiveEmployeeDocumentHandler>();
         services.AddScoped<IQueryHandler<ListEmployeeDocumentsQuery, Result<IReadOnlyList<EmployeeDocumentView>>>, ListEmployeeDocumentsHandler>();
+
+        services.AddScoped<IShiftRepository, ShiftRepository>();
+        services.AddScoped<IStaffCardRepository, StaffCardRepository>();
+        services.AddScoped<IAttendanceRepository, AttendanceRepository>();
+        services.AddScoped<ILeaveRepository, LeaveRepository>();
+        services.AddScoped<IOvertimeRepository, OvertimeRepository>();
+        if (simulatedCardReader)
+        {
+            var reader = new SimulatedStaffCardReader();
+            services.AddSingleton(reader);
+            services.AddSingleton<IStaffCardReader>(reader);
+        }
+        else
+        {
+            services.AddSingleton<IStaffCardReader, UnconfiguredStaffCardReader>();
+        }
+
+        services.AddScoped<CardResolver>();
+        services.AddScoped<AttendanceRecorder>();
+        services.AddScoped<ICommandHandler<PlanShiftCommand, Guid>, PlanShiftHandler>();
+        services.AddScoped<ICommandHandler<CancelShiftCommand>, CancelShiftHandler>();
+        services.AddScoped<IQueryHandler<ListShiftsQuery, Result<Page<ShiftView>>>, ListShiftsHandler>();
+        services.AddScoped<ICommandHandler<AssignStaffCardCommand, Guid>, AssignStaffCardHandler>();
+        services.AddScoped<ICommandHandler<CancelStaffCardCommand>, CancelStaffCardHandler>();
+        services.AddScoped<ICommandHandler<ClockByCardCommand, AttendanceResult>, ClockByCardHandler>();
+        services.AddScoped<ICommandHandler<CorrectAttendanceCommand, AttendanceResult>, CorrectAttendanceHandler>();
+        services.AddScoped<IQueryHandler<ListAttendanceQuery, Result<Page<AttendanceView>>>, ListAttendanceHandler>();
+        services.AddScoped<ICommandHandler<RequestLeaveCommand, Guid>, RequestLeaveHandler>();
+        services.AddScoped<ICommandHandler<DecideLeaveCommand>, DecideLeaveHandler>();
+        services.AddScoped<IQueryHandler<ListLeavesQuery, Result<Page<LeaveView>>>, ListLeavesHandler>();
+        services.AddScoped<ICommandHandler<RequestOvertimeCommand, Guid>, RequestOvertimeHandler>();
+        services.AddScoped<ICommandHandler<DecideOvertimeCommand>, DecideOvertimeHandler>();
+        services.AddScoped<IQueryHandler<ListOvertimeQuery, Result<Page<OvertimeView>>>, ListOvertimeHandler>();
 
         services.AddScoped<ICommandHandler<RecordCredentialCommand, Guid>, RecordCredentialHandler>();
         services.AddScoped<IQueryHandler<ListCredentialsQuery, Result<IReadOnlyList<CredentialView>>>, ListCredentialsHandler>();

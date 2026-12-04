@@ -16,6 +16,7 @@ public static partial class HumanResourcesEndpoints
         ArgumentNullException.ThrowIfNull(app);
         var api = app.MapGroup("/api/v1/hr").RequireAuthorization(SgtClaims.Policy).WithTags("HumanResources");
         MapStaff(api);
+        MapWorkforce(api);
         return app;
     }
 }

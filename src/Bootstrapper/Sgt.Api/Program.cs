@@ -106,7 +106,8 @@ builder.Services.AddAccountingModule(connectionString, builder.Configuration["Se
 // İK belge kökü de zorunlu yapılandırmadır (CasinoPlayer kalıbı); yalnız geliştirmede ve yalnız-migration çalışmasında geçici dizin.
 builder.Services.AddHumanResourcesModule(
     connectionString, builder.Configuration["HumanResources:DocumentRoot"],
-    allowTemporaryDocumentRoot: builder.Environment.IsDevelopment() || args.Contains("--migrate", StringComparer.Ordinal));
+    allowTemporaryDocumentRoot: builder.Environment.IsDevelopment() || args.Contains("--migrate", StringComparer.Ordinal),
+    simulatedCardReader: builder.Configuration.GetValue<bool>("HumanResources:SimulatedCardReader"));
 
 // Kişisel veri anahtarları secret manager'dan gelir (ADR-0005).
 builder.Services.AddSingleton<IPersonalDataProtector>(_ => AesGcmPersonalDataProtector.FromBase64(

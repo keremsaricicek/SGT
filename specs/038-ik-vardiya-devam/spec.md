@@ -13,4 +13,4 @@ Ekranlar: hr.shifts, hr.attendance, hr.leave, hr.overtime
 - KK6: İzin/rapor (`hr.leave:request|approve`): tür Annual, Sick, Unpaid, Other; tarih aralığı çakışmaz; dört göz: onaylayan talep edenden farklı.
   Onayda çakışma yeniden doğrulanır. Rapor/izin bilgisinde sağlık verisi yazılmaz (serbest metin uyarısı).
 - KK7: Fazla mesai (`hr.overtime:request|approve`): gün + dakika (1–720); dört göz; onaylı mesai bordroya girer (Spec 039).
-- KK8: Listeler imleçli; her adım denetime düşer (`WorkforceChangedV1`).
+- KK8: Listeler imleçli; her adım denetime düşer (`StaffChangedV1`).

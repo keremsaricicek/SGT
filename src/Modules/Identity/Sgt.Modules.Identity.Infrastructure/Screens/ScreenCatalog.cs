@@ -111,6 +111,10 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("hr.documents", Product.SPlus, ["upload", "download", "archive"]),
         new("hr.credentials", Product.SPlus, ["record"]),
         new("hr.credential_alerts", Product.SPlus, ["run"]),
+        new("hr.shifts", Product.SPlus, ["plan"]),
+        new("hr.attendance", Product.SPlus, ["clock", "correct"]),
+        new("hr.leave", Product.SPlus, ["request", "approve"]),
+        new("hr.overtime", Product.SPlus, ["request", "approve"]),
 
         // Raporlar
         new("report.daily", Product.SPlus, []),

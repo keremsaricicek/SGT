@@ -31,4 +31,23 @@ public static class HrErrors
 
     public static readonly Error InvalidCredential = new("Hr.InvalidCredential", "Süreli belge geçersiz (tür, etiket, bitiş tarihi zorunlu).");
     public static readonly Error InvalidThresholds = new("Hr.InvalidThresholds", "Uyarı eşikleri 0–365 gün arasında en çok 5 değer olmalıdır.");
+
+    public static readonly Error InvalidShift = new("Hr.InvalidShift", "Vardiya süresi 15 dakika ile 16 saat arasında olmalı; alan etiketi zorunludur.");
+    public static readonly Error ShiftOverlap = new("Hr.ShiftOverlap", "Personelin bu saatlerde çakışan vardiyası var.", ErrorKind.Conflict);
+    public static readonly Error ShiftNotFound = new("Hr.ShiftNotFound", "Vardiya bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error ShiftCancelled = new("Hr.ShiftCancelled", "Vardiya zaten iptal edilmiş.", ErrorKind.Conflict);
+    public static readonly Error InvalidCardNumber = new("Hr.InvalidCardNumber", "Kart numarası 4-20 harf/rakam olmalıdır.");
+    public static readonly Error CardInUse = new("Hr.CardInUse", "Bu kart numarası başka bir personele ait.", ErrorKind.Conflict);
+    public static readonly Error CardNotRecognized = new("Hr.CardNotRecognized", "Kart tanınmadı veya iptal edilmiş.", ErrorKind.NotFound);
+    public static readonly Error NoCardInput = new("Hr.NoCardInput", "Kart numarası verilmedi ve okuyucudan okunamadı.");
+    public static readonly Error InvalidDirection = new("Hr.InvalidDirection", "Giriş/çıkış sırası bozulur: içerideyken tekrar giriş veya dışarıdayken çıkış yazılamaz.", ErrorKind.Conflict);
+    public static readonly Error AttendanceInPast = new("Hr.AttendanceInPast", "Kayıt zamanı personelin son kaydından önce olamaz ve gelecekte olamaz.");
+    public static readonly Error AttendanceNotFound = new("Hr.AttendanceNotFound", "Devam kaydı bulunamadı.", ErrorKind.NotFound);
+
+    public static readonly Error InvalidLeave = new("Hr.InvalidLeave", "İzin türü ve tarih aralığı geçersiz (başlangıç bitişten sonra olamaz, en çok 366 gün).");
+    public static readonly Error LeaveOverlap = new("Hr.LeaveOverlap", "Personelin bu tarihlerde bekleyen veya onaylı izni var.", ErrorKind.Conflict);
+    public static readonly Error LeaveNotFound = new("Hr.LeaveNotFound", "İzin talebi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error InvalidOvertime = new("Hr.InvalidOvertime", "Fazla mesai 1-720 dakika olmalı ve gelecekte olamaz.");
+    public static readonly Error OvertimeExists = new("Hr.OvertimeExists", "Bu gün için bekleyen veya onaylı fazla mesai var.", ErrorKind.Conflict);
+    public static readonly Error OvertimeNotFound = new("Hr.OvertimeNotFound", "Fazla mesai talebi bulunamadı.", ErrorKind.NotFound);
 }
