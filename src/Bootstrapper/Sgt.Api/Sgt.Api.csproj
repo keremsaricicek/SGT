@@ -24,6 +24,8 @@
     <ProjectReference Include="..\Sgt.DemoData\Sgt.DemoData.csproj" />
     <ProjectReference Include="..\..\Modules\Accounting\Sgt.Modules.Accounting.Api\Sgt.Modules.Accounting.Api.csproj" />
     <ProjectReference Include="..\..\Modules\Accounting\Sgt.Modules.Accounting.Infrastructure\Sgt.Modules.Accounting.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\HumanResources\Sgt.Modules.HumanResources.Api\Sgt.Modules.HumanResources.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\HumanResources\Sgt.Modules.HumanResources.Infrastructure\Sgt.Modules.HumanResources.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

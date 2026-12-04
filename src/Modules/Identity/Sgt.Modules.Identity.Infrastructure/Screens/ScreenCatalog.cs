@@ -105,6 +105,13 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("accounting.balance_sheet", Product.SPlus, []),
         new("accounting.income_statement", Product.SPlus, []),
 
+        // İK (Spec 037-040; lisans anahtarı S Plus)
+        new("hr.employees", Product.SPlus, ["create", "edit", "terminate", "link_player", "assign_card"]),
+        new("hr.contracts", Product.SPlus, ["define"]),
+        new("hr.documents", Product.SPlus, ["upload", "download", "archive"]),
+        new("hr.credentials", Product.SPlus, ["record"]),
+        new("hr.credential_alerts", Product.SPlus, ["run"]),
+
         // Raporlar
         new("report.daily", Product.SPlus, []),
         new("report.live_floor", Product.SPlus, []),

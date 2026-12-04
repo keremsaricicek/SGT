@@ -278,5 +278,11 @@ internal static class ModuleCatalog
             typeof(Sgt.Modules.Accounting.Application.AssemblyMarker).Assembly,
             typeof(Sgt.Modules.Accounting.Infrastructure.AssemblyMarker).Assembly,
             typeof(Sgt.Modules.Accounting.Api.AssemblyMarker).Assembly),
+        new("HumanResources",
+            typeof(Sgt.Modules.HumanResources.Contracts.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.HumanResources.Domain.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.HumanResources.Application.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.HumanResources.Infrastructure.AssemblyMarker).Assembly,
+            typeof(Sgt.Modules.HumanResources.Api.AssemblyMarker).Assembly),
     ];
 }

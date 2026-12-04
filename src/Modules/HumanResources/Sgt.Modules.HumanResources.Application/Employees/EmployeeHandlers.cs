@@ -1,0 +1,175 @@
+using Sgt.BuildingBlocks;
+using Sgt.Modules.HumanResources.Application.Ports;
+using Sgt.Modules.HumanResources.Domain;
+
+namespace Sgt.Modules.HumanResources.Application.Employees;
+
+public sealed record ContractData(string Position, string Department, ContractKind Kind, DateOnly? StartDate, DateOnly? EndDate, string Currency, decimal MonthlyGross);
+
+/// <summary>RequestId istemcinin idempotency anahtarı ve personel kimliğidir.</summary>
+public sealed record HireEmployeeCommand(TenantId TenantId, Guid RequestId, EmployeeDetails Details, DateOnly HireDate, ContractData Contract, AuditContext Audit);
+
+public sealed record EmployeeHired(Guid EmployeeId, string EmployeeNumber);
+
+/// <summary>Personel kaydı + ilk sözleşme (Spec 037 KK1–KK3, KK5). Tekrar istek aynı sonucu döner.</summary>
+public sealed class HireEmployeeHandler(IEmployeeRepository employees, IHiringGuard guard, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock)
+    : ICommandHandler<HireEmployeeCommand, EmployeeHired>
+{
+    public async Task<Result<EmployeeHired>> Handle(HireEmployeeCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var today = clock.LocalToday();
+        var normalized = command.Details.Normalize(today);
+        if (normalized.IsFailure)
+        {
+            return normalized.Error;
+        }
+
+        var id = new EmployeeId(command.RequestId);
+        var contractData = command.Contract;
+        var existing = await employees.Get(command.TenantId, id, ct);
+        if (existing is not null)
+        {
+            var first = await employees.FirstContract(command.TenantId, id, ct);
+            return existing.Details == normalized.Value && existing.HireDate == command.HireDate && first is not null
+                && first.IsSameAs(contractData.Position, contractData.Department, contractData.Kind, contractData.StartDate ?? command.HireDate, contractData.EndDate, contractData.Currency, contractData.MonthlyGross)
+                ? new EmployeeHired(existing.Id.Value, existing.Number.Value)
+                : HrErrors.DuplicateRequestMismatch;
+        }
+
+        var details = normalized.Value;
+        if (await employees.DocumentInUse(command.TenantId, details.DocumentType, details.DocumentNumber, null, ct))
+        {
+            return HrErrors.DocumentInUse;
+        }
+
+        var allowed = await guard.CanHire(command.TenantId, details.DocumentType, details.DocumentNumber, ct);
+        if (allowed.IsFailure)
+        {
+            return allowed.Error;
+        }
+
+        var at = clock.UtcNow;
+        var number = EmployeeNumber.FromSequence(await employees.NextSequence(command.TenantId, ct));
+        var hired = Employee.Hire(id, command.TenantId, number, details, command.HireDate, today, command.Audit, at);
+        if (hired.IsFailure)
+        {
+            return hired.Error;
+        }
+
+        var contract = EmploymentContract.Create(
+            Guid.NewGuid(), hired.Value, contractData.Position, contractData.Department, contractData.Kind, contractData.StartDate ?? command.HireDate,
+            contractData.EndDate, contractData.Currency, contractData.MonthlyGross, command.Audit, at);
+        if (contract.IsFailure)
+        {
+            return contract.Error;
+        }
+
+        employees.Add(hired.Value);
+        employees.AddContract(contract.Value);
+        outbox.Add(Staff.Changed(hired.Value, command.Audit, at, hired.Value.Id.Value, "EmployeeHired"));
+        await unitOfWork.Commit(ct);
+        return new EmployeeHired(hired.Value.Id.Value, number.Value);
+    }
+}
+
+public sealed record UpdateEmployeeCommand(TenantId TenantId, EmployeeId EmployeeId, EmployeeDetails Details, AuditContext Audit);
+
+public sealed class UpdateEmployeeHandler(IEmployeeRepository employees, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock)
+    : ICommandHandler<UpdateEmployeeCommand>
+{
+    public async Task<Result> Handle(UpdateEmployeeCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var employee = await employees.Get(command.TenantId, command.EmployeeId, ct);
+        if (employee is null)
+        {
+            return HrErrors.EmployeeNotFound;
+        }
+
+        var normalized = command.Details.Normalize(clock.LocalToday());
+        if (normalized.IsFailure)
+        {
+            return normalized.Error;
+        }
+
+        if (await employees.DocumentInUse(command.TenantId, normalized.Value.DocumentType, normalized.Value.DocumentNumber, employee.Id, ct))
+        {
+            return HrErrors.DocumentInUse;
+        }
+
+        var updated = employee.UpdateDetails(normalized.Value);
+        if (updated.IsFailure)
+        {
+            return updated;
+        }
+
+        employees.Save(employee);
+        outbox.Add(Staff.Changed(employee, command.Audit, clock.UtcNow, employee.Id.Value, "EmployeeUpdated"));
+        await unitOfWork.Commit(ct);
+        return Result.Success();
+    }
+}
+
+public sealed record TerminateEmployeeCommand(TenantId TenantId, EmployeeId EmployeeId, DateOnly Date, AuditContext Audit);
+
+public sealed class TerminateEmployeeHandler(IEmployeeRepository employees, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock)
+    : ICommandHandler<TerminateEmployeeCommand>
+{
+    public async Task<Result> Handle(TerminateEmployeeCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var employee = await employees.Get(command.TenantId, command.EmployeeId, ct);
+        if (employee is null)
+        {
+            return HrErrors.EmployeeNotFound;
+        }
+
+        var result = employee.Terminate(command.Date);
+        if (result.IsFailure)
+        {
+            return result;
+        }
+
+        employees.Save(employee);
+        outbox.Add(Staff.Changed(employee, command.Audit, clock.UtcNow, employee.Id.Value, "EmployeeTerminated", command.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)));
+        await unitOfWork.Commit(ct);
+        return Result.Success();
+    }
+}
+
+/// <summary>RequestId sözleşme kimliğidir (idempotency).</summary>
+public sealed record DefineContractCommand(TenantId TenantId, Guid RequestId, EmployeeId EmployeeId, ContractData Contract, AuditContext Audit);
+
+public sealed class DefineContractHandler(IEmployeeRepository employees, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock)
+    : ICommandHandler<DefineContractCommand, Guid>
+{
+    public async Task<Result<Guid>> Handle(DefineContractCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var employee = await employees.Get(command.TenantId, command.EmployeeId, ct);
+        if (employee is null)
+        {
+            return HrErrors.EmployeeNotFound;
+        }
+
+        var c = command.Contract;
+        var start = c.StartDate ?? clock.LocalToday();
+        var history = await employees.Contracts(command.TenantId, employee.Id, 200, ct);
+        if (history.FirstOrDefault(h => h.Id == command.RequestId) is { } same)
+        {
+            return same.IsSameAs(c.Position, c.Department, c.Kind, start, c.EndDate, c.Currency, c.MonthlyGross) ? same.Id : HrErrors.DuplicateRequestMismatch;
+        }
+
+        var contract = EmploymentContract.Create(command.RequestId, employee, c.Position, c.Department, c.Kind, start, c.EndDate, c.Currency, c.MonthlyGross, command.Audit, clock.UtcNow);
+        if (contract.IsFailure)
+        {
+            return contract.Error;
+        }
+
+        employees.AddContract(contract.Value);
+        outbox.Add(Staff.Changed(employee, command.Audit, clock.UtcNow, contract.Value.Id, "ContractDefined", contract.Value.Position));
+        await unitOfWork.Commit(ct);
+        return contract.Value.Id;
+    }
+}
