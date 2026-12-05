@@ -2,6 +2,7 @@ using Sgt.BuildingBlocks;
 using Sgt.Modules.Accounting.Application.Ports;
 using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.FoodBeverage.Contracts;
+using Sgt.Modules.Hotel.Contracts;
 using Sgt.Modules.HumanResources.Contracts;
 using Sgt.Modules.Loyalty.Contracts;
 
@@ -210,6 +211,82 @@ public sealed class TroncPostingConsumer(IAutoPoster poster, IAccountingInbox in
     protected override Guid SourceId(TroncDistributedV1 e) => e.PoolId;
 
     protected override IReadOnlyList<SourceFact> Facts(TroncDistributedV1 e) => One("tronc.distributed", e.Currency, e.Total, $"Bahşiş dağıtımı {e.PoolId}");
+}
+
+/// <summary>
+/// Otel (S Vista) folio hareketleri (HotelFolioChangedV1) → gelir, depozito, tahsilat gerçekleri (Folio para biriminde, brüt tutar; vergi oranı eşlemede
+/// yapılandırılır, brüt − net = vergi). Eşleme tohumu yoktur: her anahtar için eşleme tanımlanana kadar gerçekler askıya düşer (kaybolmaz).
+/// Tekrar kararı folio kaleminin kimliğine dayanır (farklı olay kimlikli çift teslimat çift kayıt üretmez).
+/// <para>
+/// ÇİFTE KAYIT KORUMASI: FoodBeverage türündeki folio kalemi gelir olarak YAZILMAZ (ne kalem ne ters kalem). F&amp;B satışı geliri F&amp;B tarafında
+/// (<see cref="FbRoomChargePostingConsumer"/>: fb.room_charge) bir kez tanınır; oda hesabına yazılan F&amp;B kalemi folio'da yalnız misafir alacağıdır.
+/// Bu nedenle fb.room_charge eşlemesinin borç hesabı, otel tahsilat/gelir eşlemelerinin misafir folio alacağı hesabıyla AYNI olmalıdır.
+/// </para>
+/// Ters kayıt (ChargeReversed/PaymentReversed) aynı anahtarla negatif gerçektir (taraflar çevrilir). Depozito iadesi folio olayında depozito olarak ayırt edilemediği
+/// için ödeme anahtarıyla ters yazılır; depozito ve ödeme anahtarları aynı kasa/banka hesabına eşlenmelidir. Comp ödemesi de ödeme anahtarıdır (hotel.payment.comp).
+/// </summary>
+public sealed class HotelFolioPostingConsumer(IAutoPoster poster, IAccountingInbox inbox, IAccountingUnitOfWork unitOfWork) : PostingConsumer<HotelFolioChangedV1>(poster, inbox, unitOfWork)
+{
+    private static readonly Dictionary<string, string> ChargeKeys = new(StringComparer.Ordinal)
+    {
+        ["RoomCharge"] = "hotel.charge.room",
+        ["Spa"] = "hotel.charge.spa",
+        ["MeetingRoom"] = "hotel.charge.meeting_room",
+        ["Laundry"] = "hotel.charge.laundry",
+        ["Other"] = "hotel.charge.other",
+    };
+
+    private static readonly Dictionary<string, string> PaymentKeys = new(StringComparer.Ordinal)
+    {
+        ["Cash"] = "hotel.payment.cash",
+        ["Card"] = "hotel.payment.card",
+        ["BankTransfer"] = "hotel.payment.bank_transfer",
+        ["Comp"] = "hotel.payment.comp",
+    };
+
+    private static readonly Dictionary<string, string> DepositKeys = new(StringComparer.Ordinal)
+    {
+        ["Cash"] = "hotel.deposit.cash",
+        ["Card"] = "hotel.deposit.card",
+        ["BankTransfer"] = "hotel.deposit.bank_transfer",
+    };
+
+    public override IReadOnlyList<SourceKeyInfo> Keys { get; } =
+    [
+        new("hotel.charge.room", "Otel oda ücreti (gelir; vergi oranı eşlemede yapılandırılır; misafir folio alacağı)"),
+        new("hotel.charge.spa", "Otel SPA geliri (vergi oranı eşlemede)"),
+        new("hotel.charge.meeting_room", "Otel toplantı salonu geliri (vergi oranı eşlemede)"),
+        new("hotel.charge.laundry", "Otel çamaşırhane geliri (vergi oranı eşlemede)"),
+        new("hotel.charge.other", "Otel diğer folio geliri (vergi oranı eşlemede)"),
+        new("hotel.payment.cash", "Folio nakit tahsilatı (kasa; misafir folio alacağı kapanır)"),
+        new("hotel.payment.card", "Folio kart tahsilatı (POS/banka; misafir folio alacağı kapanır)"),
+        new("hotel.payment.bank_transfer", "Folio havale tahsilatı (banka; misafir folio alacağı kapanır)"),
+        new("hotel.payment.comp", "Folio'ya casino comp ile ödeme (comp gideri; misafir folio alacağı kapanır)"),
+        new("hotel.deposit.cash", "Folio nakit depozitosu (kasa; alınan depozito yükümlülüğü)"),
+        new("hotel.deposit.card", "Folio kart depozitosu (POS/banka; alınan depozito yükümlülüğü)"),
+        new("hotel.deposit.bank_transfer", "Folio havale depozitosu (banka; alınan depozito yükümlülüğü)"),
+    ];
+
+    protected override Guid SourceId(HotelFolioChangedV1 e) => e.EntryId ?? e.EventId;
+
+    protected override IReadOnlyList<SourceFact> Facts(HotelFolioChangedV1 e)
+    {
+        var kind = e.EntryKind ?? string.Empty;
+        var key = e.Change switch
+        {
+            "ChargePosted" or "ChargeReversed" => ChargeKeys.GetValueOrDefault(kind),
+            "DepositTaken" => DepositKeys.GetValueOrDefault(kind),
+            "PaymentTaken" or "PaymentReversed" => PaymentKeys.GetValueOrDefault(kind),
+            _ => null,
+        };
+        if (key is null || e.EntryId is null)
+        {
+            return None; // FoodBeverage dahil: gelir F&B'de bir kez tanınır; folio açma/kapama/düzeltme talebi değer üretmez
+        }
+
+        var sign = e.Change.EndsWith("Reversed", StringComparison.Ordinal) ? -1m : 1m;
+        return One(key, e.Currency, sign * e.Amount, $"Otel folio {e.FolioId} {e.Change} {kind}");
+    }
 }
 
 /// <summary>Kayıtlı tüm <see cref="IPostingSource"/>'lardan kaynak anahtarı kataloğu.</summary>

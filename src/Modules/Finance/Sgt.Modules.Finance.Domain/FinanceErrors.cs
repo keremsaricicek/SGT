@@ -68,6 +68,9 @@ public static class FinanceErrors
     public static readonly Error StaffPayoutNeedsShift = new("Finance.StaffPayoutNeedsShift", "Nakit personel ödemesi için açık vardiya gerekir; banka ödemesinde vardiya verilmez.");
     public static readonly Error StaffPayoutBadMethod = new("Finance.StaffPayoutBadMethod", "Ödeme yöntemi Cash veya Bank olmalıdır.");
 
+    public static readonly Error CannotReverseHotelCash = new("Finance.CannotReverseHotelCash", "Otel nakit tahsilatı/iadesi çekmeceden ters çevrilemez; düzeltme otel folio'sunda yapılır.", ErrorKind.Conflict);
+    public static readonly Error HotelCashNotFound = new("Finance.HotelCashNotFound", "Otel nakit hareketi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error HotelCashNotPending = new("Finance.HotelCashNotPending", "Otel nakit hareketi bekleyen durumda değil.", ErrorKind.Conflict);
     public static readonly Error FbCashNotFound = new("Finance.FbCashNotFound", "F&B nakit tahsilat kaydı bulunamadı.", ErrorKind.NotFound);
     public static readonly Error FbCashNotPending = new("Finance.FbCashNotPending", "F&B nakit tahsilatı bekleyen durumda değil.", ErrorKind.Conflict);
     public static readonly Error CannotReversePayout = new("Finance.CannotReversePayout", "Nakit comp ödemesi ters çevrilemez.", ErrorKind.Conflict);

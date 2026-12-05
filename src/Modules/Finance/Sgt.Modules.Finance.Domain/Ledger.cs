@@ -32,6 +32,9 @@ public enum LedgerAccount
 
     /// <summary>Personel ödemesinin (bordro net / avans) karşı hesabı: çekmeceden çıkan nakdin gideri (denetim 2026-12-05).</summary>
     StaffPayout,
+
+    /// <summary>Otel (S Vista) nakit tahsilatı/iadesinin karşı hesabı: folio'dan gelen nakdin çekmeceye girişi/çıkışı.</summary>
+    HotelSales,
 }
 
 /// <summary>Bir araç ve para birimindeki tutar (açılış ve sayım için).</summary>
@@ -58,6 +61,12 @@ public enum CageTransactionType
 
     /// <summary>Bordro net ödemesi veya personel avansının çekmeceden nakit çıkışı. Oyuncu bağı yoktur (PlayerId boş).</summary>
     StaffPayout,
+
+    /// <summary>Otel folio'sunda alınan nakit ödeme/depozitonun çekmeceye girişi. Oyuncu bağı yoktur (PlayerId boş).</summary>
+    HotelCashReceipt,
+
+    /// <summary>Otel folio'sunda alınmış nakit ödemenin (dört gözlü ters kayıtla) iadesinin çekmeceden çıkışı. Oyuncu bağı yoktur.</summary>
+    HotelCashRefund,
 }
 
 /// <summary>

@@ -179,6 +179,32 @@ public sealed class CashierShift
     }
 
     /// <summary>
+    /// Otel folio'sunda alınan nakdin (ödeme/depozito) çekmeceye girişi: nakit girer, karşı hesap otel tahsilatlarıdır. Vardiya sahibi yapar.
+    /// İşlem kimliği otel hareket kaydı kimliğidir (idempotency). Oyuncu bağı yoktur.
+    /// </summary>
+    public Result<CageTransaction> ReceiveHotelCash(Guid transactionId, Money amount, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+        ArgumentNullException.ThrowIfNull(audit);
+        return Execute(transactionId, CageTransactionType.HotelCashReceipt, Guid.Empty, amount, audit, at, rate: null, () => Build(
+            null,
+            () => [Drawer(Instrument.Cash, amount.Currency, amount.Amount), new LedgerEntry(LedgerAccount.HotelSales, Instrument.Cash, amount.Currency, -amount.Amount)]));
+    }
+
+    /// <summary>
+    /// Otel folio'sunda alınmış nakit ödemenin iadesi: nakit çekmeceden çıkar (çekmece yetmelidir), karşı hesap otel tahsilatlarıdır. Vardiya sahibi yapar.
+    /// İşlem kimliği otel hareket kaydı kimliğidir (idempotency). Ters çevrilemez (düzeltme yeni kayıtla).
+    /// </summary>
+    public Result<CageTransaction> RefundHotelCash(Guid transactionId, Money amount, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+        ArgumentNullException.ThrowIfNull(audit);
+        return Execute(transactionId, CageTransactionType.HotelCashRefund, Guid.Empty, amount, audit, at, rate: null, () => Build(
+            Require(Instrument.Cash, amount.Currency, amount.Amount),
+            () => [Drawer(Instrument.Cash, amount.Currency, -amount.Amount), new LedgerEntry(LedgerAccount.HotelSales, Instrument.Cash, amount.Currency, amount.Amount)]));
+    }
+
+    /// <summary>
     /// Personel ödemesi (bordro net / avans) çekmeceden nakit çıkışı: karşı hesap StaffPayout. Vardiya sahibi yapar, çekmece yetmelidir.
     /// İşlem kimliği ödeme kaydı kimliğidir (idempotency). Ters çevrilemez (düzeltme yeni kayıtla).
     /// </summary>
@@ -243,6 +269,11 @@ public sealed class CashierShift
         if (original.Type == CageTransactionType.StaffPayout)
         {
             return FinanceErrors.CannotReversePayout;
+        }
+
+        if (original.Type is CageTransactionType.HotelCashReceipt or CageTransactionType.HotelCashRefund)
+        {
+            return FinanceErrors.CannotReverseHotelCash;
         }
 
         if (original.Type == CageTransactionType.FbCashReceipt)

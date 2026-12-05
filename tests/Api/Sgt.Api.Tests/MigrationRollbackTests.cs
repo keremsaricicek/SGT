@@ -39,6 +39,7 @@ public sealed class MigrationRollbackTests(ApiFactory api) : IClassFixture<ApiFa
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_constraint WHERE conname = 'ck_cash_comp_payouts_amount' AND pg_get_constraintdef(oid) LIKE '%round%'"));
         Assert.Equal(2L, await Scalar("SELECT count(*) FROM pg_constraint WHERE conname IN ('ck_facility_setting_versions_bounds', 'ck_facility_setting_proposals_bounds')"));
         Assert.Equal(2L, await Scalar("SELECT count(*) FROM pg_trigger WHERE tgname IN ('staff_payouts_guard', 'staff_payouts_has_transaction')"));
+        Assert.Equal(3L, await Scalar("SELECT count(*) FROM pg_trigger WHERE tgname IN ('hotel_cash_movements_guard', 'hotel_cash_movements_has_transaction', 'cage_transactions_hotel_cash_record')"));
     }
 
     [Fact]
