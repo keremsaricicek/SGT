@@ -22,7 +22,7 @@ public sealed class FolioTests
 
     private FolioAccess Access() => new(_folios, _clock);
 
-    private async Task<(Guid Reservation, Guid Room)> InHouse(int nights = 3, string currency = "EUR", decimal rate = 100m, Guid? player = null, int arrivalOffset = 0)
+    private async Task<(Guid Reservation, Guid Room)> InHouse(int nights = 3, string currency = "EUR", decimal rate = 100m, Guid? player = null, int arrivalOffset = 0, Guid? guestPlayer = null)
     {
         var type = RoomType.Define(Guid.NewGuid(), T.Tenant, $"T{_types.Items.Count}", "S", 2, currency, rate, 10m, T.Audit(), T.Now).Value;
         _types.Add(type);
@@ -33,6 +33,11 @@ public sealed class FolioTests
         if (source != ReservationSource.FrontDesk)
         {
             r.Decide(true, T.Audit(), T.Now);
+        }
+
+        if (guestPlayer is { } copied)
+        {
+            Assert.True(r.AssignGuest(Guid.NewGuid(), copied, T.Audit(), T.Now).IsSuccess); // misafir kaydından kopyalanan oyuncu bağı
         }
 
         Assert.True(r.CheckIn(room, false, T.Today.AddDays(arrivalOffset), T.Audit(), T.Now).IsSuccess);
@@ -163,6 +168,16 @@ public sealed class FolioTests
         Assert.True((await Pay(res, 10m, "Comp")).IsSuccess);
         Assert.NotNull(_folios.Items[res].Entries.Single(e => e.Kind == FolioEntryKind.Comp).PlayerId);
         Assert.Equal(HotelErrors.InvalidPayment, (await Pay(res, 10m, "Comp", deposit: true)).Error);
+    }
+
+    [Fact]
+    public async Task Comp_Payment_Refused_When_Player_Only_Copied_From_Guest()
+    {
+        _comp.Outcome = Result.Success();
+        var (res, _) = await InHouse(guestPlayer: Guid.NewGuid());
+        await Nights(res);
+        Assert.NotNull(_reservations.Items[res].PlayerId);
+        Assert.Equal(HotelErrors.CompNotFromCasinoRequest, (await Pay(res, 10m, "Comp")).Error);
     }
 
     [Fact]

@@ -8,10 +8,11 @@ using Sgt.Modules.Loyalty.Contracts;
 
 namespace Sgt.Modules.Hotel.Application.Casino;
 
-/// <summary>Misafiri casino oyuncusuna bağlar (Spec 044 KK1). Oyuncu tenant içinde en çok bir misafire bağlıdır.</summary>
+/// <summary>Misafiri casino oyuncusuna bağlar (Spec 044 KK1). Belge eşleşmesi şart; oyuncu tenant içinde en çok bir misafire bağlıdır. Bağ denetime düşer (Guest GuestPlayerLinked).</summary>
 public sealed record LinkGuestPlayerCommand(TenantId TenantId, Guid GuestId, Guid PlayerId, AuditContext Audit);
 
-public sealed class LinkGuestPlayerHandler(IGuestRepository guests, IPlayerStatusQuery players, IClock clock, IHotelUnitOfWork unitOfWork) : ICommandHandler<LinkGuestPlayerCommand>
+public sealed class LinkGuestPlayerHandler(IGuestRepository guests, IPlayerStatusQuery players, IPlayerDocumentMatchQuery documents, IClock clock, IHotelUnitOfWork unitOfWork)
+    : ICommandHandler<LinkGuestPlayerCommand>
 {
     public async Task<Result> Handle(LinkGuestPlayerCommand command, CancellationToken ct)
     {
@@ -30,6 +31,12 @@ public sealed class LinkGuestPlayerHandler(IGuestRepository guests, IPlayerStatu
         if (await players.GetStatus(command.TenantId, command.PlayerId, ct) is null)
         {
             return HotelErrors.PlayerNotFound;
+        }
+
+        // Kimlik doğrulama: misafirin belgesi oyuncunun kayıtlı belgesiyle aynı olmalı; başkasının oyuncusuna (ve comp hakkına) bağlanamaz.
+        if (!await documents.Matches(command.TenantId, command.PlayerId, guest.DocumentNumber, ct))
+        {
+            return HotelErrors.PlayerDocumentMismatch;
         }
 
         if (await guests.FindByPlayer(command.TenantId, command.PlayerId, ct) is { } other && other.Id != guest.Id)

@@ -98,7 +98,7 @@ public sealed class Guest
         }
 
         PlayerId = playerId;
-        _pending.Add(HotelChange.Of("GuestPlayerLinked", $"misafir {Id} oyuncu {playerId}", audit, at));
+        _pending.Add(HotelChange.Of("GuestPlayerLinked", $"misafir {Id} oyuncu {playerId} (belge eşleşti)", audit, at));
         return Result.Success();
     }
 }

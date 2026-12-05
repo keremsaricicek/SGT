@@ -29,12 +29,22 @@ public sealed class HotelCasinoApiTests(ApiFactory api) : IClassFixture<ApiFacto
         return await RegisterPlayer();
     }
 
-    private async Task<Guid> RegisterPlayer() =>
-        (await (await api.ClientFor(ApiFactory.SuperAdmin).PostAsJsonAsync("/api/v1/players", new
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, string> Documents = new();
+
+    private async Task<Guid> RegisterPlayer()
+    {
+        var document = $"H{Guid.NewGuid():N}"[..12];
+        var id = (await (await api.ClientFor(ApiFactory.SuperAdmin).PostAsJsonAsync("/api/v1/players", new
         {
             firstName = "Otel", lastName = "Oyuncu", birthDate = "1985-01-01", nationality = "TR", documentType = "NationalId",
-            documentNumber = $"H{Guid.NewGuid():N}"[..12], reasonCode = "NEW_PLAYER",
+            documentNumber = document, reasonCode = "NEW_PLAYER",
         })).Content.ReadFromJsonAsync<PlayerRegistered>())!.PlayerId;
+        Documents[id] = document;
+        return id;
+    }
+
+    /// <summary>Oyuncuyla aynı belgeyi taşıyan misafir (kimlik doğrulaması geçer).</summary>
+    private static Task<Guid> GuestOf(HttpClient desk, Guid player) => HotelTestSupport.Guest(desk, Documents[player]);
 
     private static AuditContext FbAudit() => new(UserId.New(), "FB-1", ReasonCode.Of("FB"), Guid.NewGuid());
 
@@ -71,12 +81,17 @@ public sealed class HotelCasinoApiTests(ApiFactory api) : IClassFixture<ApiFacto
         var s = await _h.NewStaff(DeskExtra);
         var (type, rooms) = await _h.Inventory(s.Admin, 1);
         var player = await Player();
-        var guest = await HotelTestSupport.Guest(s.Desk);
+        var guest = await GuestOf(s.Desk, player);
 
         Assert.Equal(HttpStatusCode.NotFound, (await Link(s.Desk, guest, Guid.NewGuid())).StatusCode);
+        // başkasının oyuncusuna bağlanamaz: belge eşleşmesi şart
+        var stranger = await HotelTestSupport.Guest(s.Desk);
+        var denied = await Link(s.Desk, stranger, player);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal("Hotel.PlayerDocumentMismatch", (await denied.Content.ReadFromJsonAsync<Problem>())!.Code);
+        Assert.Equal(0, await _h.Count($"SELECT count(*) FROM hotel.guests WHERE id = '{stranger}' AND player_id IS NOT NULL"));
         Assert.Equal(HttpStatusCode.NoContent, (await Link(s.Desk, guest, player)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await Link(s.Desk, guest, player)).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await Link(s.Desk, await HotelTestSupport.Guest(s.Desk), player)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Link(s.Manager, guest, player)).StatusCode);
 
         var res = Guid.NewGuid();
@@ -118,14 +133,26 @@ public sealed class HotelCasinoApiTests(ApiFactory api) : IClassFixture<ApiFacto
     public async Task Room_comp_is_limited_by_grants_idempotent_and_serialized_per_player()
     {
         var s = await _h.NewStaff(DeskExtra);
-        var (type, rooms) = await _h.Inventory(s.Admin, 1);
+        var (type, rooms) = await _h.Inventory(s.Admin, 2);
         var player = await Player();
-        await Link(s.Desk, await HotelTestSupport.Guest(s.Desk), player); // misafir bağlıysa onayda atanır
+        var guest = await GuestOf(s.Desk, player);
+        Assert.Equal(HttpStatusCode.NoContent, (await Link(s.Desk, guest, player)).StatusCode); // misafir bağlıysa onayda atanır
         var res = await CasinoStay(s, type, rooms[0].Id, player, 3);
         Assert.Equal(HttpStatusCode.OK, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/folios/{res}/nights", new { reasonCode = "HOTEL" })).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/folios/{res}/charges", new { entryId = Guid.NewGuid(), kind = "Other", amount = 500m, description = "Test", reasonCode = "HOTEL" })).StatusCode);
 
         Assert.Equal(HttpStatusCode.Conflict, (await Pay(s.Desk, res, "Comp", 10m)).StatusCode);
+
+        // resepsiyon rezervasyonu: misafirden kopyalanan oyuncu bağı comp için yetmez (yalnız onaylı casino talebi)
+        var desk = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await HotelTestSupport.Reserve(s.Desk, type, desk, 0, 1)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/reservations/{desk}/guest", new { guestId = guest, reasonCode = "HOTEL" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/reservations/{desk}/check-in", new { roomId = rooms[1].Id, reasonCode = "HOTEL" })).StatusCode);
+        Assert.Equal(player, (await s.Desk.GetFromJsonAsync<ReservationView>($"/api/v1/hotel/reservations/{desk}"))!.PlayerId);
+        Assert.Equal(HttpStatusCode.OK, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/folios/{desk}/nights", new { reasonCode = "HOTEL" })).StatusCode);
+        var viaGuest = await Pay(s.Desk, desk, "Comp", 10m);
+        Assert.Equal(HttpStatusCode.Conflict, viaGuest.StatusCode);
+        Assert.Equal("Hotel.CompNotFromCasinoRequest", (await viaGuest.Content.ReadFromJsonAsync<Problem>())!.Code);
         var comp = Guid.NewGuid();
         await Comp(player, Guid.NewGuid(), 999m, kind: "Food");
         await Comp(player, Guid.NewGuid(), 999m, change: "PendingApproval");
@@ -149,7 +176,7 @@ public sealed class HotelCasinoApiTests(ApiFactory api) : IClassFixture<ApiFacto
         var s = await _h.NewStaff(DeskExtra);
         var (type, rooms) = await _h.Inventory(s.Admin, 1);
         var player = await Player();
-        await Link(s.Desk, await HotelTestSupport.Guest(s.Desk), player);
+        await Link(s.Desk, await GuestOf(s.Desk, player), player);
         var res = await CasinoStay(s, type, rooms[0].Id, player);
 
         var payment = Guid.NewGuid();

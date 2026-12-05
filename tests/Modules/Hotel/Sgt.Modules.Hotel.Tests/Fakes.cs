@@ -149,3 +149,10 @@ internal sealed class FakeCompGuard : IRoomCompGuard
 
     public Task<Result> Check(TenantId tenantId, Guid playerId, Money amount, CancellationToken ct) => Task.FromResult(Outcome);
 }
+
+internal sealed class FakeDocumentMatch : Sgt.Modules.CasinoPlayer.Contracts.IPlayerDocumentMatchQuery
+{
+    public bool Outcome { get; set; }
+
+    public Task<bool> Matches(TenantId tenantId, Guid playerId, string documentNumber, CancellationToken ct) => Task.FromResult(Outcome);
+}

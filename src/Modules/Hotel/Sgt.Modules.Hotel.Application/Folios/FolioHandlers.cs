@@ -152,6 +152,11 @@ public sealed class TakePaymentHandler(
                 return HotelErrors.CompPlayerRequired;
             }
 
+            if (!reservation.PlayerFromCasinoRequest)
+            {
+                return HotelErrors.CompNotFromCasinoRequest;
+            }
+
             var ok = await comps.Check(command.TenantId, playerId, converted.Value.Folio, ct);
             if (ok.IsFailure)
             {

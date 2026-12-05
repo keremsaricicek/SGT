@@ -297,4 +297,28 @@ public sealed class ReservationTests
         Assert.Equal(2, page.Items.Count);
         Assert.NotNull(page.NextBeforeId);
     }
+
+    private sealed class KnownPlayer : Sgt.Modules.CasinoPlayer.Contracts.IPlayerStatusQuery
+    {
+        public Task<Sgt.Modules.CasinoPlayer.Contracts.PlayerStatusDto?> GetStatus(TenantId tenantId, Guid playerId, CancellationToken ct) =>
+            Task.FromResult<Sgt.Modules.CasinoPlayer.Contracts.PlayerStatusDto?>(new(playerId, "P-1", false));
+    }
+
+    [Fact]
+    public async Task Link_Player_Requires_Matching_Document_And_Audits()
+    {
+        var guestId = await Guest();
+        var player = Guid.NewGuid();
+        var documents = new FakeDocumentMatch();
+        var handler = new Sgt.Modules.Hotel.Application.Casino.LinkGuestPlayerHandler(_guests, new KnownPlayer(), documents, _clock, _uow);
+        var command = new Sgt.Modules.Hotel.Application.Casino.LinkGuestPlayerCommand(T.Tenant, guestId, player, T.Audit());
+
+        Assert.Equal(HotelErrors.PlayerDocumentMismatch, (await handler.Handle(command, default)).Error);
+        Assert.Null(_guests.Items[guestId].PlayerId);
+
+        documents.Outcome = true;
+        Assert.True((await handler.Handle(command, default)).IsSuccess);
+        Assert.Equal(player, _guests.Items[guestId].PlayerId);
+        Assert.Contains(_guests.Items[guestId].PendingChanges, c => c.Kind == "GuestPlayerLinked");
+    }
 }

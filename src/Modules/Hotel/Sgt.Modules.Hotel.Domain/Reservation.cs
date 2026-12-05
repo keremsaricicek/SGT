@@ -78,6 +78,12 @@ public sealed class Reservation
 
     public Guid? PlayerId { get; private set; }
 
+    /// <summary>
+    /// Oyuncu bağı casino talebinden mi geldi (Source ≠ FrontDesk; dört gözle onaylanan talep). Misafir kaydından kopyalanan oyuncu (AssignGuest) bunu sağlamaz;
+    /// comp ödemesi yalnız bu durumda yapılır.
+    /// </summary>
+    public bool PlayerFromCasinoRequest => Source != ReservationSource.FrontDesk && PlayerId is not null;
+
     public Guid? RoomId { get; private set; }
 
     /// <summary>Onay kararı (yalnız Requested doğan rezervasyonlarda); yoksa null.</summary>
