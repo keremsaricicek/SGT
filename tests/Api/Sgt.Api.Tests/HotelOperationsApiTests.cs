@@ -145,6 +145,31 @@ public sealed class HotelOperationsApiTests(ApiFactory api) : IClassFixture<ApiF
         await _h.AssertRejected($"UPDATE hotel.service_resources SET hourly_rate = 1 WHERE id = '{resource}'");
     }
 
+    [Fact]
+    public async Task Service_staff_without_folio_permission_cannot_charge_a_stay()
+    {
+        var s = await _h.NewStaff([.. DeskExtra.Where(x => x != "hotel.folios:post")]);
+        var (type, rooms) = await _h.Inventory(s.Admin, 1);
+        var resource = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await s.Desk.PostAsJsonAsync("/api/v1/hotel/service-resources", new { resourceId = resource, code = $"S{Guid.NewGuid():N}"[..10], name = "SPA", kind = "Spa", currency = "EUR", hourlyRate = 60m, taxRatePercent = 10m, reasonCode = "HOTEL" })).StatusCode);
+        var res = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await HotelTestSupport.Reserve(s.Desk, type, res, 0, 1, await HotelTestSupport.Guest(s.Desk))).StatusCode);
+        var start = DateTimeOffset.UtcNow.AddDays(2);
+        var linked = await s.Desk.PostAsJsonAsync("/api/v1/hotel/service-bookings", new { bookingId = Guid.NewGuid(), resourceId = resource, start, end = start.AddHours(1), reservationId = res, reasonCode = "HOTEL" });
+        Assert.Equal(HttpStatusCode.Forbidden, linked.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Book(s.Desk, Guid.NewGuid(), resource, start, start.AddHours(1))).StatusCode);
+
+        // folio yetkisiz personel, rezervasyonlu geçmiş hizmeti de tamamlayamaz
+        Assert.Equal(HttpStatusCode.NoContent, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/reservations/{res}/check-in", new { roomId = rooms[0].Id, reasonCode = "HOTEL" })).StatusCode);
+        var past = Guid.NewGuid();
+        await _h.Execute(
+            $"INSERT INTO hotel.service_bookings (tenant_id, id, resource_id, kind, start_at, end_at, reservation_id, currency, price, tax_rate_percent, status, created_by, touch) " +
+            $"VALUES ('{ApiFactory.Tenant.Value}', '{past}', '{resource}', 'Spa', now() - interval '3 hours', now() - interval '2 hours', '{res}', 'EUR', 60, 10, 'Booked', '{Guid.NewGuid()}', 0)");
+        Assert.Equal(HttpStatusCode.Forbidden, (await Transition(s.Desk, past, "complete")).StatusCode);
+        Assert.Equal(0, await _h.Count($"SELECT count(*) FROM hotel.folio_entries WHERE source_id = '{past}'"));
+        Assert.Equal("Booked", await _h.Text($"SELECT status FROM hotel.service_bookings WHERE id = '{past}'"));
+    }
+
     private static Task<HttpResponseMessage> Hk(HttpClient c, Guid room, string action) =>
         c.PostAsJsonAsync($"/api/v1/hotel/rooms/{room}/housekeeping/{action}", new { reasonCode = "HOTEL" });
 

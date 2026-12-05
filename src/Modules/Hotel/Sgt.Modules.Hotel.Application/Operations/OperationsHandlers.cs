@@ -243,9 +243,14 @@ public sealed class ListServiceResourcesHandler(IServiceResourceRepository resou
 /// <summary>BookingId idempotency anahtarı. ReservationId verilirse tamamlanınca folioya yazılır.</summary>
 public sealed record BookServiceCommand(TenantId TenantId, Guid BookingId, Guid ResourceId, DateTimeOffset Start, DateTimeOffset End, Guid? ReservationId, AuditContext Audit);
 
+public static class OperationPermissions
+{
+    public const string FolioPost = "hotel.folios:post";
+}
+
 public sealed class BookServiceHandler(
-    IServiceResourceRepository resources, IServiceBookingRepository bookings, IReservationRepository reservations, IClock clock, IHotelUnitOfWork unitOfWork)
-    : ICommandHandler<BookServiceCommand, Guid>
+    IServiceResourceRepository resources, IServiceBookingRepository bookings, IReservationRepository reservations, IPermissionChecker permissions, IClock clock,
+    IHotelUnitOfWork unitOfWork) : ICommandHandler<BookServiceCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(BookServiceCommand command, CancellationToken ct)
     {
@@ -271,6 +276,12 @@ public sealed class BookServiceHandler(
 
         if (command.ReservationId is { } reservationId)
         {
+            // Folioya ücret yazacak rezervasyon yalnız folio yetkisi olanca bağlanır (Spec 043 güvenlik).
+            if (!await permissions.HasPermission(command.TenantId, command.Audit.Actor, OperationPermissions.FolioPost, ct))
+            {
+                return HotelErrors.FolioPermissionRequired;
+            }
+
             var reservation = await reservations.Get(command.TenantId, reservationId, ct);
             if (reservation is null)
             {
@@ -306,8 +317,8 @@ public enum BookingAction
 public sealed record BookingTransitionCommand(TenantId TenantId, Guid BookingId, BookingAction Action, AuditContext Audit);
 
 public sealed class BookingTransitionHandler(
-    IServiceBookingRepository bookings, IServiceResourceRepository resources, IReservationRepository reservations, FolioAccess access, CurrencyConverter converter, IClock clock,
-    IHotelUnitOfWork unitOfWork) : ICommandHandler<BookingTransitionCommand>
+    IServiceBookingRepository bookings, IServiceResourceRepository resources, IReservationRepository reservations, FolioAccess access, CurrencyConverter converter,
+    IPermissionChecker permissions, IClock clock, IHotelUnitOfWork unitOfWork) : ICommandHandler<BookingTransitionCommand>
 {
     public async Task<Result> Handle(BookingTransitionCommand command, CancellationToken ct)
     {
@@ -334,6 +345,11 @@ public sealed class BookingTransitionHandler(
         switch (command.Action)
         {
             case BookingAction.Complete:
+                if (booking.ReservationId is not null && !await permissions.HasPermission(command.TenantId, command.Audit.Actor, OperationPermissions.FolioPost, ct))
+                {
+                    return HotelErrors.FolioPermissionRequired;
+                }
+
                 moved = booking.Complete(command.Audit, now);
                 if (moved.IsFailure)
                 {
