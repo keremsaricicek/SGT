@@ -4,10 +4,10 @@ import type { IconName } from "@/shared/ui/Icon";
  * Web panelindeki sayfalar ve bağlı oldukları ekran kodları. Menü, yalnızca kullanıcının menüsünde
  * (GET /identity/me/menu) bulunan ve burada web sayfası olan ekranları gösterir.
  */
-export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "fb" | "hotel" | "accounting" | "reports" | "admin";
+export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "fb" | "hotel" | "hr" | "accounting" | "reports" | "admin";
 
 /** Yan menüdeki grup sırası (Spec 013 KK4); kısayol sırası NAV_ENTRIES sırasıdır ve bununla uyumludur. */
-export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "fb", "hotel", "accounting", "reports", "admin"];
+export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "fb", "hotel", "hr", "accounting", "reports", "admin"];
 
 export interface NavEntry {
   readonly screen: string;
@@ -48,6 +48,12 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   { screen: "hotel.housekeeping", href: "/otel/kat-hizmeti", group: "hotel", icon: "box" },
   { screen: "hotel.maintenance", href: "/otel/bakim", group: "hotel", icon: "warning" },
   { screen: "hotel.services", href: "/otel/hizmetler", group: "hotel", icon: "shop" },
+  { screen: "hr.employees", href: "/ik/personel", group: "hr", icon: "people" },
+  { screen: "hr.leave", href: "/ik/izin", group: "hr", icon: "history" },
+  { screen: "hr.shifts", href: "/ik/vardiya", group: "hr", icon: "list" },
+  { screen: "hr.payroll", href: "/ik/bordro", group: "hr", icon: "money" },
+  { screen: "hr.performance", href: "/ik/performans", group: "hr", icon: "chart" },
+  { screen: "hr.blacklist", href: "/ik/yasaklar", group: "hr", icon: "restricted" },
   { screen: "accounting.chart", href: "/muhasebe/hesap-plani", group: "accounting", icon: "book" },
   { screen: "accounting.journal", href: "/muhasebe/yevmiye", group: "accounting", icon: "document" },
   { screen: "accounting.reversal", href: "/muhasebe/ters-kayit", group: "accounting", icon: "undo" },
@@ -127,6 +133,15 @@ export const routes = {
   hotelHousekeeping: "/otel/kat-hizmeti",
   hotelMaintenance: "/otel/bakim",
   hotelServices: "/otel/hizmetler",
+  hrEmployees: "/ik/personel",
+  hrEmployee: (employeeId: string) => `/ik/personel/${encodeURIComponent(employeeId)}`,
+  hrLeaves: "/ik/izin",
+  hrShifts: "/ik/vardiya",
+  hrPayroll: "/ik/bordro",
+  hrPerformance: "/ik/performans",
+  hrBans: "/ik/yasaklar",
+  reportCenter: "/raporlar/merkez",
+  assistant: "/asistan",
 } as const;
 
 export function visibleNav(canView: (screen: string) => boolean): NavEntry[] {

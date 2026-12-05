@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Can, ScreenGuard } from "@/shared/access/AccessProvider";
 import { formatDate, formatDateTime } from "@/shared/format/format";
-import { label } from "./labels";
+import { label } from "@/shared/i18n/dynamicLabel";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { SelectField } from "@/shared/ui/form";

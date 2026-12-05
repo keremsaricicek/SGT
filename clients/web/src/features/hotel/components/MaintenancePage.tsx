@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Can, ScreenGuard } from "@/shared/access/AccessProvider";
 import { formatDateTime } from "@/shared/format/format";
 import { useRequestId } from "@/shared/hooks/useRequestId";
-import { label } from "./labels";
+import { label } from "@/shared/i18n/dynamicLabel";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 import { ActionButton } from "@/shared/ui/ActionButton";
 import { Button } from "@/shared/ui/Button";

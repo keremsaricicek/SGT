@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Can, ScreenGuard } from "@/shared/access/AccessProvider";
 import { useRequestId } from "@/shared/hooks/useRequestId";
-import { label } from "./labels";
+import { label } from "@/shared/i18n/dynamicLabel";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 import { Button } from "@/shared/ui/Button";
 import { DataGrid } from "@/shared/ui/DataGrid";

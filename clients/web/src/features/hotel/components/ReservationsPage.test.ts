@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nightCount } from "./ReservationsPage";
-import { label } from "./labels";
+import { label } from "@/shared/i18n/dynamicLabel";
 
 describe("otel ekran yardımcıları", () => {
   it("gece sayısı çıkış girişten sonra değilse null döner", () => {

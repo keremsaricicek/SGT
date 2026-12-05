@@ -1,5 +1,6 @@
 import { trFbAccounting } from "./tr.fbAccounting";
 import { trHotel } from "./tr.hotel";
+import { trHr } from "./tr.hr";
 
 /** Türkçe sözlük (varsayılan dil). Anahtarlar tüm dillerde aynıdır; en.ts bu tipe uymak zorundadır. */
 export const tr = {
@@ -626,6 +627,7 @@ export const tr = {
   "points.hint": "Düzeltme talebini ikinci bir yetkili onaylar. Sunucuda bekleyen talepleri listeleyen uç yok; kimlik talebi açan kişiden alınır.",
   ...trFbAccounting,
   ...trHotel,
+  ...trHr,
 } as const;
 
 export type MessageKey = keyof typeof tr;
