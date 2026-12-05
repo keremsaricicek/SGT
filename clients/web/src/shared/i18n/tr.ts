@@ -4,6 +4,7 @@ import { trHr } from "./tr.hr";
 import { trReport } from "./tr.report";
 import { trAssistant } from "./tr.assistant";
 import { trCross } from "./tr.cross";
+import { trSlot } from "./tr.slot";
 
 /** Türkçe sözlük (varsayılan dil). Anahtarlar tüm dillerde aynıdır; en.ts bu tipe uymak zorundadır. */
 export const tr = {
@@ -640,6 +641,7 @@ export const tr = {
   ...trReport,
   ...trAssistant,
   ...trCross,
+  ...trSlot,
 } as const;
 
 export type MessageKey = keyof typeof tr;

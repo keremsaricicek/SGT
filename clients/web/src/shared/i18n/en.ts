@@ -4,6 +4,7 @@ import { enHr } from "./en.hr";
 import { enReport } from "./en.report";
 import { enAssistant } from "./en.assistant";
 import { enCross } from "./en.cross";
+import { enSlot } from "./en.slot";
 import type { MessageKey } from "./tr";
 
 /** English dictionary. Must define every key of the Turkish dictionary. */
@@ -641,4 +642,5 @@ export const en: Record<MessageKey, string> = {
   ...enReport,
   ...enAssistant,
   ...enCross,
+  ...enSlot,
 };

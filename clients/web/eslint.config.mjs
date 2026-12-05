@@ -1,7 +1,7 @@
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-const features = ["permissions", "players", "exchange-rates", "daily-report", "audit", "integration", "vault", "player-accounts", "markers", "cash-comps", "loyalty", "floor", "facility-settings", "player-entry"];
+const features = ["permissions", "players", "exchange-rates", "daily-report", "audit", "integration", "vault", "player-accounts", "markers", "cash-comps", "loyalty", "floor", "facility-settings", "player-entry", "slot"];
 
 /**
  * K2 (docs/kod-kurallari.md §4, Web): feature'lar birbirinin iç koduna erişmez; paylaşılan kod src/shared'dadır.
