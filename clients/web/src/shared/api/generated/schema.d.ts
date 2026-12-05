@@ -21627,6 +21627,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/slot/state-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StateCorrectionView"][];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StateCorrectionRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedId"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/state-corrections/{correctionId}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    correctionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DecideCorrectionRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/slot/performance": {
         parameters: {
             query?: never;
@@ -22977,6 +23157,10 @@ export interface components {
             lastError: null | string;
             /** Format: date-time */
             occurredAt: string;
+        };
+        DecideCorrectionRequest: {
+            approve: boolean;
+            reasonCode: string;
         };
         DecisionRequest: {
             approve: boolean;
@@ -25464,6 +25648,48 @@ export interface components {
             seat?: null | number | string;
             /** Format: double */
             openingChips?: null | number | string;
+        };
+        StateCorrectionRequest: {
+            assetNumber: string;
+            /** Format: date-time */
+            newLastReadAt: string;
+            /** Format: double */
+            coinIn: number | string;
+            /** Format: double */
+            coinOut: number | string;
+            /** Format: double */
+            jackpot: number | string;
+            /** Format: int64 */
+            gamesPlayed: number | string;
+            note: string;
+            reference: string;
+            reasonCode: string;
+            /** Format: double */
+            drop?: null | number | string;
+            /** @default false */
+            supersedesReadings: boolean;
+        };
+        StateCorrectionView: {
+            /** Format: uuid */
+            correctionId: string;
+            /** Format: uuid */
+            machineId: string;
+            assetNumber: string;
+            /** Format: date-time */
+            currentLastReadAt: null | string;
+            currentMeters: null | components["schemas"]["SlotMeters"];
+            /** Format: date-time */
+            proposedLastReadAt: string;
+            proposedMeters: components["schemas"]["SlotMeters"];
+            supersedesReadings: boolean;
+            isStale: boolean;
+            note: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            requestedBy: string;
         };
         StatementLine: {
             accountCode: string;
