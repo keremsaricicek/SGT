@@ -16,6 +16,17 @@ public sealed class SlotApiTests(ApiFactory api) : IClassFixture<ApiFactory>
         "slot.machine:view", "slot.machines_setup:define", "slot.inventory:request_correction",
     ];
 
+    [Fact]
+    public async Task OpenApi_adjustment_schema_matches_slot_request_body()
+    {
+        var json = await api.CreateClient().GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative));
+        var doc = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        var schemaRef = doc["paths"]!["/api/v1/slot/adjustments"]!["post"]!["requestBody"]!["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>();
+        var schema = doc["components"]!["schemas"]![schemaRef.Split('/')[^1]]!["properties"]!.AsObject();
+        Assert.True(schema.ContainsKey("assetNumber"), "Slot düzeltme şeması sunucu gövdesiyle uyuşmuyor (şema adı çakışması).");
+        Assert.True(schema.ContainsKey("businessDate"));
+    }
+
     private static string Asset() => $"T-{Guid.NewGuid():N}"[..12].ToUpperInvariant();
 
     private async Task<HttpClient> Operator()

@@ -25,7 +25,7 @@ public sealed record ReadingRequest(
 public sealed record ImportReadingsRequest(string Csv, string ReasonCode);
 
 /// <summary>Fark değerleri eksi olabilir (geriye sayım düzeltmesi). Reference idempotency anahtarıdır.</summary>
-public sealed record AdjustmentRequest(
+public sealed record SlotAdjustmentRequest(
     string AssetNumber, DateOnly BusinessDate, decimal CoinIn, decimal CoinOut, decimal Jackpot, long GamesPlayed, string Note, string Reference, string ReasonCode,
     decimal? Drop = null);
 
@@ -92,7 +92,7 @@ public static class SlotEndpoints
             .Produces<ImportReport>(StatusCodes.Status200OK)
             .ProducesCommandProblems();
 
-        api.MapPost("/adjustments", async (AdjustmentRequest body, IRequestContext request, ICommandHandler<RecordAdjustmentCommand> handler, CancellationToken ct) =>
+        api.MapPost("/adjustments", async (SlotAdjustmentRequest body, IRequestContext request, ICommandHandler<RecordAdjustmentCommand> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new RecordAdjustmentCommand(
                     request.TenantId, body.AssetNumber, body.BusinessDate,
