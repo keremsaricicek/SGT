@@ -65,3 +65,19 @@ describe("puan düzeltme", () => {
     expect(parsePointsDelta("1.5")).toBeNull();
   });
 });
+
+describe("bekleyen öneriler", () => {
+  it("sunucudan Pending listelerini çeker; karar formu kimlik yazdırmaz", async () => {
+    const base = { requestedAt: "2026-12-04T10:00:00Z", requestedBy: ID, status: "Pending", decidedBy: null, decidedAt: null };
+    const fake = fakeFetch([
+      { method: "GET", path: "/api/v1/loyalty/rules/proposals", body: { items: [{ ...base, proposalId: ID, baseVersion: 1, tryPerPoint: 10, minRedeemPoints: 100, maxRedeemPoints: 5000, silverFrom: 1000, goldFrom: 5000, platinumFrom: 20000, expiryMonths: 12 }], nextBeforeAt: null, nextBeforeId: null } },
+      { method: "GET", path: "/api/v1/loyalty/comp-policy/proposals", body: { items: [{ ...base, proposalId: ID, maxPerComp: 500, approvalThreshold: 200, dailyUserLimit: 1000 }], nextBeforeAt: null, nextBeforeId: null } },
+      { method: "GET", path: "/api/v1/loyalty/adjustments", body: { items: [{ id: ID, playerId: ID, points: -50, text: "Düzeltme", status: "Pending", requestedAt: "2026-12-04T10:00:00Z", requestedBy: ID, decidedBy: null, decidedAt: null }], nextBeforeAt: null, nextBeforeId: null } },
+    ]);
+    const svc = createLoyaltyService(testApi(fake.fetch));
+    expect((await svc.pendingRuleProposals())[0]).toMatchObject({ id: ID });
+    expect((await svc.pendingPolicyProposals())[0]?.summary).toBe("500 · 200 · 1000");
+    expect((await svc.pendingAdjustments())[0]?.summary).toBe("-50 · Düzeltme");
+    expect(fake.requests.every((r) => r.url.searchParams.get("status") === "Pending")).toBe(true);
+  });
+});

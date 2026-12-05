@@ -77,6 +77,7 @@ function PointsContent() {
         {active === "decision" ? (
           <ProposalDecisionForm
             lastProposalId={lastId}
+            loadPending={(api) => createLoyaltyService(api).pendingAdjustments()}
             label={t("points.requestId")}
             onCancel={close}
             onDone={close}

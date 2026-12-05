@@ -147,6 +147,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/identity/me/licenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LicensesView"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/identity/screens": {
         parameters: {
             query?: never;
@@ -1160,6 +1195,56 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/identity/users/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    afterName?: string;
+                    afterId?: string;
+                    activeOnly?: boolean;
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserLookupPage"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3178,7 +3263,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    beforeAt?: string;
+                    beforeId?: string;
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ShiftListPage"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -8737,7 +8855,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    beforeAt?: string;
+                    beforeId?: string;
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CompPolicyProposalPage"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -8931,7 +9082,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    beforeAt?: string;
+                    beforeId?: string;
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleProposalPage"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -18436,6 +18620,7 @@ export interface paths {
                     beforeAt?: string;
                     beforeId?: string;
                     take?: number | string;
+                    playerId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -20987,6 +21172,813 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/slot/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    skip?: number | string;
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MachineSummary"][];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DefineMachineRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedId"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/machines/{machineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    machineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MachineDetail"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReadingRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/readings/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReadingRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/readings/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ImportReadingsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportReport"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdjustmentRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                    machineId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PerformanceReport"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    machineId?: string;
+                    openOnly?: boolean;
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncidentView"][];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OpenIncidentRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedId"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/incidents/{incidentId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    incidentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CloseIncidentRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    openOnly?: boolean;
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertView"][];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/slot/alerts/{alertId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    alertId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SlotReasonRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integration/dead-letters": {
         parameters: {
             query?: never;
@@ -21278,6 +22270,18 @@ export interface components {
             requestedBy: string;
             /** Format: uuid */
             decidedBy: null | string;
+        };
+        AlertView: {
+            /** Format: uuid */
+            alertId: string;
+            /** Format: uuid */
+            machineId: string;
+            kind: string;
+            detail: string;
+            /** Format: date-time */
+            raisedAt: string;
+            /** Format: date-time */
+            acknowledgedAt: null | string;
         };
         ApplyFbCashRequest: {
             /** Format: uuid */
@@ -21650,6 +22654,10 @@ export interface components {
             direction: null | string;
             reasonCode: string;
         };
+        CloseIncidentRequest: {
+            resolution: string;
+            reasonCode: string;
+        };
         ClosePeriodRequest: {
             /** Format: uuid */
             requestId: string;
@@ -21674,6 +22682,13 @@ export interface components {
             /** Format: double */
             variance: number | string;
         };
+        CompPolicyProposalPage: {
+            items: components["schemas"]["CompPolicyProposalView"][];
+            /** Format: date-time */
+            nextBeforeAt: null | string;
+            /** Format: uuid */
+            nextBeforeId: null | string;
+        };
         CompPolicyProposalRequest: {
             /** Format: uuid */
             proposalId: string;
@@ -21684,6 +22699,25 @@ export interface components {
             /** Format: double */
             dailyUserLimit: number | string;
             reasonCode: string;
+        };
+        CompPolicyProposalView: {
+            /** Format: uuid */
+            proposalId: string;
+            /** Format: double */
+            maxPerComp: number | string;
+            /** Format: double */
+            approvalThreshold: number | string;
+            /** Format: double */
+            dailyUserLimit: number | string;
+            status: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: uuid */
+            decidedBy: null | string;
+            /** Format: date-time */
+            decidedAt: null | string;
         };
         CompPolicyView: {
             /** Format: double */
@@ -21874,6 +22908,27 @@ export interface components {
             /** Format: date-time */
             decidedAt: null | string;
         };
+        CurrencyTotal: {
+            currency: string;
+            /** Format: double */
+            coinIn: number | string;
+            /** Format: double */
+            coinOut: number | string;
+            /** Format: double */
+            jackpot: number | string;
+            /** Format: double */
+            win: number | string;
+            /** Format: int64 */
+            gamesPlayed: number | string;
+            /** Format: double */
+            drop: number | string;
+            /** Format: double */
+            holdPercent: null | number | string;
+            /** Format: double */
+            theoreticalWin: number | string;
+            /** Format: double */
+            variance: number | string;
+        };
         DailyCageSummary: {
             /** Format: int32 */
             shiftsOpen: number | string;
@@ -21956,6 +23011,18 @@ export interface components {
             /** Format: uuid */
             requestId: string;
             contract: components["schemas"]["ContractRequest"];
+            reasonCode: string;
+        };
+        DefineMachineRequest: {
+            assetNumber: string;
+            location: string;
+            brand: string;
+            model: string;
+            /** Format: double */
+            denomination: number | string;
+            currency: string;
+            /** Format: double */
+            theoreticalHoldPercent: number | string;
             reasonCode: string;
         };
         DefineMenuItemRequest: {
@@ -22470,6 +23537,10 @@ export interface components {
             code: string;
             message: string;
         };
+        ImportReadingsRequest: {
+            csv: string;
+            reasonCode: string;
+        };
         ImportReport: {
             /** Format: int32 */
             imported: number | string;
@@ -22478,6 +23549,21 @@ export interface components {
         ImportRequest: {
             csv: string;
             reasonCode: string;
+        };
+        /** @enum {unknown} */
+        IncidentKind: "Fault" | "Maintenance";
+        IncidentView: {
+            /** Format: uuid */
+            incidentId: string;
+            /** Format: uuid */
+            machineId: string;
+            kind: string;
+            description: string;
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            closedAt: null | string;
+            resolution: null | string;
         };
         IncomeStatement: {
             /** Format: date */
@@ -22583,6 +23669,9 @@ export interface components {
             requestedBy: string;
             /** Format: uuid */
             decidedBy: null | string;
+        };
+        LicensesView: {
+            products: string[];
         };
         LinkPlayerRequest: {
             /** Format: uuid */
@@ -22726,6 +23815,52 @@ export interface components {
             lifetimeEarned: number | string;
             tier: string;
             recentEntries: components["schemas"]["PointsEntryView"][];
+        };
+        MachineDayPerformance: {
+            /** Format: uuid */
+            machineId: string;
+            assetNumber: string;
+            currency: string;
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            coinIn: number | string;
+            /** Format: double */
+            coinOut: number | string;
+            /** Format: double */
+            jackpot: number | string;
+            /** Format: double */
+            win: number | string;
+            /** Format: int64 */
+            gamesPlayed: number | string;
+            /** Format: double */
+            drop: number | string;
+            /** Format: double */
+            holdPercent: null | number | string;
+            /** Format: double */
+            theoreticalWin: number | string;
+            /** Format: double */
+            variance: number | string;
+        };
+        MachineDetail: {
+            machine: components["schemas"]["MachineSummary"];
+            readings: components["schemas"]["ReadingView"][];
+        };
+        MachineSummary: {
+            /** Format: uuid */
+            machineId: string;
+            assetNumber: string;
+            location: string;
+            brand: string;
+            model: string;
+            /** Format: double */
+            denomination: number | string;
+            currency: string;
+            /** Format: double */
+            theoreticalHoldPercent: number | string;
+            /** Format: date-time */
+            lastReadAt: null | string;
+            lastMeters: null | components["schemas"]["SlotMeters"];
         };
         MaintenancePage: {
             items: components["schemas"]["MaintenanceView"][];
@@ -22943,6 +24078,13 @@ export interface components {
             actorId: string;
             /** Format: date-time */
             at: string;
+        };
+        OpenIncidentRequest: {
+            assetNumber: string;
+            kind: components["schemas"]["IncidentKind"];
+            description: string;
+            reference: string;
+            reasonCode: string;
         };
         OpenShiftRequest: {
             opening: components["schemas"]["DrawerAmount"][];
@@ -23197,6 +24339,10 @@ export interface components {
             employerSocial: number | string;
             /** Format: double */
             net: number | string;
+        };
+        PerformanceReport: {
+            rows: components["schemas"]["MachineDayPerformance"][];
+            totals: components["schemas"]["CurrencyTotal"][];
         };
         PerformanceView: {
             /** Format: uuid */
@@ -23519,6 +24665,26 @@ export interface components {
             /** Format: double */
             playerResult: null | number | string;
             reasonCode: string;
+        };
+        ReadingRequest: {
+            assetNumber: string;
+            /** Format: date-time */
+            readAt: string;
+            /** Format: double */
+            coinIn: number | string;
+            /** Format: double */
+            coinOut: number | string;
+            /** Format: double */
+            jackpot: number | string;
+            /** Format: int64 */
+            gamesPlayed: number | string;
+            reference: string;
+            reasonCode: null | string;
+            /** Format: double */
+            drop?: null | number | string;
+            /** @default false */
+            isReset: boolean;
+            note?: null | string;
         };
         ReadingView: {
             /** Format: date-time */
@@ -23944,6 +25110,42 @@ export interface components {
             roomTypeId: string;
             status: string;
         };
+        RuleProposalPage: {
+            items: components["schemas"]["RuleProposalView"][];
+            /** Format: date-time */
+            nextBeforeAt: null | string;
+            /** Format: uuid */
+            nextBeforeId: null | string;
+        };
+        RuleProposalView: {
+            /** Format: uuid */
+            proposalId: string;
+            /** Format: int32 */
+            baseVersion: number | string;
+            /** Format: double */
+            tryPerPoint: number | string;
+            /** Format: int64 */
+            minRedeemPoints: number | string;
+            /** Format: int64 */
+            maxRedeemPoints: number | string;
+            /** Format: int64 */
+            silverFrom: number | string;
+            /** Format: int64 */
+            goldFrom: number | string;
+            /** Format: int64 */
+            platinumFrom: number | string;
+            /** Format: int32 */
+            expiryMonths: number | string;
+            status: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: uuid */
+            decidedBy: null | string;
+            /** Format: date-time */
+            decidedAt: null | string;
+        };
         RunningRatingView: {
             /** Format: uuid */
             ratingId: string;
@@ -24114,6 +25316,24 @@ export interface components {
             /** Format: uuid */
             approvedBy: null | string;
         };
+        ShiftListItem: {
+            /** Format: uuid */
+            shiftId: string;
+            /** Format: uuid */
+            cashierId: string;
+            terminal: string;
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            closedAt: null | string;
+        };
+        ShiftListPage: {
+            items: components["schemas"]["ShiftListItem"][];
+            /** Format: date-time */
+            nextBeforeAt: null | string;
+            /** Format: uuid */
+            nextBeforeId: null | string;
+        };
         ShiftSummary: {
             /** Format: uuid */
             shiftId: string;
@@ -24172,6 +25392,26 @@ export interface components {
             denomination: number | string;
             currency: string;
             readings: components["schemas"]["ReadingView"][];
+        };
+        SlotMeters: {
+            /** Format: double */
+            coinIn: number | string;
+            /** Format: double */
+            coinOut: number | string;
+            /** Format: double */
+            jackpot: number | string;
+            /** Format: int64 */
+            gamesPlayed: number | string;
+            /** Format: double */
+            drop: number | string;
+            /** Format: double */
+            machineWin?: number | string;
+            isValid?: boolean;
+            isValidDelta?: boolean;
+            isZero?: boolean;
+        };
+        SlotReasonRequest: {
+            reasonCode: string;
         };
         /** @enum {unknown} */
         SmokingPreference: "NoPreference" | "Smoker" | "NonSmoker";
@@ -24659,6 +25899,19 @@ export interface components {
             grants: string[];
             denied: string[];
             effective: string[];
+        };
+        UserLookupItem: {
+            /** Format: uuid */
+            userId: string;
+            displayName: string;
+            employeeCode: string;
+            isActive: boolean;
+        };
+        UserLookupPage: {
+            items: components["schemas"]["UserLookupItem"][];
+            nextAfterName: null | string;
+            /** Format: uuid */
+            nextAfterId: null | string;
         };
         UserSummary: {
             /** Format: uuid */

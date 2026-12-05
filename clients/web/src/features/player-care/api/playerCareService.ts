@@ -9,7 +9,6 @@ export const BIRTHDAY_DAY_CHOICES = [7, 14, 30] as const;
 
 /** Host portföyü, oyuncu tercihleri ve doğum günleri (Spec 005, 023). Değişiklikler gerekçe kodlu ve audit'lidir. */
 export interface PlayerCareService {
-  hostCandidates(): Promise<HostCandidate[]>;
   hostPlayers(hostUserId: string): Promise<HostPlayer[]>;
   assignHost(playerId: string, hostUserId: string | null, reasonCode: string): Promise<void>;
   birthdays(from: string, days: number): Promise<Birthday[]>;
@@ -19,7 +18,6 @@ export interface PlayerCareService {
 export function createPlayerCareService(api: SgtApi): PlayerCareService {
   const { client } = api;
   return {
-    hostCandidates: () => api.data<HostCandidate[]>(client.GET("/api/v1/identity/users")),
     hostPlayers: (hostUserId) =>
       api.data<HostPlayer[]>(client.GET("/api/v1/players/hosts/{hostUserId}/players", { params: { path: { hostUserId } } })),
     assignHost: (playerId, hostUserId, reasonCode) =>

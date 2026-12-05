@@ -4,15 +4,15 @@ import { useState } from "react";
 import { Can, ScreenGuard } from "@/shared/access/AccessProvider";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 import { PlayerLookupField } from "@/shared/lookup/PlayerLookupField";
+import { UserLookupField } from "@/shared/lookup/UserLookupField";
 import { Button } from "@/shared/ui/Button";
 import { DataGrid } from "@/shared/ui/DataGrid";
-import { SelectField } from "@/shared/ui/form";
 import { Page, Section } from "@/shared/ui/layout";
 import { OperationDialog, OperationForm } from "@/shared/ui/OperationForm";
 import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import type { HostPlayer } from "../api/playerCareService";
 import { createPlayerCareService } from "../api/playerCareService";
-import { useHostCandidates, useHostPlayers } from "../hooks/usePlayerCare";
+import { useHostPlayers } from "../hooks/usePlayerCare";
 
 const SCREEN = "player.host";
 
@@ -24,7 +24,6 @@ function HostContent() {
   const [token, setToken] = useState(0);
   const [active, setActive] = useState<Active>(null);
   const [playerId, setPlayerId] = useState("");
-  const candidates = useHostCandidates();
   const portfolio = useHostPlayers(hostId, token);
   const close = () => {
     setActive(null);
@@ -46,15 +45,10 @@ function HostContent() {
         </>
       }
     >
-      <ProblemAlert error={candidates.error ?? portfolio.error} />
+      <ProblemAlert error={portfolio.error} />
       <Section>
         <div className="inline-form">
-          <SelectField label={t("host.host")} value={hostId} onChange={(e) => setHostId(e.target.value)}>
-            <option value="">—</option>
-            {(candidates.data ?? []).filter((u) => u.isActive).map((u) => (
-              <option key={u.userId} value={u.userId}>{u.displayName} · {u.employeeCode}</option>
-            ))}
-          </SelectField>
+          <UserLookupField label={t("host.host")} value={hostId} onChange={setHostId} />
         </div>
       </Section>
       <Section title={t("host.portfolio")} flush>

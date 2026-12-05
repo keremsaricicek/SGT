@@ -188,6 +188,7 @@ function CompsContent() {
         {active === "policyDecision" ? (
           <ProposalDecisionForm
             lastProposalId={lastProposal}
+            loadPending={(api) => createLoyaltyService(api).pendingPolicyProposals()}
             onCancel={close}
             onDone={done}
             decide={(id, approve, reasonCode) => (api) => createLoyaltyService(api).decidePolicy(id, approve, reasonCode)}

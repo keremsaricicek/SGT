@@ -46,6 +46,13 @@ export interface DirectCompPageView {
   readonly nextCursor: string | null;
 }
 
+/** Karar formunda seçilecek bekleyen öneri/talep: kimlik elle yazılmaz; özet yalnız sayı/ad içerir (kişisel veri yok). */
+export interface PendingProposal {
+  readonly id: string;
+  readonly requestedAt: string;
+  readonly summary: string;
+}
+
 /** Doğrudan comp ve loyalty kuralları/politikası (Spec 022, 025). Politika ve kural değişikliği öner/onayla (dört göz). */
 export interface LoyaltyService {
   directComps(filter: { status?: string; cursor: string | null }): Promise<DirectCompPageView>;
@@ -57,6 +64,9 @@ export interface LoyaltyService {
   rules(): Promise<LoyaltyRules>;
   proposeRules(body: LoyaltyRulesInput): Promise<void>;
   decideRules(proposalId: string, approve: boolean, reasonCode: string): Promise<void>;
+  pendingRuleProposals(): Promise<PendingProposal[]>;
+  pendingPolicyProposals(): Promise<PendingProposal[]>;
+  pendingAdjustments(): Promise<PendingProposal[]>;
   expirePoints(body: ExpiryInput): Promise<ExpiryResult>;
   requestPointsAdjustment(body: PointsAdjustmentInput): Promise<string>;
   decidePointsAdjustment(requestId: string, approve: boolean, reasonCode: string): Promise<void>;
@@ -91,6 +101,24 @@ export function createLoyaltyService(api: SgtApi): LoyaltyService {
       api.done(
         client.POST("/api/v1/loyalty/rules/proposals/{proposalId}/decision", { params: { path: { proposalId } }, body: decision(approve, reasonCode) }),
       ),
+    async pendingRuleProposals() {
+      const page = await api.data<Schemas["RuleProposalPage"]>(client.GET("/api/v1/loyalty/rules/proposals", { params: { query: { status: "Pending", take: PAGE_SIZE } } }));
+      return page.items.map((p) => ({
+        id: p.proposalId,
+        requestedAt: p.requestedAt,
+        summary: `${p.tryPerPoint} · ${p.minRedeemPoints}–${p.maxRedeemPoints} · ${p.silverFrom}/${p.goldFrom}/${p.platinumFrom} · ${p.expiryMonths}`,
+      }));
+    },
+    async pendingPolicyProposals() {
+      const page = await api.data<Schemas["CompPolicyProposalPage"]>(
+        client.GET("/api/v1/loyalty/comp-policy/proposals", { params: { query: { status: "Pending", take: PAGE_SIZE } } }),
+      );
+      return page.items.map((p) => ({ id: p.proposalId, requestedAt: p.requestedAt, summary: `${p.maxPerComp} · ${p.approvalThreshold} · ${p.dailyUserLimit}` }));
+    },
+    async pendingAdjustments() {
+      const page = await api.data<Schemas["PointsAdjustmentPage"]>(client.GET("/api/v1/loyalty/adjustments", { params: { query: { status: "Pending", take: PAGE_SIZE } } }));
+      return page.items.map((a) => ({ id: a.id, requestedAt: a.requestedAt, summary: `${Number(a.points) > 0 ? "+" : ""}${a.points} · ${a.text}` }));
+    },
     expirePoints: (body) => api.data<ExpiryResult>(client.POST("/api/v1/loyalty/jobs/expire-points", { body })),
     requestPointsAdjustment: async (body) => (await api.data<Schemas["CreatedId"]>(client.POST("/api/v1/loyalty/adjustments", { body }))).id,
     decidePointsAdjustment: (requestId, approve, reasonCode) =>

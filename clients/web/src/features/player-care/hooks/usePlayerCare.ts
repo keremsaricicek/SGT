@@ -3,10 +3,6 @@
 import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import { createPlayerCareService } from "../api/playerCareService";
 
-export function useHostCandidates() {
-  return useApiQuery("identity/users#hosts", (api) => createPlayerCareService(api).hostCandidates());
-}
-
 export function useHostPlayers(hostUserId: string, token: number) {
   return useApiQuery(hostUserId ? `players/hosts/${hostUserId}#${token}` : null, (api) => createPlayerCareService(api).hostPlayers(hostUserId));
 }

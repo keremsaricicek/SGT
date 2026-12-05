@@ -34,14 +34,14 @@ export function PlayerLink({ playerId }: { playerId: string }) {
   );
 }
 
-/** Oyuncunun bağlı otel rezervasyonları. Sunucuda oyuncuya göre filtre yok: yüklenen sayfalardan süzülür. */
+/** Oyuncunun bağlı otel rezervasyonları (sunucuda oyuncuya göre süzülür; doğrudan ya da bağlı misafir üzerinden). */
 export function LinkedReservations({ playerId }: { playerId: string }) {
   const t = useT();
   const { policy } = useAccess();
   const canOpen = policy.canView(SCREEN_HOTEL_RESERVATIONS);
   const rows = useApiQuery(canOpen ? `cross/reservations/${playerId}` : null, async (api) => {
-    const page = await api.data<Schemas["ReservationPage"]>(api.client.GET("/api/v1/hotel/reservations", { params: { query: { take: 100 } } }));
-    return page.items.filter((r) => r.playerId === playerId);
+    const page = await api.data<Schemas["ReservationPage"]>(api.client.GET("/api/v1/hotel/reservations", { params: { query: { playerId, take: 100 } } }));
+    return page.items;
   });
   if (!canOpen) return null;
   return (

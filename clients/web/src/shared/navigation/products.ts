@@ -28,13 +28,17 @@ export function productOfPath(pathname: string): ProductId | null {
   return match ? productOfGroup(match.group) : null;
 }
 
+/** Sunucu lisans adları (GET /identity/me/licenses) → web ürünü. S Slot ayrı ürün değil, S Plus içindedir. */
+const LICENSE_PRODUCT: Readonly<Record<string, ProductId>> = { SPlus: "splus", SSlot: "splus", SVista: "svista" };
+
 /**
- * Lisanslı/yetkili ürünler. Sunucuda ürün lisansı bilgisi henüz yok; bu yüzden kullanıcının menüsündeki
- * (izin kataloğundan gelen) ekranlardan türetilir: ürünün en az bir ekranı görünüyorsa ürün açıktır.
+ * Açık ürünler: kullanıcının menüsünde ürünün en az bir ekranı görünüyorsa VE (lisans bilgisi geldiyse) müşterinin
+ * lisansında o ürün varsa. Lisans bilgisi yoksa (henüz yüklenmedi/okunamadı) yalnız menüye bakılır.
  */
-export function availableProducts(entries: readonly NavEntry[]): ProductId[] {
+export function availableProducts(entries: readonly NavEntry[], licensed: readonly string[] | null = null): ProductId[] {
   const present = new Set(entries.map((e) => productOfGroup(e.group)));
-  return PRODUCTS.filter((p) => present.has(p));
+  const allowed = licensed === null ? null : new Set(licensed.map((l) => LICENSE_PRODUCT[l]).filter((p): p is ProductId => p !== undefined));
+  return PRODUCTS.filter((p) => present.has(p) && (allowed === null || allowed.has(p)));
 }
 
 export function entriesOfProduct(entries: readonly NavEntry[], product: ProductId): NavEntry[] {

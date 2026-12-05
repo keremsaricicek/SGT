@@ -5,7 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useAccess } from "@/shared/access/AccessProvider";
+import type { Schemas } from "@/shared/api/client";
 import { useAuth } from "@/shared/auth/AuthProvider";
+import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import type { Locale } from "@/shared/i18n/I18nProvider";
 import { LOCALES, useI18n } from "@/shared/i18n/I18nProvider";
 import { screenLabel } from "@/shared/i18n/labels";
@@ -72,9 +74,10 @@ function useNavShortcuts(entries: readonly NavEntry[]) {
  * Her ürünün son açık ekranı hatırlanır; ürün değişince oraya dönülür (sayfa yeniden yüklenmez).
  */
 function useProduct(entries: readonly NavEntry[]) {
+  const licenses = useApiQuery("identity/me/licenses", (api) => api.data<Schemas["LicensesView"]>(api.client.GET("/api/v1/identity/me/licenses")));
   const pathname = usePathname();
   const router = useRouter();
-  const available = availableProducts(entries);
+  const available = availableProducts(entries, licenses.data?.products ?? null);
   const fromPath = productOfPath(pathname);
   const remembered = recalledProduct();
   const wanted = fromPath ?? remembered ?? available[0] ?? "splus";

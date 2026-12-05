@@ -15,21 +15,28 @@ interface Props {
 
 /**
  * Vardiya seçici: kimlik elle yazılmaz; seçenek "terminal · açılış zamanı" adıyla gösterilir.
- * Sunucuda vardiya listesi ucu yok; oturumdaki kasiyerin açık vardiyası (GET /cage/shifts/mine) tek seçenektir.
+ * Seçenekler açık vardiyalar listesidir (GET /cage/shifts); oturumdaki kasiyerin kendi açık vardiyası varsa başta seçili gelir.
  */
 export function ShiftSelectField({ value, onChange }: Props) {
   const { t, locale } = useI18n();
   const mine = useMyShift();
-  const summary = useApiQuery(mine.shiftId ? `cage/shifts/${mine.shiftId}` : null, (api) =>
-    api.data<Schemas["ShiftSummary"]>(api.client.GET("/api/v1/cage/shifts/{shiftId}", { params: { path: { shiftId: mine.shiftId ?? "" } } })),
+  const list = useApiQuery("cage/shifts#open", (api) =>
+    api.data<Schemas["ShiftListPage"]>(api.client.GET("/api/v1/cage/shifts", { params: { query: { status: "open", take: 100 } } })),
   );
+  const shifts = list.data?.items ?? [];
   useEffect(() => {
-    if (mine.shiftId && !value) onChange(mine.shiftId);
+    if (!value && mine.shiftId) onChange(mine.shiftId);
   }, [mine.shiftId, value, onChange]);
-  const name = summary.data ? t("shift.mine", { terminal: summary.data.terminal, opened: formatDateTime(locale, summary.data.openedAt) }) : "…";
+  const loading = list.loading || mine.loading;
   return (
     <SelectField label={t("common.shift")} value={value} onChange={(e) => onChange(e.target.value)} required className="span-all">
-      {mine.shiftId ? <option value={mine.shiftId}>{name}</option> : <option value="">{mine.loading ? t("app.loading") : t("shift.none")}</option>}
+      {shifts.length === 0 ? <option value="">{loading ? t("app.loading") : t("shift.none")}</option> : null}
+      {shifts.length > 0 && !value ? <option value="">—</option> : null}
+      {shifts.map((s) => (
+        <option key={s.shiftId} value={s.shiftId}>
+          {t("shift.mine", { terminal: s.terminal, opened: formatDateTime(locale, s.openedAt) })}
+        </option>
+      ))}
     </SelectField>
   );
 }

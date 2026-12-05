@@ -147,6 +147,7 @@ function RulesContent() {
         {active === "decision" ? (
           <ProposalDecisionForm
             lastProposalId={lastProposal}
+            loadPending={(api) => createLoyaltyService(api).pendingRuleProposals()}
             onCancel={close}
             onDone={() => {
               close();

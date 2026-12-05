@@ -12,6 +12,15 @@ describe("ürünler", () => {
     expect(availableProducts([])).toEqual([]);
   });
 
+  it("lisans bilgisi geldiyse lisanssız ürünü menüde olsa da kapatır; S Slot lisansı S Plus içinde sayılır", () => {
+    const both = only("player.search", "hotel.guests");
+    expect(availableProducts(both, ["Core", "SPlus"])).toEqual(["splus"]);
+    expect(availableProducts(both, ["Core", "SVista"])).toEqual(["svista"]);
+    expect(availableProducts(both, ["Core", "SSlot"])).toEqual(["splus"]);
+    expect(availableProducts(both, null)).toEqual(["splus", "svista"]);
+    expect(availableProducts(both, ["Core"])).toEqual([]);
+  });
+
   it("yolu ürüne eşler; bilinmeyen yol null", () => {
     expect(productOfPath("/otel/rezervasyonlar/abc")).toBe("svista");
     expect(productOfPath("/oyuncular/123")).toBe("splus");
