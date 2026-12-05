@@ -51,28 +51,54 @@ public sealed class CasinoReportTests
     }
 
     [Fact]
-    public async Task KK4_drop_hold_uses_chip_sales_as_drop_and_leaves_hold_empty_when_drop_is_zero()
+    public async Task KK4_drop_hold_uses_account_buy_ins_plus_markers_as_drop_and_leaves_hold_empty_when_drop_is_zero()
     {
-        var cage = new CageByDay(d => d == Today ? Cage(0m, 0m) : Cage(200m, 0m));
+        DailyCageSummary Day(decimal buyIn, decimal marker) =>
+            new(1, 1, 0, [new CageCurrencyTotals("TRY", 999m, 0m, 0m, 0m, 0m)], [new CageFlowTotals("TRY", buyIn, 0m, 0m, marker, 0m, 0m, 0m)]);
+        var cage = new CageByDay(d => d == Today ? Day(0m, 0m) : Day(150m, 50m));
         var floor = new FloorByDay(_ => new DailyFloorSummary(4, [new LiveCurrencyTotals("TRY", 50m, 30m)], []));
 
         var data = await new DropHoldReport(cage, floor).Build(Tenant, Range(2), default);
 
-        Assert.Equal(["2026-12-03", "TRY", "200.00", "30.00", "15.00"], data.Rows![0]);
+        Assert.Equal(["2026-12-03", "TRY", "200.00", "30.00", "15.00"], data.Rows![0]); // çip satışı (999) drop değildir
         Assert.Equal(["2026-12-04", "TRY", "0.00", "30.00", string.Empty], data.Rows[1]);
+        Assert.Contains("buy-in", new DropHoldReport(cage, floor).Columns[2].Title, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task KK5_table_deviation_is_result_minus_theoretical_and_slot_hold_is_win_over_coin_in()
+    public async Task KK5_table_performance_is_hourly_with_one_query_and_slot_hold_is_win_over_coin_in()
     {
-        var floor = new FloorByDay(_ => new DailyFloorSummary(
-            4, [new LiveCurrencyTotals("EUR", 50m, 80m)], [new SlotCurrencyTotals("EUR", 1000m, 80m)]));
+        var hourly = new HourlyFake([
+            new TableHourTotals(Today, 22, "BJ-2", "EUR", 3, 50m, 80m),
+            new TableHourTotals(Today, 21, "BJ-2", "EUR", 1, 10m, -5m),
+        ]);
+        var floor = new FloorByDay(_ => new DailyFloorSummary(4, [], [new SlotCurrencyTotals("EUR", 1000m, 80m)]));
 
-        var table = await new TablePerformanceReport(floor).Build(Tenant, Range(1), default);
+        var table = await new TablePerformanceReport(hourly).Build(Tenant, Range(3), default);
         var slot = await new SlotPerformanceReport(floor).Build(Tenant, Range(1), default);
 
-        Assert.Equal(["2026-12-04", "EUR", "4", "50.00", "80.00", "30.00"], table.Rows![0]);
+        Assert.Equal(1, hourly.Calls);
+        Assert.Equal(BusinessDay.For(Today.AddDays(-2)).Start, hourly.LastFrom);
+        Assert.Equal(BusinessDay.For(Today).End, hourly.LastTo);
+        Assert.Equal(["2026-12-04", "21:00", "BJ-2", "EUR", "1", "10.00", "-5.00", "-15.00"], table.Rows![0]); // saate göre sıralı
+        Assert.Equal(["2026-12-04", "22:00", "BJ-2", "EUR", "3", "50.00", "80.00", "30.00"], table.Rows[1]);
         Assert.Equal(["2026-12-04", "EUR", "1000.00", "80.00", "8.00"], slot.Rows![0]);
+    }
+
+    private sealed class HourlyFake(IReadOnlyList<TableHourTotals> rows) : ITableHourlyQuery
+    {
+        public int Calls { get; private set; }
+
+        public DateTimeOffset LastFrom { get; private set; }
+
+        public DateTimeOffset LastTo { get; private set; }
+
+        public Task<IReadOnlyList<TableHourTotals>> ForRange(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
+        {
+            Calls++;
+            (LastFrom, LastTo) = (from, to);
+            return Task.FromResult(rows);
+        }
     }
 
     [Fact]

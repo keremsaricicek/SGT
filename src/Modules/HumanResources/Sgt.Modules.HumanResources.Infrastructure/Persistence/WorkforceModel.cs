@@ -72,6 +72,7 @@ public sealed partial class HrDbContext
             e.ToTable("overtime_requests");
             e.HasKey(r => new { r.TenantId, r.Id });
             e.HasIndex(r => new { r.TenantId, r.RequestedAt, r.Id });
+            e.HasIndex(r => new { r.TenantId, r.WorkDate }).HasFilter("status = 'Approved'").HasDatabaseName("ix_overtime_tenant_work_date"); // rapor: onaylı mesai aralığı
             e.HasIndex(r => new { r.TenantId, r.EmployeeId, r.WorkDate }).IsUnique().HasFilter("status IN ('Pending','Approved')").HasDatabaseName("ux_overtime_one_active_per_day");
             e.HasOne<EmployeeRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.EmployeeId }).OnDelete(DeleteBehavior.Restrict);
             ConfigureDecision(e);

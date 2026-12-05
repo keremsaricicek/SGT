@@ -13,3 +13,6 @@ yayımlayana dek kaynak bağlı değildir ve rapor "veri yok" döner; bağlama y
 - KK3: İK raporu (`report.hr:view`): departman bazında kadro, devam, fazla mesai, bordro toplamı (port: `IHrReportSource`); kişi adı/TC içermez, yalnız toplamlar.
 - KK4: Kaynak yoksa 200 ve `hasData=false`; sütunlar yine döner. Tarih aralığı, sayfalama, yetki ve tenant kuralları Spec 045 ile aynıdır.
 - KK5: Rapor tanımları DI ile bulunur; kayıtlı olmayan kod 404.
+
+## Kaynaklar (Aralık 2026)
+F&B (`IFbReportQuery`: kapanan adisyon satışı, comp ödemesi, dönem sonu stok miktarı; maliyet verisi olmadığından stok değeri yok), Muhasebe (`IAccountingSummaryQuery`: mizan + gelir/gider) ve İK (`IHrReportQuery`: departman kadro/devam/mesai/bordro net) salt-okuma Contracts sorgularına bağlıdır.

@@ -4,7 +4,7 @@ using static Sgt.Modules.Reporting.Application.Reports.ReportFormat;
 
 namespace Sgt.Modules.Reporting.Application.Reports;
 
-/// <summary>F&B ürün satışı, comp maliyeti ve stok değeri (Spec 046 KK1).</summary>
+/// <summary>F&B ürün satışı, comp ödemesi ve dönem sonu stok miktarı (Spec 046 KK1). Maliyet verisi olmadığından stok değeri yoktur.</summary>
 public sealed class FbReport(IFbReportSource source) : IReportDefinition
 {
     public string Code => "fnb";
@@ -16,7 +16,7 @@ public sealed class FbReport(IFbReportSource source) : IReportDefinition
     public IReadOnlyList<ReportColumn> Columns { get; } =
     [
         new("product", "Ürün"), new("currency", "Para birimi"), new("quantity", "Adet", true), new("sales", "Satış", true),
-        new("compCost", "Comp maliyeti", true), new("stockValue", "Stok değeri", true),
+        new("compAmount", "Comp tutarı", true), new("stockQuantity", "Stok miktarı (dönem sonu)", true),
     ];
 
     public async Task<ReportData> Build(TenantId tenantId, ReportRange range, CancellationToken ct)
@@ -26,7 +26,7 @@ public sealed class FbReport(IFbReportSource source) : IReportDefinition
             ? ReportData.NoData
             : new ReportData(rows
                 .OrderBy(r => r.Product, StringComparer.Ordinal).ThenBy(r => r.Currency, StringComparer.Ordinal)
-                .Select(r => (IReadOnlyList<string>)[r.Product, r.Currency, Num(r.Quantity), Num(r.SalesAmount), Num(r.CompCost), Num(r.StockValue)])
+                .Select(r => (IReadOnlyList<string>)[r.Product, r.Currency, Num(r.Quantity), Num(r.SalesAmount), Num(r.CompAmount), Num(r.StockQuantity)])
                 .ToList());
     }
 }

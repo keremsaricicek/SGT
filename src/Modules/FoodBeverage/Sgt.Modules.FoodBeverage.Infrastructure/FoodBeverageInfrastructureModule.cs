@@ -32,6 +32,7 @@ public static class FoodBeverageInfrastructureModule
         services.AddScoped<IMenuRepository, MenuRepository>();
         services.AddScoped<ITabRepository, TabRepository>();
         services.AddScoped<IStockRepository, StockRepository>();
+        services.AddScoped<IFbReportQuery, FbReportQuery>();
         services.AddScoped<IFbUnitOfWork, FbUnitOfWork>();
         services.AddScoped<StockConsumer>();
         services.AddScoped<CompPaymentGuard>();

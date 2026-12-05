@@ -48,6 +48,7 @@ public static class CasinoPlayerInfrastructureModule
         services.TryAddScoped<ICardReader, UnconfiguredCardReader>();
         services.AddScoped<IBirthdayJournal, BirthdayJournal>();
         services.AddScoped<IHostPortfolioQuery, HostPortfolioQuery>();
+        services.AddScoped<IPlayerReportQuery, PlayerReportQuery>();
         services.AddScoped<IPlayerHistoryReader, PlayerHistoryReader>();
         services.AddScoped<IPlayerLocationSource, TablePlayerLocationSource>();
 

@@ -359,6 +359,9 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_stock_movements");
 
+                    b.HasIndex("TenantId", "At")
+                        .HasDatabaseName("ix_stock_movements_tenant_at");
+
                     b.HasIndex("TenantId", "SourceId", "StockItemId")
                         .IsUnique()
                         .HasDatabaseName("ux_stock_movements_sale_once")
@@ -565,6 +568,10 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_tabs");
+
+                    b.HasIndex("TenantId", "ClosedAt")
+                        .HasDatabaseName("ix_tabs_tenant_closed_at")
+                        .HasFilter("status = 'Closed'");
 
                     b.HasIndex("TenantId", "OpenedAt", "Id")
                         .HasDatabaseName("ix_tabs_tenant_id_opened_at_id");

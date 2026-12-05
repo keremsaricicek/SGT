@@ -37,6 +37,7 @@ public static class FinanceInfrastructureModule
         services.AddScoped<IFinanceUnitOfWork, FinanceUnitOfWork>();
         services.AddScoped<CageOperation>();
         services.AddScoped<IDailyCageQuery, DailyCageQuery>();
+        services.AddScoped<IPlayerAccountReportQuery, PlayerAccountReportQuery>();
         services.AddScoped<ICageAdjustmentRepository, CageAdjustmentRepository>();
         services.AddScoped<ICommandHandler<RequestCageAdjustmentCommand, Guid>, RequestCageAdjustmentHandler>();
         services.AddScoped<ICommandHandler<DecideCageAdjustmentCommand>, DecideCageAdjustmentHandler>();

@@ -7,8 +7,11 @@ namespace Sgt.Modules.Reporting.Application.Ports;
 public sealed record PlayerValueRow(
     string PlayerNumber, string Currency, decimal AverageDailyTheo, decimal TotalWager, decimal WinLoss, decimal CompGiven, long LoyaltyPoints);
 
-/// <summary>Host/PR satırı (Spec 045 KK6): host adı, portföy ve sonuç toplamları.</summary>
-public sealed record HostActivityRow(string HostName, string Currency, int Players, int Visits, decimal TheoreticalWin, decimal CompGiven);
+/// <summary>
+/// Host/PR satırı (Spec 045 KK6): host adı, portföy ve sonuç toplamları. Collections = marker geri ödemesi (tahsilat).
+/// Players: host'a atanan oyuncu sayısı; Visits: portföydeki oyuncuların oynadığı gün sayıları toplamı.
+/// </summary>
+public sealed record HostActivityRow(string HostName, string Currency, int Players, int Visits, decimal TheoreticalWin, decimal CompGiven, decimal Collections);
 
 /// <summary>
 /// Kaynak portları: ilgili modülün Contracts sorgusu yayımlanınca Infrastructure'da adaptör yazılır. Bağlı kaynak yoksa null döner ("veri yok").
@@ -42,8 +45,11 @@ public interface IReconciliationSource
     Task<IReadOnlyList<ReconciliationFigure>?> Figures(TenantId tenantId, BusinessDay day, CancellationToken ct);
 }
 
-/// <summary>F&B satış/stok satırı (Spec 046 KK1): ürün bazında; stok değeri dönem sonu.</summary>
-public sealed record FbReportRow(string Product, string Currency, decimal Quantity, decimal SalesAmount, decimal CompCost, decimal StockValue);
+/// <summary>
+/// F&B satır (Spec 046 KK1). Satır türleri: ürün satışı (Quantity, SalesAmount), comp ödemesi toplamı (CompAmount; ürün kırılımı yok),
+/// stok bakiyesi (StockQuantity, dönem sonu). Maliyet bilgisi olmadığından stok değeri değil miktar verilir.
+/// </summary>
+public sealed record FbReportRow(string Product, string Currency, decimal Quantity, decimal SalesAmount, decimal CompAmount, decimal StockQuantity);
 
 /// <summary>Muhasebe özet satırı (Spec 046 KK2): bölüm (Mizan/Gelir/Departman), kalem ve tutarlar.</summary>
 public sealed record AccountingReportRow(string Section, string Item, string Currency, decimal Debit, decimal Credit, decimal Balance);

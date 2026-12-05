@@ -54,6 +54,7 @@ public sealed class FbDbContext(DbContextOptions<FbDbContext> options) : DbConte
             e.HasKey(t => new { t.TenantId, t.Id });
             e.HasIndex(t => new { t.TenantId, t.OpenedAt, t.Id });
             e.HasIndex(t => new { t.TenantId, t.Status, t.OpenedAt });
+            e.HasIndex(t => new { t.TenantId, t.ClosedAt }).HasFilter("status = 'Closed'").HasDatabaseName("ix_tabs_tenant_closed_at"); // rapor: kapanan adisyonlar
             e.Property(t => t.Place).HasMaxLength(50);
             e.Property(t => t.Currency).HasColumnType("char(3)");
             e.Property(t => t.Status).HasMaxLength(10);
@@ -114,6 +115,7 @@ public sealed class FbDbContext(DbContextOptions<FbDbContext> options) : DbConte
             e.ToTable("stock_movements");
             e.HasKey(m => new { m.TenantId, m.Id });
             e.HasIndex(m => new { m.TenantId, m.StockItemId, m.At, m.Id });
+            e.HasIndex(m => new { m.TenantId, m.At }).HasDatabaseName("ix_stock_movements_tenant_at"); // rapor: dönem sonu stok
             e.HasIndex(m => new { m.TenantId, m.SourceId, m.StockItemId }).IsUnique().HasFilter("kind = 'Sale'").HasDatabaseName("ux_stock_movements_sale_once");
             e.Property(m => m.Kind).HasMaxLength(20);
             e.Property(m => m.Quantity).HasPrecision(18, 3);

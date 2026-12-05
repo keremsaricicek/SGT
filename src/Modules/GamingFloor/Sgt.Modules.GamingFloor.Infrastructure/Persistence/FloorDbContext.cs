@@ -66,6 +66,7 @@ public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : D
             e.Property(r => r.TotalBet).HasPrecision(18, 2);
             e.Property(r => r.HandResult).HasPrecision(18, 2);
             e.HasIndex(r => new { r.TableId, r.Seat }).IsUnique().HasFilter("finished_at IS NULL AND seat IS NOT NULL");
+            e.HasIndex(r => new { r.TenantId, r.FinishedAt }).HasFilter("finished_at IS NOT NULL").HasDatabaseName("ix_ratings_tenant_finished_at"); // günlük/aralık raporları
             e.HasIndex(r => new { r.TenantId, r.TableId, r.StartedAt }); // masa oturumundan beri el sonucu toplamı (HandResultSince)
             e.Property(r => r.Version).IsRowVersion();
             e.HasMany(r => r.Corrections).WithOne().HasForeignKey(c => c.RatingId);

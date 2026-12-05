@@ -42,7 +42,7 @@ public sealed class HostReport(IHostActivitySource source) : IReportDefinition
     public IReadOnlyList<ReportColumn> Columns { get; } =
     [
         new("host", "Host"), new("currency", "Para birimi"), new("players", "Oyuncu", true), new("visits", "Ziyaret", true),
-        new("theoreticalWin", "Teorik kazanç", true), new("comp", "Comp", true),
+        new("theoreticalWin", "Teorik kazanç", true), new("comp", "Comp", true), new("collections", "Tahsilat (marker geri ödeme)", true),
     ];
 
     public async Task<ReportData> Build(TenantId tenantId, ReportRange range, CancellationToken ct)
@@ -52,7 +52,7 @@ public sealed class HostReport(IHostActivitySource source) : IReportDefinition
             ? ReportData.NoData
             : new ReportData(rows
                 .OrderBy(r => r.HostName, StringComparer.Ordinal).ThenBy(r => r.Currency, StringComparer.Ordinal)
-                .Select(r => (IReadOnlyList<string>)[r.HostName, r.Currency, Num(r.Players), Num(r.Visits), Num(r.TheoreticalWin), Num(r.CompGiven)])
+                .Select(r => (IReadOnlyList<string>)[r.HostName, r.Currency, Num(r.Players), Num(r.Visits), Num(r.TheoreticalWin), Num(r.CompGiven), Num(r.Collections)])
                 .ToList());
     }
 }

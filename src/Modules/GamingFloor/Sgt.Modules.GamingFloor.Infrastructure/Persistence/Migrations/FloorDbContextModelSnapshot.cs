@@ -482,6 +482,10 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_ratings_table_id_seat")
                         .HasFilter("finished_at IS NULL AND seat IS NOT NULL");
 
+                    b.HasIndex("TenantId", "FinishedAt")
+                        .HasDatabaseName("ix_ratings_tenant_finished_at")
+                        .HasFilter("finished_at IS NOT NULL");
+
                     b.HasIndex("TenantId", "PlayerId")
                         .IsUnique()
                         .HasDatabaseName("ix_ratings_tenant_id_player_id")

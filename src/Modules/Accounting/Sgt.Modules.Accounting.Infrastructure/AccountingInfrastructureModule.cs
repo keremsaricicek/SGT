@@ -43,6 +43,7 @@ public static class AccountingInfrastructureModule
         services.AddScoped<IAccountingInbox, AccountingInbox>();
         services.AddScoped<IAccountingUnitOfWork, AccountingUnitOfWork>();
         services.AddScoped<IReportReader, ReportReader>();
+        services.AddScoped<Sgt.Modules.Accounting.Contracts.IAccountingSummaryQuery, AccountingSummaryQuery>();
 
         services.AddScoped<JournalPoster>();
         services.AddScoped<AccountValidator>();

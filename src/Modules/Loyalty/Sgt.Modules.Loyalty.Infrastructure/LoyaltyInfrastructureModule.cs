@@ -46,6 +46,7 @@ public static class LoyaltyInfrastructureModule
         services.AddScoped<ILoyaltyUnitOfWork, LoyaltyUnitOfWork>();
         services.AddScoped<IPlayerTierQuery, PlayerTierQuery>();
         services.AddScoped<IDailyLoyaltyQuery, DailyLoyaltyQuery>();
+        services.AddScoped<IPlayerLoyaltyReportQuery, PlayerLoyaltyReportQuery>();
         services.AddScoped<IPlayerCompQuery, PlayerCompQuery>();
 
         services.AddScoped<IIntegrationEventHandler<PlayerRatedV1>, PlayerRatedHandler>();

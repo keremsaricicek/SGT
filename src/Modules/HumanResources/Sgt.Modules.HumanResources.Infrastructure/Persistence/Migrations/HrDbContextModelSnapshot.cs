@@ -1550,6 +1550,10 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_overtime_requests");
 
+                    b.HasIndex("TenantId", "WorkDate")
+                        .HasDatabaseName("ix_overtime_tenant_work_date")
+                        .HasFilter("status = 'Approved'");
+
                     b.HasIndex("TenantId", "EmployeeId", "WorkDate")
                         .IsUnique()
                         .HasDatabaseName("ux_overtime_one_active_per_day")

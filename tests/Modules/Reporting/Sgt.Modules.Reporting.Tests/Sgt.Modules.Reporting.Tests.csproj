@@ -24,6 +24,11 @@
     <ProjectReference Include="..\..\..\..\src\Modules\Reporting\Sgt.Modules.Reporting.Infrastructure\Sgt.Modules.Reporting.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Finance\Sgt.Modules.Finance.Contracts\Sgt.Modules.Finance.Contracts.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\GamingFloor\Sgt.Modules.GamingFloor.Contracts\Sgt.Modules.GamingFloor.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\CasinoPlayer\Sgt.Modules.CasinoPlayer.Contracts\Sgt.Modules.CasinoPlayer.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\FoodBeverage\Sgt.Modules.FoodBeverage.Contracts\Sgt.Modules.FoodBeverage.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Accounting\Sgt.Modules.Accounting.Contracts\Sgt.Modules.Accounting.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\HumanResources\Sgt.Modules.HumanResources.Contracts\Sgt.Modules.HumanResources.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Identity\Sgt.Modules.Identity.Contracts\Sgt.Modules.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Loyalty\Sgt.Modules.Loyalty.Contracts\Sgt.Modules.Loyalty.Contracts.csproj" />
   </ItemGroup>
 

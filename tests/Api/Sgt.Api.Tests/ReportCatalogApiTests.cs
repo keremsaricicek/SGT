@@ -23,7 +23,7 @@ public sealed class ReportCatalogApiTests(ApiFactory api) : IClassFixture<ApiFac
         Assert.Contains(recon!.Rows, r => r[6] == "NoData");
 
         var players = await manager.GetFromJsonAsync<ReportPage>($"/api/v1/reports/player-value?from={today}&to={today}");
-        Assert.False(players!.HasData);
+        Assert.True(players!.HasData); // kaynak bağlı: boş tenant'ta veri yok değil, satır yok
     }
 
     [Fact]

@@ -40,6 +40,12 @@ public sealed record ReportRange
         return new ReportRange(f, t);
     }
 
+    /// <summary>Aralığın UTC başlangıcı (ilk iş gününün başı).</summary>
+    public DateTimeOffset FromInstant => BusinessDay.For(From).Start;
+
+    /// <summary>Aralığın UTC bitişi (hariç; son iş gününün sonu).</summary>
+    public DateTimeOffset ToInstant => BusinessDay.For(To).End;
+
     public IEnumerable<BusinessDay> Days()
     {
         for (var d = From; d <= To; d = d.AddDays(1))

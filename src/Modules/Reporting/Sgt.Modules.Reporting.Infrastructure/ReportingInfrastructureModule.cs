@@ -48,13 +48,14 @@ public static class ReportingInfrastructureModule
 
     private static void AddReportDefinitions(this IServiceCollection services)
     {
-        services.AddScoped<IPlayerValueSource, UnavailablePlayerValueSource>();
-        services.AddScoped<IHostActivitySource, UnavailableHostActivitySource>();
-        services.AddScoped<IFbReportSource, UnavailableFbReportSource>();
-        services.AddScoped<IAccountingReportSource, UnavailableAccountingReportSource>();
-        services.AddScoped<IHrReportSource, UnavailableHrReportSource>();
+        services.AddScoped<IPlayerValueSource, PlayerValueSource>();
+        services.AddScoped<IHostActivitySource, HostActivitySource>();
+        services.AddScoped<IFbReportSource, FbReportSource>();
+        services.AddScoped<IAccountingReportSource, AccountingReportSource>();
+        services.AddScoped<IHrReportSource, HrReportSource>();
         services.AddScoped<IReconciliationSource, CageReconciliationSource>();
-        foreach (var area in new[] { ReconciliationArea.Drop, ReconciliationArea.Accounting, ReconciliationArea.FoodBeverage, ReconciliationArea.Folio })
+        services.AddScoped<IReconciliationSource, DropReconciliationSource>();
+        foreach (var area in new[] { ReconciliationArea.Accounting, ReconciliationArea.FoodBeverage, ReconciliationArea.Folio })
         {
             services.AddScoped<IReconciliationSource>(_ => new UnavailableReconciliationSource(area));
         }
