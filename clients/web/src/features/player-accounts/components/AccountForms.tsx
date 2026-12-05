@@ -1,5 +1,6 @@
 "use client";
 
+import { ShiftSelectField } from "@/shared/cage/ShiftSelectField";
 import { useState } from "react";
 import { parsePositiveAmount } from "@/shared/format/decimal";
 import { useRequestId } from "@/shared/hooks/useRequestId";
@@ -38,7 +39,7 @@ export function CageForm({ mode, playerId, defaultShiftId, onCancel, onDone }: F
         return (api) => (mode === "buyIn" ? createPlayerAccountsService(api).buyIn(playerId, body) : createPlayerAccountsService(api).cashOut(playerId, body));
       }}
     >
-      <TextField label={t("common.shift")} value={shiftId} onChange={(e) => setShiftId(e.target.value)} required className="span-all" />
+      <ShiftSelectField value={shiftId} onChange={setShiftId} />
       <InstrumentField value={instrument} onChange={setInstrument} options={CHIP_INSTRUMENTS} />
       <CurrencyField value={currency} onChange={setCurrency} />
       <AmountField value={amount} onChange={setAmount} />

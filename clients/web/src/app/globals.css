@@ -1727,3 +1727,74 @@ fieldset.lines .line {
     border-bottom: var(--border-width) solid var(--rule);
   }
 }
+
+/* Ürün değiştirici (S Plus | S Vista) ve ürün geçiş animasyonu */
+.product-switch {
+  display: flex;
+  align-items: stretch;
+  height: var(--control-small);
+  border: var(--border-width) solid var(--rule);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.product-switch button {
+  padding: 0 var(--space-5);
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.product-switch button + button {
+  border-left: var(--border-width) solid var(--rule);
+}
+
+.product-switch button:hover {
+  background: var(--row-hover);
+  color: var(--ink);
+}
+
+.product-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: var(--weight-semibold);
+}
+
+@keyframes product-enter {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.product-enter {
+  animation: product-enter 160ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-enter {
+    animation: none;
+  }
+}
+
+.cross-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}

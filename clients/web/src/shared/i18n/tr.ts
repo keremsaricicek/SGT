@@ -3,6 +3,7 @@ import { trHotel } from "./tr.hotel";
 import { trHr } from "./tr.hr";
 import { trReport } from "./tr.report";
 import { trAssistant } from "./tr.assistant";
+import { trCross } from "./tr.cross";
 
 /** Türkçe sözlük (varsayılan dil). Anahtarlar tüm dillerde aynıdır; en.ts bu tipe uymak zorundadır. */
 export const tr = {
@@ -323,6 +324,7 @@ export const tr = {
   "kind.ChipAdjustment": "Chip getirme/çekme",
   "nav.group.cage": "Kasa",
   "nav.group.floor": "Canlı oyun",
+  "nav.group.slot": "Slot (S Slot)",
   "nav.group.loyalty": "Sadakat",
   "screen.settings.finance": "Tesis ayarları",
   "screen.vault.stock": "Ana kasa",
@@ -632,6 +634,7 @@ export const tr = {
   ...trHr,
   ...trReport,
   ...trAssistant,
+  ...trCross,
 } as const;
 
 export type MessageKey = keyof typeof tr;

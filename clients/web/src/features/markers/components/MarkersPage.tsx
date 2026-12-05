@@ -1,5 +1,6 @@
 "use client";
 
+import { ShiftSelectField } from "@/shared/cage/ShiftSelectField";
 import { useState } from "react";
 import { Can, ScreenGuard, useAccess } from "@/shared/access/AccessProvider";
 import { useMyShift } from "@/shared/cage/useMyShift";
@@ -53,7 +54,7 @@ function RequestForm({ defaultShiftId, onCancel, onDone }: { defaultShiftId: str
       }}
     >
       <PlayerLookupField value={playerId} onChange={setPlayerId} />
-      <TextField label={t("common.shift")} value={shiftId} onChange={(e) => setShiftId(e.target.value)} required className="span-all" />
+      <ShiftSelectField value={shiftId} onChange={setShiftId} />
       <CurrencyField value={currency} onChange={setCurrency} />
       <AmountField value={amount} onChange={setAmount} />
       <TextField label={t("markers.dueDate")} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
@@ -82,7 +83,7 @@ function RepayForm({ marker, defaultShiftId, onCancel, onDone }: { marker: Marke
       <p className="span-all">
         {t("markers.outstanding")}: {marker.currency} <Amount value={marker.outstanding} />
       </p>
-      <TextField label={t("common.shift")} value={shiftId} onChange={(e) => setShiftId(e.target.value)} required className="span-all" />
+      <ShiftSelectField value={shiftId} onChange={setShiftId} />
       <InstrumentField value={instrument} onChange={setInstrument} options={CASH_OR_CHIPS} />
       <AmountField value={amount} onChange={setAmount} />
     </OperationForm>

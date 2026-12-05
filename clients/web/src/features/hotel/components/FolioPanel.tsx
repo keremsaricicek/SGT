@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Can } from "@/shared/access/AccessProvider";
+import { PlayerLink } from "@/shared/cross/CrossLinks";
 import { parsePositiveAmount } from "@/shared/format/decimal";
 import { formatDateTime } from "@/shared/format/format";
 import { useRequestId } from "@/shared/hooks/useRequestId";
@@ -125,13 +126,13 @@ function EntriesGrid({ entries }: { entries: readonly FolioEntryView[] }) {
         { key: "dir", header: t("hotel.folio.direction"), cell: (x) => label(t, `hotel.folio.dir.${x.direction}`) },
         { key: "amount", header: t("common.amount"), align: "end", cell: (x) => <Amount value={x.direction === "Credit" ? `-${x.amount}` : x.amount} signed /> },
         { key: "tax", header: t("hotel.folio.tax"), align: "end", cell: (x) => <Amount value={x.tax} /> },
-        { key: "desc", header: t("common.note"), className: "wrap", cell: (x) => x.description },
+        { key: "desc", header: t("common.note"), className: "wrap", cell: (x) => (x.playerId ? <>{x.description} <PlayerLink playerId={x.playerId} /></> : x.description) },
       ]}
     />
   );
 }
 
-function ReversalsGrid({ reversals, folioId }: { reversals: readonly FolioReversalView[]; folioId: string }) {
+function ReversalsGrid({ reversals, folioId, entries }: { reversals: readonly FolioReversalView[]; folioId: string; entries: readonly FolioEntryView[] }) {
   const { t } = useI18n();
   return (
     <DataGrid<FolioReversalView>
@@ -140,7 +141,7 @@ function ReversalsGrid({ reversals, folioId }: { reversals: readonly FolioRevers
       rowKey={(x) => x.id}
       density="compact"
       columns={[
-        { key: "entry", header: t("hotel.folio.entry"), cell: (x) => x.entryId.slice(0, 8) },
+        { key: "entry", header: t("hotel.folio.entry"), cell: (x) => entries.find((e) => e.id === x.entryId)?.description ?? "—" },
         { key: "note", header: t("common.note"), className: "wrap", cell: (x) => x.note },
         { key: "status", header: t("common.status"), cell: (x) => <StatusBadge status={x.status} /> },
         {
@@ -197,7 +198,7 @@ export function FolioPanel({ reservationId }: { reservationId: string }) {
             </Can>
           </div>
           <EntriesGrid entries={data.entries} />
-          {data.reversals.length > 0 ? <ReversalsGrid reversals={data.reversals} folioId={data.id} /> : null}
+          {data.reversals.length > 0 ? <ReversalsGrid reversals={data.reversals} folioId={data.id} entries={data.entries} /> : null}
           <OperationDialog open={dialog === "charge"} title={t("hotel.folio.addCharge")} onClose={() => setDialog(null)}>
             <ChargeForm reservationId={reservationId} onCancel={() => setDialog(null)} onDone={() => { setDialog(null); folio.reload(); }} />
           </OperationDialog>

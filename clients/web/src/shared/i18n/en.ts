@@ -3,6 +3,7 @@ import { enHotel } from "./en.hotel";
 import { enHr } from "./en.hr";
 import { enReport } from "./en.report";
 import { enAssistant } from "./en.assistant";
+import { enCross } from "./en.cross";
 import type { MessageKey } from "./tr";
 
 /** English dictionary. Must define every key of the Turkish dictionary. */
@@ -324,6 +325,7 @@ export const en: Record<MessageKey, string> = {
   "kind.ChipAdjustment": "Chip adjustment",
   "nav.group.cage": "Cage",
   "nav.group.floor": "Live floor",
+  "nav.group.slot": "Slots (S Slot)",
   "nav.group.loyalty": "Loyalty",
   "screen.settings.finance": "Facility settings",
   "screen.vault.stock": "Main vault",
@@ -633,4 +635,5 @@ export const en: Record<MessageKey, string> = {
   ...enHr,
   ...enReport,
   ...enAssistant,
+  ...enCross,
 };

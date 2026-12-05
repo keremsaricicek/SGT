@@ -1,5 +1,6 @@
 "use client";
 
+import { ShiftSelectField } from "@/shared/cage/ShiftSelectField";
 import { useState } from "react";
 import { ScreenGuard, useAccess } from "@/shared/access/AccessProvider";
 import { useMyShift } from "@/shared/cage/useMyShift";
@@ -8,7 +9,7 @@ import { useI18n } from "@/shared/i18n/I18nProvider";
 import { Button } from "@/shared/ui/Button";
 import { DataGrid } from "@/shared/ui/DataGrid";
 import { DecisionForm } from "@/shared/ui/DecisionForm";
-import { SelectField, TextField } from "@/shared/ui/form";
+import { SelectField } from "@/shared/ui/form";
 import { Amount, Page, Section } from "@/shared/ui/layout";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { OperationDialog, OperationForm } from "@/shared/ui/OperationForm";
@@ -36,7 +37,7 @@ function PayForm({ comp, defaultShiftId, onCancel, onDone }: { comp: CashCompPay
       <p className="span-all">
         {comp.currency} <Amount value={comp.amount} />
       </p>
-      <TextField label={t("common.shift")} value={shiftId} onChange={(e) => setShiftId(e.target.value)} required className="span-all" />
+      <ShiftSelectField value={shiftId} onChange={setShiftId} />
     </OperationForm>
   );
 }

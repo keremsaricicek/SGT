@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ScreenGuard, useAccess } from "@/shared/access/AccessProvider";
+import { LinkedReservations } from "@/shared/cross/CrossLinks";
 import { formatDate } from "@/shared/format/format";
 import { hasKey, useI18n } from "@/shared/i18n/I18nProvider";
 import { routes } from "@/shared/navigation/routes";
@@ -176,6 +177,7 @@ function DetailContent({ playerId }: { playerId: string }) {
           <Section title={t("players.profile")}>
             <ProfileSummary player={view} />
           </Section>
+          <LinkedReservations playerId={playerId} />
           {tabs.length > 0 ? (
             <section className="panel">
               <Tabs label={t("players.detail.title", { number: view.playerNumber })} tabs={tabs} />

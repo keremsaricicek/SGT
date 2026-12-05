@@ -11,6 +11,8 @@ import { LOCALES, useI18n } from "@/shared/i18n/I18nProvider";
 import { screenLabel } from "@/shared/i18n/labels";
 import type { NavEntry } from "@/shared/navigation/routes";
 import { NAV_GROUPS, visibleNav } from "@/shared/navigation/routes";
+import type { ProductId } from "@/shared/navigation/products";
+import { availableProducts, entriesOfProduct, landingPath, productOfPath, recalledPath, recalledProduct, rememberPath } from "@/shared/navigation/products";
 import { navShortcutIndex, shortcutLabel } from "@/shared/navigation/shortcuts";
 import { useTerminal } from "@/shared/terminal/TerminalProvider";
 import { useTheme } from "@/shared/theme/ThemeProvider";
@@ -65,12 +67,48 @@ function useNavShortcuts(entries: readonly NavEntry[]) {
   }, [entries, router]);
 }
 
-function SideNav({ entries }: { entries: readonly NavEntry[] }) {
+/**
+ * Geçerli ürün: yol bir ürüne ait ekransa o; ana sayfa gibi ortak yollarda son kullanılan (yoksa ilk açık) ürün.
+ * Her ürünün son açık ekranı hatırlanır; ürün değişince oraya dönülür (sayfa yeniden yüklenmez).
+ */
+function useProduct(entries: readonly NavEntry[]) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const available = availableProducts(entries);
+  const fromPath = productOfPath(pathname);
+  const remembered = recalledProduct();
+  const wanted = fromPath ?? remembered ?? available[0] ?? "splus";
+  const product: ProductId = available.length === 0 || available.includes(wanted) ? wanted : (available[0] ?? "splus");
+  useEffect(() => {
+    if (fromPath) rememberPath(fromPath, pathname);
+  }, [fromPath, pathname]);
+  const switchTo = (next: ProductId) => {
+    if (next === product) return;
+    router.push(landingPath(next, entries, recalledPath(next)));
+  };
+  return { product, available, switchTo };
+}
+
+function ProductSwitcher({ product, available, onSwitch }: { product: ProductId; available: readonly ProductId[]; onSwitch: (p: ProductId) => void }) {
+  const { t } = useI18n();
+  if (available.length < 2) return null;
+  return (
+    <div className="product-switch" role="group" aria-label={t("product.switch")}>
+      {available.map((p) => (
+        <button key={p} type="button" aria-pressed={p === product} onClick={() => onSwitch(p)}>
+          {t(`product.${p}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SideNav({ entries, product }: { entries: readonly NavEntry[]; product: ProductId }) {
   const { t } = useI18n();
   const pathname = usePathname();
   const current = (href: string) => (isActive(pathname, href) ? "page" : undefined);
   return (
-    <nav className="sidenav" aria-label="menu">
+    <nav className="sidenav product-enter" aria-label="menu" key={product}>
       <div className="nav-group">
         <Link href="/" aria-current={current("/")}>
           <span className="nav-label">
@@ -163,7 +201,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const auth = useAuth();
   const { policy } = useAccess();
-  const entries = visibleNav((screen) => policy.canView(screen));
+  const allEntries = visibleNav((screen) => policy.canView(screen));
+  const { product, available, switchTo } = useProduct(allEntries);
+  const entries = entriesOfProduct(allEntries, product);
   useNavShortcuts(entries);
   return (
     <div className="shell">
@@ -173,8 +213,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="titlebar">
         <Link href="/" className="brand">
           <span className="brand-mark">SGT</span>
-          <span className="brand-name">{t("app.product")}</span>
+          <span className="brand-name">{t(`product.${product}.brand`)}</span>
         </Link>
+        <ProductSwitcher product={product} available={available} onSwitch={switchTo} />
         <span className="titlebar-spacer" />
         <div className="titlebar-group">
           <TerminalEditor />
@@ -186,9 +227,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </div>
       </header>
-      <SideNav entries={entries} />
-      <main className="workspace" id="workspace" tabIndex={-1}>{children}</main>
-      <StatusBar entries={entries} />
+      <SideNav entries={entries} product={product} />
+      <main className="workspace product-enter" id="workspace" tabIndex={-1} key={product}>{children}</main>
+      <StatusBar entries={allEntries} />
     </div>
   );
 }

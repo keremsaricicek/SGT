@@ -1,5 +1,6 @@
 "use client";
 
+import { ShiftSelectField } from "@/shared/cage/ShiftSelectField";
 import { useState } from "react";
 import { Can, ScreenGuard, useAccess } from "@/shared/access/AccessProvider";
 import { useMyShift } from "@/shared/cage/useMyShift";
@@ -62,7 +63,7 @@ function RequestForm({ defaultShiftId, onCancel, onDone }: { defaultShiftId: str
       }}
     >
       <PlayerLookupField value={playerId} onChange={setPlayerId} />
-      <TextField label={t("common.shift")} value={shiftId} onChange={(e) => setShiftId(e.target.value)} required className="span-all" />
+      <ShiftSelectField value={shiftId} onChange={setShiftId} />
       <SelectField label={t("crypto.network")} value={network} onChange={(e) => setNetwork(e.target.value)} required>
         {CRYPTO_NETWORKS.map((n) => (
           <option key={n} value={n}>

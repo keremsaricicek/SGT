@@ -4,10 +4,10 @@ import type { IconName } from "@/shared/ui/Icon";
  * Web panelindeki sayfalar ve bağlı oldukları ekran kodları. Menü, yalnızca kullanıcının menüsünde
  * (GET /identity/me/menu) bulunan ve burada web sayfası olan ekranları gösterir.
  */
-export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "fb" | "hotel" | "hr" | "accounting" | "reports" | "assistant" | "admin";
+export type NavGroup = "players" | "cage" | "floor" | "slot" | "loyalty" | "fb" | "hotel" | "hr" | "accounting" | "reports" | "assistant" | "admin";
 
 /** Yan menüdeki grup sırası (Spec 013 KK4); kısayol sırası NAV_ENTRIES sırasıdır ve bununla uyumludur. */
-export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "fb", "hotel", "hr", "accounting", "reports", "assistant", "admin"];
+export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "slot", "loyalty", "fb", "hotel", "hr", "accounting", "reports", "assistant", "admin"];
 
 export interface NavEntry {
   readonly screen: string;

@@ -55,7 +55,15 @@ describe("tasarım token'ları (Spec 013)", () => {
   it("KK3: biçim dosyalarında büyük yarıçap, gradyan ve animasyon yoktur", () => {
     const offences: string[] = [];
     for (const file of cssFiles(join(root, "src"))) {
-      const css = readFileSync(file, "utf8");
+      // Tek istisna (sahip kararı, ürün geçişi): ≤200ms product-enter; prefers-reduced-motion'da kapanır.
+      const raw = readFileSync(file, "utf8");
+      const css = raw
+        .replace(/@keyframes product-enter\s*\{(?:[^{}]|\{[^{}]*\})*\}/, "")
+        .replace(/\.product-enter\s*\{\s*animation: product-enter (\d+)ms ease-out both;\s*\}/, (all, ms: string) => {
+          if (Number(ms) > 200 || !/prefers-reduced-motion: reduce\)\s*\{\s*\.product-enter\s*\{\s*animation: none;/.test(raw)) offences.push(`${file}: product-enter kuralı`);
+          return "";
+        })
+        .replace(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.product-enter\s*\{\s*animation: none;\s*\}\s*\}/, "");
       for (const match of css.matchAll(/border(?:-[a-z]+)*-radius\s*:\s*([^;]+);/g)) {
         const value = (match[1] ?? "").trim();
         const ok = /^(0|var\(--radius-[a-z-]+\)|[0-3]px)(\s+(0|var\(--radius-[a-z-]+\)|[0-3]px))*$/.test(value);

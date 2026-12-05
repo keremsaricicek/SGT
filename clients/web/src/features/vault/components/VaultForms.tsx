@@ -1,5 +1,6 @@
 "use client";
 
+import { ShiftSelectField } from "@/shared/cage/ShiftSelectField";
 import { useState } from "react";
 import { useRequestId } from "@/shared/hooks/useRequestId";
 import { useT } from "@/shared/i18n/I18nProvider";
@@ -59,7 +60,7 @@ export function TransferForm({ kind, defaultShiftId, onCancel, onDone }: FormPro
           createVaultService(api).requestTransfer(kind, { requestId, shiftId: shiftId.trim(), lines: amounts, note: note.trim() || null, reasonCode });
       }}
     >
-      <TextField label={t("common.shift")} value={shiftId} onChange={(e) => setShiftId(e.target.value)} required className="span-all" />
+      <ShiftSelectField value={shiftId} onChange={setShiftId} />
       <AmountLinesField lines={lines} onChange={setLines} />
       <TextField label={t("common.note")} value={note} onChange={(e) => setNote(e.target.value)} className="span-all" />
     </OperationForm>

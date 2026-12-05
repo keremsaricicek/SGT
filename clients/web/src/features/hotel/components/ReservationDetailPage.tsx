@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Can, ScreenGuard } from "@/shared/access/AccessProvider";
+import { PlayerLink } from "@/shared/cross/CrossLinks";
 import { formatDate, formatDateTime } from "@/shared/format/format";
 import { label } from "@/shared/i18n/dynamicLabel";
 import { useI18n } from "@/shared/i18n/I18nProvider";
@@ -14,7 +15,7 @@ import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { StatusBadge } from "@/shared/ui/status";
 import { createHotelService } from "../api/hotelService";
 import type { ReservationView } from "../api/hotelService";
-import { useReservation, useRooms } from "../hooks/useHotel";
+import { useGuest, useReservation, useRooms } from "../hooks/useHotel";
 import { FolioPanel } from "./FolioPanel";
 import { GuestSearchField } from "./GuestSearchField";
 import { SCREEN_FRONTDESK, SCREEN_RESERVATIONS } from "./screens";
@@ -69,6 +70,16 @@ function AssignGuestButton({ reservation, onDone }: { reservation: ReservationVi
   );
 }
 
+function GuestName({ guestId }: { guestId: string }) {
+  const guest = useGuest(guestId);
+  return <>{guest.data ? `${guest.data.firstName} ${guest.data.lastName}` : "…"}</>;
+}
+
+function RoomNumber({ roomTypeId, roomId }: { roomTypeId: string; roomId: string }) {
+  const rooms = useRooms(roomTypeId);
+  return <>{rooms.data?.find((r) => r.id === roomId)?.number ?? "…"}</>;
+}
+
 function Fields({ reservation }: { reservation: ReservationView }) {
   const { t, locale } = useI18n();
   const rows: [string, ReactNode][] = [
@@ -80,8 +91,9 @@ function Fields({ reservation }: { reservation: ReservationView }) {
     [t("hotel.reservation.rate"), <><span className="muted">{reservation.currency}</span> <Amount value={reservation.nightlyRate} /></>],
     [t("hotel.taxRate"), `%${reservation.taxRatePercent}`],
     [t("hotel.reservation.source"), label(t, `hotel.source.${reservation.source}`)],
-    [t("hotel.guest"), reservation.guestId ? reservation.guestId.slice(0, 8) : t("hotel.guest.none")],
-    [t("hotel.room"), reservation.roomId ? reservation.roomId.slice(0, 8) : "—"],
+    [t("hotel.guest"), reservation.guestId ? <GuestName key="g" guestId={reservation.guestId} /> : t("hotel.guest.none")],
+    [t("hotel.room"), reservation.roomId ? <RoomNumber key="r" roomTypeId={reservation.roomTypeId} roomId={reservation.roomId} /> : "—"],
+    ...(reservation.playerId ? [[t("hotel.reservation.player"), <PlayerLink key="p" playerId={reservation.playerId} />] as [string, ReactNode]] : []),
     [t("hotel.reservation.checkedIn"), reservation.checkedInAt ? formatDateTime(locale, reservation.checkedInAt) : "—"],
     [t("hotel.reservation.checkedOut"), reservation.checkedOutAt ? formatDateTime(locale, reservation.checkedOutAt) : "—"],
   ];
@@ -98,12 +110,14 @@ function Fields({ reservation }: { reservation: ReservationView }) {
 }
 
 function DetailContent({ reservationId }: { reservationId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const reservation = useReservation(reservationId);
   const data = reservation.data;
   const reload = () => reservation.reload();
   return (
-    <Page title={`${t("screen.hotel.reservations")} · ${reservationId.slice(0, 8)}`} meta={data ? <StatusBadge status={data.status} /> : null}>
+    <Page
+      title={data ? t("hotel.reservation.title", { range: `${formatDate(locale, data.arrival)} → ${formatDate(locale, data.departure)}` }) : t("screen.hotel.reservations")}
+      meta={data ? <StatusBadge status={data.status} /> : null}>
       <ProblemAlert error={reservation.error} />
       {data ? (
         <div className="columns">
