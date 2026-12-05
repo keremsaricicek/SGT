@@ -9,8 +9,8 @@ namespace Sgt.Modules.Accounting.Tests;
 /// <summary>Otel (S Vista) folio gelir/tahsilat/depozito otomatik yevmiyesi: eşleme yoksa askıya; tekrar çift kayıt üretmez; F&B geliri bir kez tanınır.</summary>
 public sealed class HotelPostingTests
 {
-    private static HotelFolioChangedV1 Folio(string change, string? kind, decimal amount, Guid? entryId = null, string currency = "TRY", bool isDeposit = false, Guid? sourceId = null) =>
-        new(Guid.NewGuid(), Guid.NewGuid(), T.Now, T.Tenant, T.Audit(), Guid.NewGuid(), change, entryId ?? Guid.NewGuid(), kind, currency, amount, 0m, null, string.Empty, isDeposit, sourceId);
+    private static HotelFolioChangedV1 Folio(string change, string? kind, decimal amount, Guid? entryId = null, string currency = "TRY", bool isDeposit = false, Guid? sourceId = null, string? sourceCurrency = null, decimal sourceAmount = 0m) =>
+        new(Guid.NewGuid(), Guid.NewGuid(), T.Now, T.Tenant, T.Audit(), Guid.NewGuid(), change, entryId ?? Guid.NewGuid(), kind, currency, amount, 0m, null, string.Empty, isDeposit, sourceId, sourceCurrency, sourceAmount);
 
     [Fact]
     public async Task Room_charge_posts_gross_split_into_net_and_configurable_tax_and_a_replay_with_a_new_event_id_posts_nothing_more()
@@ -97,6 +97,24 @@ public sealed class HotelPostingTests
 
         Assert.Equal(2, w.Journals.Items.Count);
         Assert.Contains(w.Journals.Items.Values, j => j.Lines.Any(l => l.AccountCode == "120" && l.Amount == -400m) && j.Lines.Any(l => l.AccountCode == "600" && l.Amount == 400m));
+        Assert.Empty(w.Suspense.Items);
+    }
+
+    [Fact]
+    public async Task Reversed_fb_folio_charge_closes_the_receivable_with_the_original_fb_currency_and_amount_not_the_converted_folio_values()
+    {
+        var w = new World();
+        await w.Approve("fb.room_charge", "120", "600");
+        var payment = Guid.NewGuid();
+        await new FbRoomChargePostingConsumer(w.Auto, w.Inbox, w.Uow).Handle(
+            new FbRoomChargeRequestedV1(Guid.NewGuid(), Guid.NewGuid(), T.Now, T.Tenant, T.Audit(), Guid.NewGuid(), payment, "101", "TRY", 4_000m), default);
+
+        // Folio EUR; F&B satışı TRY 4000 idi, folio'ya EUR 100 olarak yazıldı: ters kayıt TRY 4000 olarak yazılmalı.
+        await new HotelFolioPostingConsumer(w.Auto, w.Inbox, w.Uow).Handle(
+            Folio("ChargeReversed", "FoodBeverage", 100m, Guid.NewGuid(), "EUR", sourceId: payment, sourceCurrency: "TRY", sourceAmount: 4_000m), default);
+
+        Assert.Equal(2, w.Journals.Items.Count);
+        Assert.Contains(w.Journals.Items.Values, j => j.Lines.Any(l => l.AccountCode == "120" && l.Amount == -4_000m && l.Currency == "TRY"));
         Assert.Empty(w.Suspense.Items);
     }
 

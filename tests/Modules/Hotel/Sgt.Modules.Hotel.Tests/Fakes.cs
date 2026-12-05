@@ -70,8 +70,12 @@ internal sealed class FakeGuests : IGuestRepository
 
     public void Add(Guest guest) => Items[guest.Id] = guest;
 
-    public Task<IReadOnlyList<Guest>> Search(TenantId tenantId, string term, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<Guest>>(Items.Values.Where(g => g.DocumentNumber == term || g.LastName.StartsWith(term, StringComparison.OrdinalIgnoreCase)).ToList());
+    public Task<IReadOnlyList<Guest>> Search(TenantId tenantId, string term, GuestCursor? after, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guest>>(Items.Values.Where(g => g.DocumentNumber == term || g.LastName.StartsWith(term, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(g => g.LastName, StringComparer.Ordinal).ThenBy(g => g.FirstName, StringComparer.Ordinal).ThenBy(g => g.Id)
+            .Where(g => after is null || string.CompareOrdinal(g.LastName, after.LastName) > 0
+                || (g.LastName == after.LastName && (string.CompareOrdinal(g.FirstName, after.FirstName) > 0 || (g.FirstName == after.FirstName && g.Id.CompareTo(after.Id) > 0))))
+            .Take(take).ToList());
 
     public Task<Guest?> FindByPlayer(TenantId tenantId, Guid playerId, CancellationToken ct) => Task.FromResult(Items.Values.FirstOrDefault(g => g.PlayerId == playerId));
 }
@@ -132,7 +136,9 @@ internal sealed class FakeTax : ITaxSettingsRepository
 
     public void Add(TaxRateProposal proposal) => Items[proposal.Id] = proposal;
 
-    public Task<IReadOnlyList<TaxRateProposal>> ListProposals(TenantId tenantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<TaxRateProposal>>(Items.Values.ToList());
+    public Task<IReadOnlyList<TaxRateProposal>> ListProposals(TenantId tenantId, DateTimeOffset? before, Guid? beforeId, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<TaxRateProposal>>(Items.Values.OrderByDescending(p => p.ProposedAt).ThenByDescending(p => p.Id)
+            .Where(p => before is null || p.ProposedAt < before || (p.ProposedAt == before && p.Id.CompareTo(beforeId!.Value) < 0)).Take(take).ToList());
 }
 
 internal sealed class FakeRates : Sgt.Modules.Configuration.Contracts.IExchangeRateQuery

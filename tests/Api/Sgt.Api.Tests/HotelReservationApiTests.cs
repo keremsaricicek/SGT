@@ -31,9 +31,9 @@ public sealed class HotelReservationApiTests(ApiFactory api) : IClassFixture<Api
         Assert.DoesNotContain("777", stored, StringComparison.Ordinal);
         var view = await s.Desk.GetFromJsonAsync<GuestView>($"/api/v1/hotel/guests/{guest}");
         Assert.Equal(document[^4..], view!.DocumentLast4);
-        var found = await s.Desk.GetFromJsonAsync<List<GuestView>>($"/api/v1/hotel/guests?term={document}");
-        Assert.Contains(found!, g => g.Id == guest);
-        Assert.Contains(await s.Desk.GetFromJsonAsync<List<GuestView>>("/api/v1/hotel/guests?term=Kon") ?? [], g => g.Id == guest);
+        var found = await s.Desk.GetFromJsonAsync<GuestPage>($"/api/v1/hotel/guests?term={document}");
+        Assert.Contains(found!.Items, g => g.Id == guest);
+        Assert.Contains((await s.Desk.GetFromJsonAsync<GuestPage>("/api/v1/hotel/guests?term=Kon&limit=100"))!.Items, g => g.Id == guest);
 
         // rezervasyon: idempotent, aşırı satış yok
         var r1 = Guid.NewGuid();

@@ -296,6 +296,12 @@ public sealed class HotelFolioPostingConsumer(IAutoPoster poster, IAccountingInb
         }
 
         var sign = e.Change.EndsWith("Reversed", StringComparison.Ordinal) ? -1m : 1m;
+        if (key == "fb.room_charge" && e.SourceCurrency is not null)
+        {
+            // fb.room_charge orijinal F&B satışının birim/tutarıyla tanındı; ters kayıt AYNI birim/tutarda olmalı (folio kuru çevirmiş olabilir).
+            return One(key, e.SourceCurrency, sign * e.SourceAmount, $"Otel folio {e.FolioId} {e.Change} {kind}");
+        }
+
         return One(key, e.Currency, sign * e.Amount, $"Otel folio {e.FolioId} {e.Change} {kind}");
     }
 }

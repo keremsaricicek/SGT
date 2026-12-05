@@ -26,7 +26,7 @@ export const trAssistant = {
   "assistant.stay.create": "Durak talebi oluştur",
   "assistant.stay.player": "Oyuncu kimliği",
   "assistant.stay.guests": "Misafir sayısı",
-  "assistant.stay.note": "Not",
+  "assistant.stay.note": "Not (kişisel veya sağlık verisi yazmayın; en fazla 200 karakter)",
   "assistant.stay.source": "Kaynak",
   "assistant.stay.direct": "Doğrudan",
   "assistant.work.complete": "Tamamlandı işaretle",

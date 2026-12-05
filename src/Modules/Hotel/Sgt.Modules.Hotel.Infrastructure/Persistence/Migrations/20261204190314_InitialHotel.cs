@@ -187,6 +187,10 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                 columns: new[] { "tenant_id", "document_index" },
                 unique: true);
 
+            // Ad/soyad ÖNEK araması: lower(kolon) LIKE 'x%' için text_pattern_ops (ILike btree'yi kullanamaz; her locale'de önek indeksi çalışır).
+            migrationBuilder.Sql("CREATE INDEX ix_guests_last_name_prefix ON hotel.guests (tenant_id, lower(last_name) text_pattern_ops, first_name, id);");
+            migrationBuilder.Sql("CREATE INDEX ix_guests_first_name_prefix ON hotel.guests (tenant_id, lower(first_name) text_pattern_ops);");
+
             migrationBuilder.CreateIndex(
                 name: "ix_guests_tenant_id_last_name",
                 schema: "hotel",

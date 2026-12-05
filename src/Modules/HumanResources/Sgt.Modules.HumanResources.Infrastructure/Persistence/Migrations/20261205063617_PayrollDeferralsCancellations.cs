@@ -80,6 +80,12 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "ix_payroll_deferrals_tenant_id_employee_id",
+                schema: "hr",
+                table: "payroll_deferrals",
+                columns: new[] { "tenant_id", "employee_id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_payroll_item_cancellations_tenant_id_employee_id",
                 schema: "hr",
                 table: "payroll_item_cancellations",

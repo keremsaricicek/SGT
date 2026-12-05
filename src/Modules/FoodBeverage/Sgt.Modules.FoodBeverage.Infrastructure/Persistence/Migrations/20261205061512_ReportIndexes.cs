@@ -10,18 +10,9 @@ namespace Sgt.Modules.FoodBeverage.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateIndex(
-                name: "ix_tabs_tenant_closed_at",
-                schema: "fb",
-                table: "tabs",
-                columns: new[] { "tenant_id", "closed_at" },
-                filter: "status = 'Closed'");
-
-            migrationBuilder.CreateIndex(
-                name: "ix_stock_movements_tenant_at",
-                schema: "fb",
-                table: "stock_movements",
-                columns: new[] { "tenant_id", "at" });
+            // CONCURRENTLY: büyüyen tabloda yazmayı kilitlemez; işlem dışı çalışmak zorunda (suppressTransaction). IF NOT EXISTS: yarım kalan çalıştırma tekrarlanabilir.
+            migrationBuilder.Sql("CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_tabs_tenant_closed_at ON fb.tabs (tenant_id, closed_at) WHERE status = 'Closed';", suppressTransaction: true);
+            migrationBuilder.Sql("CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_stock_movements_tenant_at ON fb.stock_movements (tenant_id, at);", suppressTransaction: true);
         }
 
         /// <inheritdoc />

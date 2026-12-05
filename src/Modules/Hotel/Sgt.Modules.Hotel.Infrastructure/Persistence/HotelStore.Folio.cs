@@ -81,8 +81,16 @@ internal sealed class TaxSettingsRepository(HotelDbContext db, TrackedHotel trac
 
     public void Add(TaxRateProposal proposal) => tracked.TaxProposals[proposal] = null;
 
-    public async Task<IReadOnlyList<TaxRateProposal>> ListProposals(TenantId tenantId, CancellationToken ct) =>
-        (await db.TaxRateProposals.AsNoTracking().Where(p => p.TenantId == tenantId.Value).OrderByDescending(p => p.ProposedAt).Take(50).ToListAsync(ct)).Select(ToDomain).ToList();
+    public async Task<IReadOnlyList<TaxRateProposal>> ListProposals(TenantId tenantId, DateTimeOffset? before, Guid? beforeId, int take, CancellationToken ct)
+    {
+        var query = db.TaxRateProposals.AsNoTracking().Where(p => p.TenantId == tenantId.Value);
+        if (before is { } at && beforeId is { } id)
+        {
+            query = query.Where(p => p.ProposedAt < at || (p.ProposedAt == at && p.Id.CompareTo(id) < 0));
+        }
+
+        return (await query.OrderByDescending(p => p.ProposedAt).ThenByDescending(p => p.Id).Take(take).ToListAsync(ct)).Select(ToDomain).ToList();
+    }
 
     private static TaxRateProposal ToDomain(TaxRateProposalRow r) => TaxRateProposal.Restore(
         r.Id, new TenantId(r.TenantId), r.RatePercent, FourEyesDecision.Restore(new UserId(r.ProposedBy), Enum.Parse<DecisionStatus>(r.Status), r.DecidedBy is { } d ? new UserId(d) : null, r.DecidedAt),
@@ -170,7 +178,8 @@ internal sealed partial class HotelUnitOfWork
             var origin = entry is { IsReversal: true } ? folio.FindEntry(entry.ReversesEntryId!.Value) : entry; // ters kayıt, orijinalin depozito/kaynak bilgisini taşır
             Add(new HotelFolioChangedV1(
                 c.Id, c.Audit.CorrelationId, c.At, folio.TenantId, c.Audit, folio.Id, c.Kind, entry?.Id, entry?.Kind.ToString(), folio.Currency,
-                entry?.Amount.Amount ?? 0m, entry is null ? 0m : entry.Tax, entry?.PlayerId, c.Detail, origin?.IsDeposit ?? false, origin?.SourceId));
+                entry?.Amount.Amount ?? 0m, entry is null ? 0m : entry.Tax, entry?.PlayerId, c.Detail, origin?.IsDeposit ?? false, origin?.SourceId,
+                (origin?.Original ?? origin?.Amount)?.Currency, (origin?.Original ?? origin?.Amount)?.Amount ?? 0m));
             if (entry is null || entry.IsCharge || entry.Kind == FolioEntryKind.Comp)
             {
                 continue;

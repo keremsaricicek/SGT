@@ -10,7 +10,7 @@ public sealed class StayRequest
 {
     public const int MaxNights = 30;
     public const int MaxGuests = 10;
-    public const int MaxNoteLength = 500;
+    public const int MaxNoteLength = 200;
 
     private StayRequest(
         Guid id, TenantId tenantId, Guid playerId, DateOnly checkIn, DateOnly checkOut, int guests, string note,

@@ -1733,6 +1733,9 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "RunId", "Kind", "ItemId")
                         .HasName("pk_payroll_deferrals");
 
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_payroll_deferrals_tenant_id_employee_id");
+
                     b.ToTable("payroll_deferrals", "hr", t =>
                         {
                             t.HasCheckConstraint("ck_payroll_deferrals_values", "kind IN ('Advance','Deduction') AND reason IN ('NoContract','NegativeNet') AND amount > 0 AND installment_no >= 0 AND currency IN ('TRY','EUR','GBP','USD')");

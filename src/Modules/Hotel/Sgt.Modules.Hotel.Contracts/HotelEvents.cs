@@ -47,6 +47,7 @@ public sealed record HotelReservationChangedV1(
 /// Folio adımı (Spec 042). Change: Opened, ChargePosted, DepositTaken, PaymentTaken, ChargeReversed, PaymentReversed, ReversalRequested, ReversalApproved, ReversalRejected, Closed.
 /// Tutarlar folio para biriminde; Amount/TaxAmount satır yoksa 0. Muhasebe tüketicisi için gelir/vergi bilgisi taşır.
 /// IsDeposit ve SourceId sonradan eklenen isteğe bağlı alanlardır (geriye uyumlu; eski olaylarda false/null): ters kayıtta ORİJİNAL kalemin değerlerini taşır.
+/// SourceCurrency/SourceAmount: kalemin folio'ya çevrilmeden önceki ORİJİNAL birimi/tutarı (kur çevrimi olduysa; yoksa folio değeri). Ters kayıtta orijinal kalemin değerini taşır; F&amp;B tanımasının aynı tutar/birimle kapanması için.
 /// IsDeposit: kalem/ters kayıt depozitodur. SourceId: kalem harici bir satıştan (F&amp;B ödeme kimliği, hizmet) geldi; yoksa elle girilmiştir.
 /// </summary>
 public sealed record HotelFolioChangedV1(
@@ -65,7 +66,9 @@ public sealed record HotelFolioChangedV1(
     Guid? PlayerId,
     string Detail,
     bool IsDeposit = false,
-    Guid? SourceId = null) : IAuditableEvent
+    Guid? SourceId = null,
+    string? SourceCurrency = null,
+    decimal SourceAmount = 0m) : IAuditableEvent
 {
     public string Summary => $"Folio {FolioId}: {Change} {Detail}".TrimEnd();
 }

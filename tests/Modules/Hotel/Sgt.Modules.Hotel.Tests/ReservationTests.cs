@@ -99,8 +99,30 @@ public sealed class ReservationTests
         var view = await new GetGuestHandler(_guests).Handle(new GetGuestQuery(T.Tenant, id), default);
         Assert.Equal("4567", view!.DocumentLast4);
         Assert.DoesNotContain("P123", view.DocumentLast4, StringComparison.Ordinal);
-        Assert.Empty(await new SearchGuestsHandler(_guests).Handle(new SearchGuestsQuery(T.Tenant, "D"), default));
-        Assert.Single(await new SearchGuestsHandler(_guests).Handle(new SearchGuestsQuery(T.Tenant, "Dem"), default));
+        Assert.Empty((await new SearchGuestsHandler(_guests).Handle(new SearchGuestsQuery(T.Tenant, "D"), default)).Value.Items);
+        Assert.Single((await new SearchGuestsHandler(_guests).Handle(new SearchGuestsQuery(T.Tenant, "Dem"), default)).Value.Items);
+    }
+
+    [Fact]
+    public async Task Guest_search_pages_with_a_cursor_and_reports_has_more_instead_of_silently_truncating()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            _guests.Add(Sgt.Modules.Hotel.Domain.Guest.Restore(Guid.NewGuid(), T.Tenant, $"Ad{i}", "Yilmaz", "TR", null, GuestDocumentType.Passport, $"D{i}", null, null));
+        }
+
+        var handler = new SearchGuestsHandler(_guests);
+        var first = (await handler.Handle(new SearchGuestsQuery(T.Tenant, "Yil", null, 2), default)).Value;
+        Assert.True(first.HasMore);
+        Assert.Equal(2, first.Items.Count);
+        var second = (await handler.Handle(new SearchGuestsQuery(T.Tenant, "Yil", first.NextCursor, 2), default)).Value;
+        var third = (await handler.Handle(new SearchGuestsQuery(T.Tenant, "Yil", second.NextCursor, 2), default)).Value;
+
+        Assert.True(second.HasMore);
+        Assert.False(third.HasMore);
+        Assert.Null(third.NextCursor);
+        Assert.Equal(5, first.Items.Concat(second.Items).Concat(third.Items).Select(g => g.Id).Distinct().Count());
+        Assert.Equal(HotelErrors.InvalidCursor, (await handler.Handle(new SearchGuestsQuery(T.Tenant, "Yil", "bozuk!", 2), default)).Error);
     }
 
     [Fact]

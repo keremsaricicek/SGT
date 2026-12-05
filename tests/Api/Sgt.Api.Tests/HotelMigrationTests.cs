@@ -31,6 +31,10 @@ public sealed class HotelMigrationTests(ApiFactory api) : IClassFixture<ApiFacto
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_trigger WHERE tgname = 'unmatched_room_charges_guard'"));
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'hotel' AND indexname = 'ux_folio_entries_source_once'"));
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'hotel' AND indexname = 'ux_reservations_one_checked_in_per_room'"));
+        Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'hotel' AND indexname = 'ux_folio_reversals_one_pending' AND indexdef LIKE '%UNIQUE%' AND indexdef LIKE '%Pending%'"));
+        Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_constraint WHERE conname = 'fk_folio_reversals_folio_entries_tenant_id_entry_id'"));
+        Assert.Equal(2L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'hotel' AND indexname IN ('ix_guests_last_name_prefix', 'ix_guests_first_name_prefix') AND indexdef LIKE '%text_pattern_ops%'"));
+        Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'hr' AND indexname = 'ix_payroll_deferrals_tenant_id_employee_id'"));
     }
 
     [Fact]

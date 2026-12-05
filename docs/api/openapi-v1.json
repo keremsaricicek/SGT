@@ -19431,6 +19431,25 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -19439,10 +19458,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/GuestView"
-                  }
+                  "$ref": "#/components/schemas/GuestPage"
                 }
               }
             }
@@ -20662,6 +20678,27 @@
       "get": {
         "tags": [
           "Hotel"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -26986,6 +27023,31 @@
           },
           "reasonCode": {
             "type": "string"
+          }
+        }
+      },
+      "GuestPage": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GuestView"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
           }
         }
       },
@@ -35106,6 +35168,16 @@
             "items": {
               "$ref": "#/components/schemas/TaxProposalView"
             }
+          },
+          "hasMoreProposals": {
+            "type": "boolean",
+            "default": false
+          },
+          "nextProposalCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

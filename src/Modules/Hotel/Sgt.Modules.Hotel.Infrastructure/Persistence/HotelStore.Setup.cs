@@ -114,14 +114,23 @@ internal sealed class GuestRepository(HotelDbContext db, TrackedHotel tracked, I
 
     public void Add(Guest guest) => tracked.Guests[guest] = null;
 
-    public async Task<IReadOnlyList<Guest>> Search(TenantId tenantId, string term, CancellationToken ct)
+    public async Task<IReadOnlyList<Guest>> Search(TenantId tenantId, string term, GuestCursor? after, int take, CancellationToken ct)
     {
         var indexes = Enum.GetValues<GuestDocumentType>().Select(t => Index(t, term)).ToList();
-        var pattern = Escape(term) + "%";
-        var rows = await db.Guests.AsNoTracking()
+        // Önek araması lower(kolon) text_pattern_ops ifade indeksini kullanır (migration: ix_guests_last_name_prefix / ix_guests_first_name_prefix); ILike btree'yi kullanamazdı.
+        var pattern = Escape(term.ToLowerInvariant()) + "%";
+#pragma warning disable CA1304, CA1311 // ToLower() burada SQL lower()'a çevrilir (ifade indeksiyle birebir); ToLowerInvariant Npgsql'de çevrilmez, kültür C# tarafında çalışmaz.
+        var query = db.Guests.AsNoTracking()
             .Where(g => g.TenantId == tenantId.Value
-                && (indexes.Contains(g.DocumentIndex) || EF.Functions.ILike(g.LastName, pattern, "\\") || EF.Functions.ILike(g.FirstName, pattern, "\\")))
-            .OrderBy(g => g.LastName).ThenBy(g => g.FirstName).Take(50).ToListAsync(ct);
+                && (indexes.Contains(g.DocumentIndex) || EF.Functions.Like(g.LastName.ToLower(), pattern, "\\") || EF.Functions.Like(g.FirstName.ToLower(), pattern, "\\")));
+#pragma warning restore CA1304, CA1311
+        if (after is { } c)
+        {
+            query = query.Where(g => g.LastName.CompareTo(c.LastName) > 0
+                || (g.LastName == c.LastName && (g.FirstName.CompareTo(c.FirstName) > 0 || (g.FirstName == c.FirstName && g.Id.CompareTo(c.Id) > 0))));
+        }
+
+        var rows = await query.OrderBy(g => g.LastName).ThenBy(g => g.FirstName).ThenBy(g => g.Id).Take(take).ToListAsync(ct);
         return rows.Select(ToDomain).ToList();
     }
 

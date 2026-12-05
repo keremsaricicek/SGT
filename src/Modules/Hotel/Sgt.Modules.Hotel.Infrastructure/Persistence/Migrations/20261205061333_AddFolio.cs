@@ -182,6 +182,25 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                 table: "folio_reversals",
                 columns: new[] { "tenant_id", "folio_id" });
 
+            // Aynı kalem için en çok bir BEKLEYEN düzeltme talebi; kalem FK'si (kalem silinemez).
+            migrationBuilder.CreateIndex(
+                name: "ux_folio_reversals_one_pending",
+                schema: "hotel",
+                table: "folio_reversals",
+                columns: new[] { "tenant_id", "entry_id" },
+                unique: true,
+                filter: "status = 'Pending'");
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_folio_reversals_folio_entries_tenant_id_entry_id",
+                schema: "hotel",
+                table: "folio_reversals",
+                columns: new[] { "tenant_id", "entry_id" },
+                principalSchema: "hotel",
+                principalTable: "folio_entries",
+                principalColumns: new[] { "tenant_id", "id" },
+                onDelete: ReferentialAction.Restrict);
+
             migrationBuilder.CreateIndex(
                 name: "ix_tax_rate_proposals_tenant_id_decided_at",
                 schema: "hotel",
@@ -328,11 +347,11 @@ DROP TRIGGER IF EXISTS tax_rate_proposals_guard ON hotel.tax_rate_proposals;
 DROP FUNCTION IF EXISTS hotel.guard_decisions();");
 
             migrationBuilder.DropTable(
-                name: "folio_entries",
+                name: "folio_reversals",
                 schema: "hotel");
 
             migrationBuilder.DropTable(
-                name: "folio_reversals",
+                name: "folio_entries",
                 schema: "hotel");
 
             migrationBuilder.DropTable(

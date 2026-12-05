@@ -38,8 +38,8 @@ public interface IGuestRepository
 
     void Add(Guest guest);
 
-    /// <summary>Belge numarası (tam eşleşme) veya ad/soyad başlangıcı; en çok 50 kayıt, SQL'de.</summary>
-    Task<IReadOnlyList<Guest>> Search(TenantId tenantId, string term, CancellationToken ct);
+    /// <summary>Belge numarası (tam eşleşme) veya ad/soyad başlangıcı; (soyad, ad, kimlik) sırasıyla imleçli, SQL'de; en çok <paramref name="take"/> satır döner (çağıran take = limit + 1 verir).</summary>
+    Task<IReadOnlyList<Guest>> Search(TenantId tenantId, string term, GuestCursor? after, int take, CancellationToken ct);
 
     /// <summary>Oyuncuya bağlı misafir (Spec 044); yoksa null.</summary>
     Task<Guest?> FindByPlayer(TenantId tenantId, Guid playerId, CancellationToken ct);
@@ -70,3 +70,6 @@ public interface IReservationRepository
 }
 
 public interface IHotelUnitOfWork : IUnitOfWork;
+
+/// <summary>Misafir aramasında sonraki sayfanın başlangıcı: son görülen (soyad, ad, kimlik).</summary>
+public sealed record GuestCursor(string LastName, string FirstName, Guid Id);

@@ -39,7 +39,11 @@ public sealed class RegisterGuestHandler(IGuestRepository guests, IClock clock, 
     }
 }
 
-public sealed record SearchGuestsQuery(TenantId TenantId, string Term);
+/// <summary>Cursor: önceki sayfanın NextCursor değeri (opak). Limit 1–100, varsayılan 50.</summary>
+public sealed record SearchGuestsQuery(TenantId TenantId, string Term, string? Cursor = null, int Limit = 50);
+
+/// <summary>Sayfa: HasMore true ise sonuç kesilmiştir ve NextCursor ile devam edilir (sessiz kesme yok).</summary>
+public sealed record GuestPage(IReadOnlyList<GuestView> Items, string? NextCursor, bool HasMore);
 
 public sealed record GetGuestQuery(TenantId TenantId, Guid GuestId);
 
@@ -52,13 +56,56 @@ public static class GuestViews
         new(g.Id, g.FirstName, g.LastName, g.Nationality, g.DocumentType.ToString(), g.DocumentNumber.Length <= 4 ? g.DocumentNumber : g.DocumentNumber[^4..], g.PlayerId);
 }
 
-public sealed class SearchGuestsHandler(IGuestRepository guests) : IQueryHandler<SearchGuestsQuery, IReadOnlyList<GuestView>>
+public sealed class SearchGuestsHandler(IGuestRepository guests) : IQueryHandler<SearchGuestsQuery, Result<GuestPage>>
 {
-    public async Task<IReadOnlyList<GuestView>> Handle(SearchGuestsQuery query, CancellationToken ct)
+    public const int MaxLimit = 100;
+
+    public async Task<Result<GuestPage>> Handle(SearchGuestsQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var term = (query.Term ?? string.Empty).Trim();
-        return term.Length < 2 ? [] : (await guests.Search(query.TenantId, term, ct)).Select(GuestViews.Of).ToList();
+        if (term.Length < 2)
+        {
+            return new GuestPage([], null, false);
+        }
+
+        var cursor = GuestCursors.Parse(query.Cursor);
+        if (!cursor.Valid)
+        {
+            return HotelErrors.InvalidCursor;
+        }
+
+        var limit = Math.Clamp(query.Limit <= 0 ? 50 : query.Limit, 1, MaxLimit);
+        var rows = await guests.Search(query.TenantId, term, cursor.Value, limit + 1, ct);
+        var page = rows.Take(limit).ToList();
+        var hasMore = rows.Count > limit;
+        return new GuestPage(page.Select(GuestViews.Of).ToList(), hasMore ? GuestCursors.Encode(page[^1]) : null, hasMore);
+    }
+}
+
+/// <summary>İmleç: base64url(soyad \u0001 ad \u0001 kimlik); opak, istemci içeriğine güvenmez (geçersizse hata).</summary>
+internal static class GuestCursors
+{
+    public static string Encode(Guest g) =>
+        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{g.LastName}\u0001{g.FirstName}\u0001{g.Id}")).Replace('+', '-').Replace('/', '_');
+
+    public static (GuestCursor? Value, bool Valid) Parse(string? cursor)
+    {
+        if (string.IsNullOrEmpty(cursor))
+        {
+            return (null, true);
+        }
+
+        try
+        {
+            var text = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(cursor.Replace('-', '+').Replace('_', '/')));
+            var parts = text.Split('\u0001');
+            return parts.Length == 3 && Guid.TryParse(parts[2], out var id) ? (new GuestCursor(parts[0], parts[1], id), true) : (null, false);
+        }
+        catch (FormatException)
+        {
+            return (null, false);
+        }
     }
 }
 

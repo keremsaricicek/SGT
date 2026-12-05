@@ -151,6 +151,7 @@ public sealed partial class HrDbContext
         {
             e.ToTable("payroll_deferrals", t => t.HasCheckConstraint("ck_payroll_deferrals_values", "kind IN ('Advance','Deduction') AND reason IN ('NoContract','NegativeNet') AND amount > 0 AND installment_no >= 0 AND currency IN ('TRY','EUR','GBP','USD')"));
             e.HasKey(r => new { r.TenantId, r.RunId, r.Kind, r.ItemId });
+            e.HasIndex(r => new { r.TenantId, r.EmployeeId }); // personel bazlı erteleme sorguları
             e.HasOne<PayrollRunRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.RunId }).OnDelete(DeleteBehavior.Restrict);
             e.Property(r => r.Kind).HasMaxLength(10);
             e.Property(r => r.Reason).HasMaxLength(20);

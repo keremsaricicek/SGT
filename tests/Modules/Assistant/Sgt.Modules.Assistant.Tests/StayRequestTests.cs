@@ -23,7 +23,7 @@ public sealed class StayRequestTests
         Assert.Equal(AssistantErrors.InvalidStay, (await create.Handle(Command(w, player, checkOut: "2027-02-01"), default)).Error);
         Assert.Equal(AssistantErrors.InvalidStay, (await create.Handle(Command(w, player, guests: 0), default)).Error);
         Assert.Equal(AssistantErrors.InvalidStay, (await create.Handle(Command(w, player, guests: 11), default)).Error);
-        Assert.Equal(AssistantErrors.InvalidStay, (await create.Handle(Command(w, player) with { Note = new string('n', 501) }, default)).Error);
+        Assert.Equal(AssistantErrors.InvalidStay, (await create.Handle(Command(w, player) with { Note = new string('n', 201) }, default)).Error);
         Assert.Equal(AssistantErrors.PlayerNotFound, (await create.Handle(Command(w, Guid.NewGuid()), default)).Error);
         Assert.True((await create.Handle(Command(w, player), default)).IsSuccess);
     }

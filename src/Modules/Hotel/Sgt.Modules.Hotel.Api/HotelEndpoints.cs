@@ -79,9 +79,9 @@ public static partial class HotelEndpoints
                 .ToHttp(id => Results.Created($"/api/v1/hotel/guests/{id}", new CreatedId(id)))))
             .RequirePermission("hotel.guests:create").ProducesCreatedCommand();
 
-        api.MapGet("/guests", async (string term, IRequestContext r, IQueryHandler<SearchGuestsQuery, IReadOnlyList<GuestView>> h, CancellationToken ct) =>
-            Results.Ok(await h.Handle(new SearchGuestsQuery(r.TenantId, term), ct)))
-            .RequirePermission("hotel.guests:view").Produces<IReadOnlyList<GuestView>>(StatusCodes.Status200OK).ProducesQueryProblems();
+        api.MapGet("/guests", async (string term, string? cursor, int? limit, IRequestContext r, IQueryHandler<SearchGuestsQuery, Result<GuestPage>> h, CancellationToken ct) =>
+            (await h.Handle(new SearchGuestsQuery(r.TenantId, term, cursor, limit ?? 50), ct)).ToHttp(Results.Ok))
+            .RequirePermission("hotel.guests:view").Produces<GuestPage>(StatusCodes.Status200OK).ProducesQueryProblems();
 
         api.MapGet("/guests/{guestId:guid}", async (Guid guestId, IRequestContext r, IQueryHandler<GetGuestQuery, GuestView?> h, CancellationToken ct) =>
             await h.Handle(new GetGuestQuery(r.TenantId, guestId), ct) is { } guest ? Results.Ok(guest) : ResultHttpExtensions.Problem(Domain.HotelErrors.GuestNotFound))

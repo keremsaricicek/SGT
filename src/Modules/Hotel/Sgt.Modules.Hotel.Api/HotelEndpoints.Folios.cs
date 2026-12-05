@@ -56,8 +56,8 @@ public static partial class HotelEndpoints
             await WithReason(b.ReasonCode, r, async a => (await h.Handle(new CheckOutCommand(r.TenantId, reservationId, a), ct)).ToHttp()))
             .RequirePermission("hotel.frontdesk:check_out").ProducesNoContentCommand();
 
-        api.MapGet("/settings/tax", async (IRequestContext r, IQueryHandler<GetTaxSettingsQuery, TaxSettingsView> h, CancellationToken ct) =>
-            Results.Ok(await h.Handle(new GetTaxSettingsQuery(r.TenantId), ct)))
+        api.MapGet("/settings/tax", async (string? cursor, int? limit, IRequestContext r, IQueryHandler<GetTaxSettingsQuery, Result<TaxSettingsView>> h, CancellationToken ct) =>
+            (await h.Handle(new GetTaxSettingsQuery(r.TenantId, cursor, limit ?? 50), ct)).ToHttp(Results.Ok))
             .RequirePermission("hotel.settings:view").Produces<TaxSettingsView>(StatusCodes.Status200OK).ProducesQueryProblems();
 
         api.MapPost("/settings/tax/proposals", async (ProposeTaxRateRequest b, IRequestContext r, ICommandHandler<ProposeTaxRateCommand, Guid> h, CancellationToken ct) =>

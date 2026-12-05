@@ -311,6 +311,11 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_folio_reversals");
 
+                    b.HasIndex("TenantId", "EntryId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_folio_reversals_one_pending")
+                        .HasFilter("status = 'Pending'");
+
                     b.HasIndex("TenantId", "FolioId")
                         .HasDatabaseName("ix_folio_reversals_tenant_id_folio_id");
 
@@ -1153,6 +1158,13 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioReversalRow", b =>
                 {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioEntryRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_folio_reversals_folio_entries_tenant_id_entry_id");
+
                     b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioRow", null)
                         .WithMany("Reversals")
                         .HasForeignKey("TenantId", "FolioId")

@@ -10,12 +10,8 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateIndex(
-                name: "ix_ratings_tenant_finished_at",
-                schema: "gaming_floor",
-                table: "ratings",
-                columns: new[] { "tenant_id", "finished_at" },
-                filter: "finished_at IS NOT NULL");
+            // CONCURRENTLY: büyüyen tabloda yazmayı kilitlemez; işlem dışı çalışmak zorunda (suppressTransaction). IF NOT EXISTS: yarım kalan çalıştırma tekrarlanabilir.
+            migrationBuilder.Sql("CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_ratings_tenant_finished_at ON gaming_floor.ratings (tenant_id, finished_at) WHERE finished_at IS NOT NULL;", suppressTransaction: true);
         }
 
         /// <inheritdoc />

@@ -54,7 +54,7 @@ function CreateStayForm({ onCancel, onDone }: { onCancel: () => void; onDone: ()
       <TextField label={t("common.from")} type="date" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} required />
       <TextField label={t("common.to")} type="date" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} required />
       <TextField label={t("assistant.stay.guests")} type="number" min={1} step={1} value={guests} onChange={(e) => setGuests(e.target.value)} required />
-      <TextField label={t("assistant.stay.note")} value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+      <TextField label={t("assistant.stay.note")} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
     </OperationForm>
   );
 }

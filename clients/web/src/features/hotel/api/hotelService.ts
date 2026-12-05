@@ -23,6 +23,7 @@ function toPage<T>(items: readonly T[], at: string | null | undefined, id: strin
 export type RoomTypeView = Schemas["RoomTypeView"];
 export type RoomView = Schemas["RoomView"];
 export type GuestView = Schemas["GuestView"];
+export type GuestPage = Schemas["GuestPage"];
 export type ReservationView = Schemas["ReservationView"];
 export type ReservationItem = Schemas["ReservationPage"]["items"][number];
 export type FolioView = Schemas["FolioView"];
@@ -46,7 +47,7 @@ export interface HotelService {
   defineRoomType(body: Schemas["DefineRoomTypeRequest"]): Promise<void>;
   rooms(roomTypeId?: string): Promise<RoomView[]>;
   defineRoom(body: Schemas["DefineRoomRequest"]): Promise<void>;
-  guests(term: string): Promise<GuestView[]>;
+  guests(term: string): Promise<GuestPage>;
   guest(guestId: string): Promise<GuestView>;
   registerGuest(body: Schemas["RegisterGuestRequest"]): Promise<void>;
   reservations(filter: ReservationFilter, cursor: string | null): Promise<CursorPage<ReservationItem>>;
@@ -87,7 +88,7 @@ export function createHotelService(api: SgtApi): HotelService {
     defineRoomType: (body) => api.done(client.POST("/api/v1/hotel/room-types", { body })),
     rooms: (roomTypeId) => api.data<RoomView[]>(client.GET("/api/v1/hotel/rooms", { params: { query: roomTypeId ? { roomTypeId } : {} } })),
     defineRoom: (body) => api.done(client.POST("/api/v1/hotel/rooms", { body })),
-    guests: (term) => api.data<GuestView[]>(client.GET("/api/v1/hotel/guests", { params: { query: { term } } })),
+    guests: (term) => api.data<GuestPage>(client.GET("/api/v1/hotel/guests", { params: { query: { term, limit: 50 } } })),
     guest: (guestId) => api.data<GuestView>(client.GET("/api/v1/hotel/guests/{guestId}", { params: { path: { guestId } } })),
     registerGuest: (body) => api.done(client.POST("/api/v1/hotel/guests", { body })),
     async reservations(filter, cursor) {

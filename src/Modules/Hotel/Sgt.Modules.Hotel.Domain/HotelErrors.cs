@@ -17,6 +17,7 @@ public static class HotelErrors
     public static readonly Error RoomNotFound = new("Hotel.RoomNotFound", "Oda bulunamadı.", ErrorKind.NotFound);
     public static readonly Error GuestNotFound = new("Hotel.GuestNotFound", "Misafir bulunamadı.", ErrorKind.NotFound);
     public static readonly Error GuestInvalid = new("Hotel.GuestInvalid", "Misafir bilgisi geçersiz (ad, soyad, ISO 2 harf uyruk, belge türü ve numarası zorunlu).");
+    public static readonly Error InvalidCursor = new("Hotel.InvalidCursor", "Sayfa imleci geçersiz.");
     public static readonly Error GuestDocumentTaken = new("Hotel.GuestDocumentTaken", "Bu belgeyle kayıtlı başka bir misafir var.", ErrorKind.Conflict);
     public static readonly Error ReservationNotFound = new("Hotel.ReservationNotFound", "Rezervasyon bulunamadı.", ErrorKind.NotFound);
     public static readonly Error InvalidRange = new("Hotel.InvalidRange", "Tarih aralığı geçersiz (başlangıç < bitiş; müsaitlikte en çok 60 gün, listelerde en çok 366 gün).");

@@ -26,7 +26,7 @@ export const enAssistant = {
   "assistant.stay.create": "Create stay request",
   "assistant.stay.player": "Player ID",
   "assistant.stay.guests": "Guests",
-  "assistant.stay.note": "Note",
+  "assistant.stay.note": "Note (do not enter personal or health data; max 200 characters)",
   "assistant.stay.source": "Source",
   "assistant.stay.direct": "Direct",
   "assistant.work.complete": "Mark done",

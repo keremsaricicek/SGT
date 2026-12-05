@@ -41,6 +41,7 @@ export const trHotel = {
   "hotel.guest.name": "Ad soyad",
   "hotel.guest.search": "Misafir ara (en az 2 karakter)",
   "hotel.guest.searchHint": "Ad veya soyad yazın",
+  "hotel.guest.hasMore": "Daha fazla eşleşme var: listeyi daraltmak için adın devamını yazın.",
   "hotel.guest.register": "Misafir kaydet",
   "hotel.guest.firstName": "Ad",
   "hotel.guest.lastName": "Soyad",

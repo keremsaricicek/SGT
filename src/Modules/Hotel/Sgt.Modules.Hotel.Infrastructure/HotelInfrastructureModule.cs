@@ -65,7 +65,7 @@ public static class HotelInfrastructureModule
         services.AddScoped<IQueryHandler<ListRoomsQuery, IReadOnlyList<RoomView>>, ListRoomsHandler>();
 
         services.AddScoped<ICommandHandler<RegisterGuestCommand, Guid>, RegisterGuestHandler>();
-        services.AddScoped<IQueryHandler<SearchGuestsQuery, IReadOnlyList<GuestView>>, SearchGuestsHandler>();
+        services.AddScoped<IQueryHandler<SearchGuestsQuery, Result<GuestPage>>, SearchGuestsHandler>();
         services.AddScoped<IQueryHandler<GetGuestQuery, GuestView?>, GetGuestHandler>();
 
         services.AddScoped<ICommandHandler<CreateReservationCommand, Guid>, CreateReservationHandler>();
@@ -87,7 +87,7 @@ public static class HotelInfrastructureModule
         services.AddScoped<IQueryHandler<GetFolioQuery, FolioView?>, GetFolioHandler>();
         services.AddScoped<ICommandHandler<ProposeTaxRateCommand, Guid>, ProposeTaxRateHandler>();
         services.AddScoped<ICommandHandler<DecideTaxRateCommand>, DecideTaxRateHandler>();
-        services.AddScoped<IQueryHandler<GetTaxSettingsQuery, TaxSettingsView>, GetTaxSettingsHandler>();
+        services.AddScoped<IQueryHandler<GetTaxSettingsQuery, Result<TaxSettingsView>>, GetTaxSettingsHandler>();
         services.AddScoped<ICommandHandler<LinkGuestPlayerCommand>, LinkGuestPlayerHandler>();
         services.AddScoped<ICommandHandler<RequestCasinoReservationCommand, Guid>, RequestCasinoReservationHandler>();
         services.AddScoped<ICommandHandler<AssignUnmatchedCommand>, AssignUnmatchedHandler>();

@@ -84,9 +84,10 @@ function GuestsContent() {
         <div className="grid-filter">
           <TextField label={t("hotel.guest.search")} value={term} onChange={(e) => setTerm(e.target.value)} autoComplete="off" placeholder={t("hotel.guest.searchHint")} />
         </div>
+        {guests.data?.hasMore ? <p role="status">{t("hotel.guest.hasMore")}</p> : null}
         <DataGrid<GuestView>
           label={t("screen.hotel.guests")}
-          rows={term.trim().length >= 2 ? guests.data : []}
+          rows={term.trim().length >= 2 ? guests.data?.items : []}
           loading={guests.loading}
           rowKey={(x) => x.id}
           columns={[

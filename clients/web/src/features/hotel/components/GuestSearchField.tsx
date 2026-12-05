@@ -15,7 +15,7 @@ export function GuestSearchField({ value, onChange }: { value: string | null; on
       <TextField label={t("hotel.guest.search")} value={term} onChange={(e) => setTerm(e.target.value)} autoComplete="off" />
       <SelectField label={t("hotel.guest")} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">{t("hotel.guest.none")}</option>
-        {(guests.data ?? []).map((g) => (
+        {(guests.data?.items ?? []).map((g) => (
           <option key={g.id} value={g.id}>
             {g.firstName} {g.lastName} · {g.documentLast4}
           </option>

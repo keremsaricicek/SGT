@@ -6116,6 +6116,252 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff-payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    cursor?: string;
+                    limit?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StaffPayoutPage"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-payouts/{payoutId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    payoutId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyStaffPayoutRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hotel-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    cursor?: string;
+                    limit?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HotelCashPage"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hotel-cash/{movementId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    movementId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyHotelCashRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/finance": {
         parameters: {
             query?: never;
@@ -18022,6 +18268,8 @@ export interface paths {
             parameters: {
                 query: {
                     term: string;
+                    cursor?: string;
+                    limit?: number | string;
                 };
                 header?: never;
                 path?: never;
@@ -18035,7 +18283,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["GuestView"][];
+                        "application/json": components["schemas"]["GuestPage"];
                     };
                 };
                 /** @description Forbidden */
@@ -19281,7 +19529,10 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    cursor?: string;
+                    limit?: number | string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -21033,6 +21284,17 @@ export interface components {
             shiftId: string;
             reasonCode: string;
         };
+        ApplyHotelCashRequest: {
+            /** Format: uuid */
+            shiftId: string;
+            reasonCode: string;
+        };
+        ApplyStaffPayoutRequest: {
+            method: string;
+            /** Format: uuid */
+            shiftId: null | string;
+            reasonCode: string;
+        };
         AssignCardRequest: {
             cardNumber: string;
             reasonCode: string;
@@ -22098,6 +22360,11 @@ export interface components {
             text: string;
             reasonCode: string;
         };
+        GuestPage: {
+            items: components["schemas"]["GuestView"][];
+            nextCursor: null | string;
+            hasMore: boolean;
+        };
         GuestView: {
             /** Format: uuid */
             id: string;
@@ -22166,6 +22433,33 @@ export interface components {
             playerNumber: string;
             firstName: string;
             lastName: string;
+        };
+        HotelCashPage: {
+            items: components["schemas"]["HotelCashView"][];
+            nextCursor: null | string;
+        };
+        HotelCashView: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** Format: uuid */
+            folioId: string;
+            /** Format: uuid */
+            sourceId: string;
+            isDeposit: boolean;
+            currency: string;
+            /** Format: double */
+            amount: number | string;
+            status: string;
+            errorCode: null | string;
+            /** Format: uuid */
+            shiftId: null | string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            resolvedAt: null | string;
         };
         HrReasonRequest: {
             reasonCode: string;
@@ -23885,6 +24179,31 @@ export interface components {
             key: string;
             description: string;
         };
+        StaffPayoutPage: {
+            items: components["schemas"]["StaffPayoutView"][];
+            nextCursor: null | string;
+        };
+        StaffPayoutView: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** Format: uuid */
+            sourceId: string;
+            currency: string;
+            /** Format: double */
+            amount: number | string;
+            status: string;
+            method: null | string;
+            errorCode: null | string;
+            /** Format: uuid */
+            shiftId: null | string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            resolvedAt: null | string;
+        };
         StageChangeView: {
             /** Format: int32 */
             seq: number | string;
@@ -24155,6 +24474,9 @@ export interface components {
             /** Format: double */
             defaultTaxRatePercent: number | string;
             proposals: components["schemas"]["TaxProposalView"][];
+            /** @default false */
+            hasMoreProposals: boolean;
+            nextProposalCursor?: null | string;
         };
         /** @enum {unknown} */
         TerminalKind: "Tablet" | "TablePc";

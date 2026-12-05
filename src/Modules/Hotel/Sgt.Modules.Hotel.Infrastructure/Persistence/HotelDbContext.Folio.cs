@@ -51,6 +51,9 @@ internal sealed partial class HotelDbContext
         {
             e.ToTable("folio_reversals");
             e.HasKey(x => new { x.TenantId, x.Id });
+            // Aynı kalem için en çok bir BEKLEYEN düzeltme talebi (çift talep/çift ters kayıt yarışını veritabanı önler); kalem silinemez (kayıtlar append-only).
+            e.HasIndex(x => new { x.TenantId, x.EntryId }).IsUnique().HasFilter("status = 'Pending'").HasDatabaseName("ux_folio_reversals_one_pending");
+            e.HasOne<FolioEntryRow>().WithMany().HasForeignKey(x => new { x.TenantId, x.EntryId }).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Note).HasMaxLength(500);
             e.Property(x => x.Status).HasMaxLength(10);
             e.Property(x => x.RequestTerminal).HasMaxLength(100);

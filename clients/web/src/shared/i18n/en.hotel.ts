@@ -41,6 +41,7 @@ export const enHotel = {
   "hotel.guest.name": "Name",
   "hotel.guest.search": "Search guest (min. 2 characters)",
   "hotel.guest.searchHint": "Type first or last name",
+  "hotel.guest.hasMore": "More matches exist: type more of the name to narrow the list.",
   "hotel.guest.register": "Register guest",
   "hotel.guest.firstName": "First name",
   "hotel.guest.lastName": "Last name",

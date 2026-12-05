@@ -23,7 +23,8 @@ public interface ITaxSettingsRepository
 
     void Add(TaxRateProposal proposal);
 
-    Task<IReadOnlyList<TaxRateProposal>> ListProposals(TenantId tenantId, CancellationToken ct);
+    /// <summary>En yeniden eskiye; <paramref name="before"/> verilirse yalnız ondan eskiler; en çok <paramref name="take"/> satır (çağıran limit + 1 verir).</summary>
+    Task<IReadOnlyList<TaxRateProposal>> ListProposals(TenantId tenantId, DateTimeOffset? before, Guid? beforeId, int take, CancellationToken ct);
 }
 
 /// <summary>Oda comp hakkı kuralı (Spec 044 KK4): oyuncu var ve kısıtlı değil, kalan hak yeterli; oyuncu başına kilit.</summary>
