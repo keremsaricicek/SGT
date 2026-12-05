@@ -7,6 +7,7 @@ import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import { useT } from "@/shared/i18n/I18nProvider";
 import { routes } from "@/shared/navigation/routes";
 import { Section } from "@/shared/ui/layout";
+import { StatusBadge } from "@/shared/ui/status";
 
 /**
  * Casino ↔ otel çapraz bağlantıları. Bağlantı yalnızca hedef ekranı görme yetkisi varsa tıklanabilir;
@@ -52,7 +53,7 @@ export function LinkedReservations({ playerId }: { playerId: string }) {
               <Link className="cross-link" href={routes.hotelReservation(r.id)} title={t("cross.reservation.open")}>
                 {r.arrival} → {r.departure}
               </Link>{" "}
-              <span className="muted">{r.status}</span>
+              <StatusBadge status={r.status} />
             </li>
           ))}
         </ul>
