@@ -24,6 +24,11 @@ public static class SlotErrors
     public static readonly Error ResolutionRequired = new("Slot.ResolutionRequired", "Kapatma için çözüm açıklaması zorunludur.");
     public static readonly Error AlertNotFound = new("Slot.AlertNotFound", "Uyarı bulunamadı.", ErrorKind.NotFound);
     public static readonly Error InvalidRange = new("Slot.InvalidRange", "Tarih aralığı geçersiz (en çok 31 gün).");
+    public static readonly Error ReadingInFuture = new("Slot.ReadingInFuture", "Okuma zamanı gelecekte olamaz (en çok 5 dakika saat farkı kabul edilir).");
+    public static readonly Error ReadingTooOld = new("Slot.ReadingTooOld", "Okuma zamanı 1 yıldan eski olamaz.");
+    public static readonly Error CorrectionNoteRequired = new("Slot.CorrectionNoteRequired", "Durum düzeltmesi için açıklama (en çok 500 karakter) zorunludur.");
+    public static readonly Error InvalidCorrectionState = new("Slot.InvalidCorrectionState", "Düzeltilen son okuma zamanı ve sayaçlar geçerli olmalıdır.");
+    public static readonly Error CorrectionNotFound = new("Slot.CorrectionNotFound", "Durum düzeltme isteği bulunamadı.", ErrorKind.NotFound);
     public static readonly Error InvalidCsv = new("Slot.InvalidCsv", "CSV başlığı geçersiz veya satır sayısı sınırı (5000) aşıldı.");
     public static readonly Error InvalidCsvRow = new("Slot.InvalidCsvRow", "Satır biçimi geçersiz.");
 }

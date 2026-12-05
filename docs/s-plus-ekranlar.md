@@ -78,4 +78,14 @@ Her ekranın yetki panelinde **Görebilir (G)** ve **İşlem (İ)** satırı var
 | R5 | Oyuncu raporları | Web |
 | R6 | Resmi/vergi raporları (gereksinim bekleniyor) | Web |
 
-Toplam: 40 ekran. S Vista ve S Slot ekranları ilgili fazlarda ayrıca listelenecek.
+Toplam: 40 ekran. S Vista ekranları ilgili fazlarda ayrıca listelenecek.
+
+## S Slot (Spec 051; lisans anahtarı S Slot)
+
+| Kod | Ekran | İşlemler |
+|---|---|---|
+| slot.inventory | Makine envanteri (konum, marka, kupür, teorik hold) | tanımla |
+| slot.meters | Sayaç girişi, CSV içe aktarma, cihaz girişi, düzeltme | gir, cihazdan al, import et, düzelt |
+| slot.performance | Makine/gün performansı (hold %, teorik/gerçek) | — |
+| slot.maintenance | Arıza ve bakım kayıtları | aç, kapat |
+| slot.alerts | Uyarılar (anormal sayaç düşüşü) | görüldü işaretle |

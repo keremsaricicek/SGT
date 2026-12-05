@@ -1,6 +1,7 @@
 using Sgt.BuildingBlocks;
 using Sgt.Modules.GamingFloor.Contracts;
 using Sgt.Modules.Slot.Application.Alerts;
+using Sgt.Modules.Slot.Application.Corrections;
 using Sgt.Modules.Slot.Application.Incidents;
 using Sgt.Modules.Slot.Application.Machines;
 using Sgt.Modules.Slot.Application.Meters;
@@ -225,5 +226,63 @@ public sealed class SlotHandlerTests
 
         Assert.Equal(SlotErrors.MachineNotFound, result.Error);
         Assert.Empty(await new ListMachinesHandler(_w.Machines).Handle(new ListMachinesQuery(other), default));
+    }
+
+    [Fact]
+    public async Task Future_and_ancient_readings_are_rejected_by_every_entry_path_including_csv_rows()
+    {
+        _w.AddMachine();
+        var future = _w.Clock.UtcNow.AddHours(1);
+
+        Assert.Equal(SlotErrors.ReadingInFuture, (await _w.Record("SS-001", future, SlotWorld.Meters(1m, 0), "f", method: ReadingMethod.Device)).Error);
+        Assert.Equal(SlotErrors.ReadingTooOld, (await _w.Record("SS-001", _w.Clock.UtcNow.AddDays(-400), SlotWorld.Meters(1m, 0), "o")).Error);
+        var csv = $"asset_number,read_at,coin_in,coin_out,jackpot,games_played\nSS-001,{future:O},1,0,0,1\nSS-001,{_w.Clock.UtcNow.AddHours(-1):O},1,0,0,1\n";
+        var report = (await new ImportReadingsHandler(_w.Recorder, _w.Outbox, _w.Uow, _w.Clock).Handle(new ImportReadingsCommand(SlotWorld.Tenant, csv, SlotWorld.Audit()), default)).Value;
+
+        Assert.Equal(1, report.Imported);
+        Assert.Equal("Slot.ReadingInFuture", Assert.Single(report.Errors).Code);
+        Assert.Single(_w.Ledger.Readings);
+    }
+
+    [Fact]
+    public async Task State_correction_needs_a_second_user_and_unblocks_the_machine()
+    {
+        var machine = _w.AddMachine();
+        var now = _w.Clock.UtcNow;
+        await _w.Record("SS-001", now.AddHours(-1), SlotWorld.Meters(500m, 400m), "good");
+        var request = new RequestStateCorrectionHandler(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Clock);
+        var decide = new DecideStateCorrectionHandler(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Clock);
+        var maker = SlotWorld.Audit();
+        var command = new RequestStateCorrectionCommand(SlotWorld.Tenant, "SS-001", now.AddHours(-3), SlotWorld.Meters(300m, 200m), "hatalı okuma", "corr-1", maker);
+
+        var id = (await request.Handle(command, default)).Value;
+        Assert.Equal(id, (await request.Handle(command, default)).Value);
+        Assert.Equal(SlotErrors.DuplicateRequestMismatch, (await request.Handle(command with { NewMeters = SlotWorld.Meters(1m, 0) }, default)).Error);
+        Assert.Equal(SlotErrors.MachineNotFound, (await request.Handle(command with { AssetNumber = "NOPE" }, default)).Error);
+
+        Assert.Equal(FourEyesDecision.SameUser, (await decide.Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, maker), default)).Error);
+        Assert.Equal(now.AddHours(-1), (await _w.Machines.Get(SlotWorld.Tenant, machine.Id, default))!.LastReadAt);
+
+        Assert.True((await decide.Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, SlotWorld.Audit()), default)).IsSuccess);
+        Assert.Equal(now.AddHours(-3), machine.LastReadAt);
+        Assert.Equal(FourEyesDecision.AlreadyDecided, (await decide.Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, SlotWorld.Audit()), default)).Error);
+        Assert.Equal(SlotErrors.CorrectionNotFound, (await decide.Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, Guid.NewGuid(), true, SlotWorld.Audit()), default)).Error);
+        Assert.Equal(["StateCorrectionRequested", "StateCorrectionApproved"], _w.Outbox.Events.OfType<SlotChangedV1>().Select(e => e.Kind).Where(k => k.StartsWith("StateCorrection", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Rejected_correction_leaves_the_machine_unchanged()
+    {
+        var machine = _w.AddMachine();
+        var now = _w.Clock.UtcNow;
+        await _w.Record("SS-001", now.AddHours(-1), SlotWorld.Meters(500m, 400m), "good");
+        var request = new RequestStateCorrectionHandler(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Clock);
+        var id = (await request.Handle(new RequestStateCorrectionCommand(SlotWorld.Tenant, "SS-001", now.AddHours(-3), SlotWorld.Meters(300m, 200m), "n", "corr-2", SlotWorld.Audit()), default)).Value;
+
+        Assert.True((await new DecideStateCorrectionHandler(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Clock)
+            .Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, false, SlotWorld.Audit()), default)).IsSuccess);
+
+        Assert.Equal(now.AddHours(-1), machine.LastReadAt);
+        Assert.Empty(await new ListStateCorrectionsHandler(_w.Corrections).Handle(new ListStateCorrectionsQuery(SlotWorld.Tenant), default));
     }
 }

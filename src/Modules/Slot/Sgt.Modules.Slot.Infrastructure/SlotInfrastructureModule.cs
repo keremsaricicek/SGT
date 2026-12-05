@@ -4,6 +4,7 @@ using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.GamingFloor.Contracts;
 using Sgt.Modules.Slot.Application.Alerts;
+using Sgt.Modules.Slot.Application.Corrections;
 using Sgt.Modules.Slot.Application.Incidents;
 using Sgt.Modules.Slot.Application.Machines;
 using Sgt.Modules.Slot.Application.Meters;
@@ -30,6 +31,7 @@ public static class SlotInfrastructureModule
         services.AddScoped<IMeterLedger, MeterLedger>();
         services.AddScoped<IIncidentRepository, IncidentRepository>();
         services.AddScoped<IAlertRepository, AlertRepository>();
+        services.AddScoped<IStateCorrectionRepository, StateCorrectionRepository>();
         services.AddScoped<ISlotOutbox, SlotOutbox>();
         services.AddScoped<ISlotUnitOfWork, SlotUnitOfWork>();
         services.AddScoped<MeterAlertRaiser>();
@@ -43,6 +45,9 @@ public static class SlotInfrastructureModule
         services.AddScoped<ICommandHandler<OpenIncidentCommand, Guid>, OpenIncidentHandler>();
         services.AddScoped<ICommandHandler<CloseIncidentCommand>, CloseIncidentHandler>();
         services.AddScoped<ICommandHandler<AcknowledgeAlertCommand>, AcknowledgeAlertHandler>();
+        services.AddScoped<ICommandHandler<RequestStateCorrectionCommand, Guid>, RequestStateCorrectionHandler>();
+        services.AddScoped<ICommandHandler<DecideStateCorrectionCommand>, DecideStateCorrectionHandler>();
+        services.AddScoped<IQueryHandler<ListStateCorrectionsQuery, IReadOnlyList<StateCorrectionView>>, ListStateCorrectionsHandler>();
         services.AddScoped<IQueryHandler<ListMachinesQuery, IReadOnlyList<MachineSummary>>, ListMachinesHandler>();
         services.AddScoped<IQueryHandler<GetMachineQuery, MachineDetail?>, GetMachineHandler>();
         services.AddScoped<IQueryHandler<GetPerformanceQuery, Result<PerformanceReport>>, GetPerformanceHandler>();

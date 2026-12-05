@@ -582,6 +582,136 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_machines_theoretical_hold", "theoretical_hold_percent BETWEEN 0 AND 100");
                         });
                 });
+
+            modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.StateCorrectionRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("CashDrop")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cash_drop");
+
+                    b.Property<decimal>("CoinIn")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("coin_in");
+
+                    b.Property<decimal>("CoinOut")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("coin_out");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecidedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_correlation_id");
+
+                    b.Property<string>("DecidedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decided_reason_code");
+
+                    b.Property<string>("DecidedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decided_terminal");
+
+                    b.Property<long>("GamesPlayed")
+                        .HasColumnType("bigint")
+                        .HasColumnName("games_played");
+
+                    b.Property<decimal>("Jackpot")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("jackpot");
+
+                    b.Property<Guid>("MachineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("machine_id");
+
+                    b.Property<DateTimeOffset>("NewLastReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("new_last_read_at");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reference");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid>("RequestedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_correlation_id");
+
+                    b.Property<string>("RequestedReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("requested_reason_code");
+
+                    b.Property<string>("RequestedTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("requested_terminal");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_state_corrections");
+
+                    b.HasIndex("TenantId", "Reference")
+                        .IsUnique()
+                        .HasDatabaseName("ix_state_corrections_tenant_id_reference");
+
+                    b.HasIndex("TenantId", "Status", "RequestedAt")
+                        .HasDatabaseName("ix_state_corrections_tenant_id_status_requested_at");
+
+                    b.ToTable("state_corrections", "slot", t =>
+                        {
+                            t.HasCheckConstraint("ck_state_corrections_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
+
+                            t.HasCheckConstraint("ck_state_corrections_status", "status IN ('Pending','Approved','Rejected')");
+                        });
+                });
 #pragma warning restore 612, 618
         }
     }

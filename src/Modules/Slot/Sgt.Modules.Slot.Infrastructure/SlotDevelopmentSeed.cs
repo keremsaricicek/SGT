@@ -76,7 +76,7 @@ public static class SlotDevelopmentSeed
         var last = totals["SS-003"];
         var rejected = await recorder.Record(
             tenant,
-            new MeterReadingInput("SS-003", BusinessDay.For(today).Start.AddHours(1), last with { CoinIn = last.CoinIn - 500m }, ReadingMethod.Device, "SEED|SS-003|DECREASE", false, null),
+            new MeterReadingInput("SS-003", sp.GetRequiredService<IClock>().UtcNow.AddMinutes(-1), last with { CoinIn = last.CoinIn - 500m }, ReadingMethod.Device, "SEED|SS-003|DECREASE", false, null),
             audit, new RecordOptions(WriteAudit: false, PublishToCasino: false), ct);
         if (rejected.IsSuccess)
         {

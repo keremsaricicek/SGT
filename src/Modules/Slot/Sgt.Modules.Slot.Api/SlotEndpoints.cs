@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
 using Sgt.Modules.Slot.Application.Alerts;
+using Sgt.Modules.Slot.Application.Corrections;
 using Sgt.Modules.Slot.Application.Incidents;
 using Sgt.Modules.Slot.Application.Machines;
 using Sgt.Modules.Slot.Application.Meters;
@@ -31,6 +32,13 @@ public sealed record AdjustmentRequest(
 public sealed record OpenIncidentRequest(string AssetNumber, IncidentKind Kind, string Description, string Reference, string ReasonCode);
 
 public sealed record CloseIncidentRequest(string Resolution, string ReasonCode);
+
+/// <summary>Makinenin son okuma durumunu düzeltme isteği (dört göz). Reference idempotency anahtarıdır.</summary>
+public sealed record StateCorrectionRequest(
+    string AssetNumber, DateTimeOffset NewLastReadAt, decimal CoinIn, decimal CoinOut, decimal Jackpot, long GamesPlayed, string Note, string Reference, string ReasonCode,
+    decimal? Drop = null);
+
+public sealed record DecideCorrectionRequest(bool Approve, string ReasonCode);
 
 public sealed record SlotReasonRequest(string ReasonCode);
 
@@ -90,6 +98,27 @@ public static class SlotEndpoints
                     request.TenantId, body.AssetNumber, body.BusinessDate,
                     new SlotMeters(body.CoinIn, body.CoinOut, body.Jackpot, body.GamesPlayed, body.Drop ?? 0), body.Note, body.Reference, audit), ct)).ToHttp()))
             .RequirePermission("slot.meters:adjust")
+            .ProducesNoContentCommand();
+
+        api.MapPost("/state-corrections", async (StateCorrectionRequest body, IRequestContext request, ICommandHandler<RequestStateCorrectionCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RequestStateCorrectionCommand(
+                    request.TenantId, body.AssetNumber, body.NewLastReadAt,
+                    new SlotMeters(body.CoinIn, body.CoinOut, body.Jackpot, body.GamesPlayed, body.Drop ?? 0), body.Note, body.Reference, audit), ct))
+                .ToHttp(id => Results.Created($"/api/v1/slot/state-corrections/{id}", new CreatedId(id)))))
+            .RequirePermission("slot.inventory:request_correction")
+            .ProducesCreatedCommand();
+
+        api.MapGet("/state-corrections", async (int? take, IRequestContext request, IQueryHandler<ListStateCorrectionsQuery, IReadOnlyList<StateCorrectionView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new ListStateCorrectionsQuery(request.TenantId, take ?? 100), ct)))
+            .RequirePermission("slot.inventory:view")
+            .Produces<IReadOnlyList<StateCorrectionView>>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        api.MapPost("/state-corrections/{correctionId:guid}/decide", async (Guid correctionId, DecideCorrectionRequest body, IRequestContext request, ICommandHandler<DecideStateCorrectionCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new DecideStateCorrectionCommand(request.TenantId, correctionId, body.Approve, audit), ct)).ToHttp()))
+            .RequirePermission("slot.inventory:approve_correction")
             .ProducesNoContentCommand();
 
         api.MapGet("/performance", async (DateOnly from, DateOnly to, Guid? machineId, IRequestContext request, IQueryHandler<GetPerformanceQuery, Result<PerformanceReport>> handler, CancellationToken ct) =>

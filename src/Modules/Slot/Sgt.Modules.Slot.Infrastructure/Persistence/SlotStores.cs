@@ -88,6 +88,35 @@ internal static class SlotMapping
         r.ClosedAt, r.Resolution,
         r.ClosedAt is null ? null : new AuditContext(new UserId(r.ClosedActorId!.Value), r.ClosedTerminal!, ReasonCode.Of(r.ClosedReasonCode!), r.ClosedCorrelationId!.Value));
 
+    public static StateCorrectionRow ToRow(StateCorrection c)
+    {
+        var row = new StateCorrectionRow
+        {
+            Id = c.Id, TenantId = c.TenantId.Value, MachineId = c.MachineId, NewLastReadAt = c.NewLastReadAt,
+            CoinIn = c.NewMeters.CoinIn, CoinOut = c.NewMeters.CoinOut, Jackpot = c.NewMeters.Jackpot, GamesPlayed = c.NewMeters.GamesPlayed, CashDrop = c.NewMeters.Drop,
+            Note = c.Note, Reference = c.Reference, RequestedAt = c.RequestedAt, RequestedBy = c.RequestAudit.Actor.Value,
+            RequestedTerminal = c.RequestAudit.Terminal, RequestedReasonCode = c.RequestAudit.Reason.Value, RequestedCorrelationId = c.RequestAudit.CorrelationId,
+        };
+        CopyDecision(c, row);
+        return row;
+    }
+
+    public static void CopyDecision(StateCorrection c, StateCorrectionRow r)
+    {
+        r.Status = c.Decision.Status.ToString();
+        r.DecidedAt = c.Decision.DecidedAt;
+        r.DecidedBy = c.Decision.DecidedBy?.Value;
+        r.DecidedTerminal = c.DecisionAudit?.Terminal;
+        r.DecidedReasonCode = c.DecisionAudit?.Reason.Value;
+        r.DecidedCorrelationId = c.DecisionAudit?.CorrelationId;
+    }
+
+    public static StateCorrection ToDomain(StateCorrectionRow r) => StateCorrection.Restore(
+        r.Id, new TenantId(r.TenantId), r.MachineId, r.NewLastReadAt, new SlotMeters(r.CoinIn, r.CoinOut, r.Jackpot, r.GamesPlayed, r.CashDrop), r.Note, r.Reference,
+        new AuditContext(new UserId(r.RequestedBy), r.RequestedTerminal, ReasonCode.Of(r.RequestedReasonCode), r.RequestedCorrelationId), r.RequestedAt,
+        FourEyesDecision.Restore(new UserId(r.RequestedBy), Enum.Parse<DecisionStatus>(r.Status), r.DecidedBy is { } by ? new UserId(by) : null, r.DecidedAt),
+        r.DecidedBy is null ? null : new AuditContext(new UserId(r.DecidedBy.Value), r.DecidedTerminal!, ReasonCode.Of(r.DecidedReasonCode!), r.DecidedCorrelationId!.Value));
+
     public static AlertRow ToRow(MeterAlert a) => new()
     {
         Id = a.Id, TenantId = a.TenantId.Value, MachineId = a.MachineId, Kind = a.Kind.ToString(), Detail = a.Detail, RaisedAt = a.RaisedAt,
@@ -219,6 +248,48 @@ internal sealed class IncidentRepository(SlotDbContext db) : IIncidentRepository
         if (_tracked.TryGetValue(incident.Id, out var row))
         {
             SlotMapping.CopyClosure(incident, row);
+        }
+    }
+}
+
+internal sealed class StateCorrectionRepository(SlotDbContext db) : IStateCorrectionRepository
+{
+    private readonly Dictionary<Guid, StateCorrectionRow> _tracked = [];
+
+    public async Task<StateCorrection?> Get(TenantId tenantId, Guid correctionId, CancellationToken ct)
+    {
+        var row = await db.StateCorrections.SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Id == correctionId, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        _tracked[row.Id] = row;
+        return SlotMapping.ToDomain(row);
+    }
+
+    public async Task<StateCorrection?> FindByReference(TenantId tenantId, string reference, CancellationToken ct)
+    {
+        var row = await db.StateCorrections.AsNoTracking().SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Reference == reference, ct);
+        return row is null ? null : SlotMapping.ToDomain(row);
+    }
+
+    public async Task<IReadOnlyList<StateCorrection>> ListPending(TenantId tenantId, int take, CancellationToken ct) =>
+        (await db.StateCorrections.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.Status == "Pending")
+            .OrderBy(r => r.RequestedAt).Take(take).ToListAsync(ct)).Select(SlotMapping.ToDomain).ToList();
+
+    public void Add(StateCorrection correction)
+    {
+        var row = SlotMapping.ToRow(correction);
+        db.StateCorrections.Add(row);
+        _tracked[correction.Id] = row;
+    }
+
+    public void Update(StateCorrection correction)
+    {
+        if (_tracked.TryGetValue(correction.Id, out var row))
+        {
+            SlotMapping.CopyDecision(correction, row);
         }
     }
 }

@@ -16,6 +16,8 @@ public sealed class SlotDbContext(DbContextOptions<SlotDbContext> options) : DbC
 
     internal DbSet<IncidentRow> Incidents => Set<IncidentRow>();
 
+    internal DbSet<StateCorrectionRow> StateCorrections => Set<StateCorrectionRow>();
+
     internal DbSet<AlertRow> Alerts => Set<AlertRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -109,6 +111,33 @@ public sealed class SlotDbContext(DbContextOptions<SlotDbContext> options) : DbC
             e.Property(r => r.ClosedReasonCode).HasMaxLength(50);
             e.Property(r => r.Version).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("ck_incidents_kind", "kind IN ('Fault','Maintenance')"));
+        });
+
+        modelBuilder.Entity<StateCorrectionRow>(e =>
+        {
+            e.ToTable("state_corrections");
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedNever();
+            e.HasIndex(r => new { r.TenantId, r.Reference }).IsUnique();
+            e.HasIndex(r => new { r.TenantId, r.Status, r.RequestedAt });
+            e.Property(r => r.Status).HasMaxLength(10);
+            e.Property(r => r.Note).HasMaxLength(500);
+            e.Property(r => r.Reference).HasMaxLength(200);
+            e.Property(r => r.RequestedTerminal).HasMaxLength(100);
+            e.Property(r => r.RequestedReasonCode).HasMaxLength(50);
+            e.Property(r => r.DecidedTerminal).HasMaxLength(100);
+            e.Property(r => r.DecidedReasonCode).HasMaxLength(50);
+            foreach (var p in new[] { nameof(StateCorrectionRow.CoinIn), nameof(StateCorrectionRow.CoinOut), nameof(StateCorrectionRow.Jackpot), nameof(StateCorrectionRow.CashDrop) })
+            {
+                e.Property(p).HasPrecision(18, 2);
+            }
+
+            e.Property(r => r.Version).IsRowVersion();
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_state_corrections_status", "status IN ('Pending','Approved','Rejected')");
+                t.HasCheckConstraint("ck_state_corrections_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
+            });
         });
 
         modelBuilder.Entity<AlertRow>(e =>
@@ -297,6 +326,55 @@ internal sealed class AlertRow
     public DateTimeOffset? AcknowledgedAt { get; set; }
 
     public Guid? AcknowledgedBy { get; set; }
+
+    public uint Version { get; set; }
+}
+
+internal sealed class StateCorrectionRow
+{
+    public Guid Id { get; set; }
+
+    public Guid TenantId { get; set; }
+
+    public Guid MachineId { get; set; }
+
+    public DateTimeOffset NewLastReadAt { get; set; }
+
+    public decimal CoinIn { get; set; }
+
+    public decimal CoinOut { get; set; }
+
+    public decimal Jackpot { get; set; }
+
+    public long GamesPlayed { get; set; }
+
+    public decimal CashDrop { get; set; }
+
+    public string Note { get; set; } = string.Empty;
+
+    public string Reference { get; set; } = string.Empty;
+
+    public string Status { get; set; } = string.Empty;
+
+    public DateTimeOffset RequestedAt { get; set; }
+
+    public Guid RequestedBy { get; set; }
+
+    public string RequestedTerminal { get; set; } = string.Empty;
+
+    public string RequestedReasonCode { get; set; } = string.Empty;
+
+    public Guid RequestedCorrelationId { get; set; }
+
+    public DateTimeOffset? DecidedAt { get; set; }
+
+    public Guid? DecidedBy { get; set; }
+
+    public string? DecidedTerminal { get; set; }
+
+    public string? DecidedReasonCode { get; set; }
+
+    public Guid? DecidedCorrelationId { get; set; }
 
     public uint Version { get; set; }
 }

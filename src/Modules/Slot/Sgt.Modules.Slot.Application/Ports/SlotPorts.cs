@@ -66,6 +66,19 @@ public interface IAlertRepository
     void Update(MeterAlert alert);
 }
 
+public interface IStateCorrectionRepository
+{
+    Task<StateCorrection?> Get(TenantId tenantId, Guid correctionId, CancellationToken ct);
+
+    Task<StateCorrection?> FindByReference(TenantId tenantId, string reference, CancellationToken ct);
+
+    Task<IReadOnlyList<StateCorrection>> ListPending(TenantId tenantId, int take, CancellationToken ct);
+
+    void Add(StateCorrection correction);
+
+    void Update(StateCorrection correction);
+}
+
 /// <summary>Olayı modülün outbox'ına ekler; unit of work ile aynı transaction'da yazılır.</summary>
 public interface ISlotOutbox
 {

@@ -1,3 +1,4 @@
+using Sgt.BuildingBlocks;
 using Sgt.Modules.Slot.Domain;
 
 namespace Sgt.Modules.Slot.Tests;
@@ -11,6 +12,53 @@ public sealed class SlotMachineTests
 
     private static MeterReading Reading(DateTimeOffset at, SlotMeters meters, bool reset = false, string? note = null, string reference = "r") =>
         new(Guid.NewGuid(), at, meters, ReadingMethod.Manual, reference, reset, note, SlotWorld.Audit());
+
+    [Fact]
+    public void Reading_time_must_be_within_the_allowed_window()
+    {
+        var now = T0.AddDays(2);
+        var machine = NewMachine();
+
+        Assert.Equal(SlotErrors.ReadingInFuture, machine.Record(Reading(now.AddMinutes(6), SlotWorld.Meters(1m, 0), reference: "f"), now).Error);
+        Assert.Equal(SlotErrors.ReadingInFuture, machine.Record(Reading(now.AddYears(5), SlotWorld.Meters(1m, 0), reference: "f2"), now).Error);
+        Assert.Equal(SlotErrors.ReadingTooOld, machine.Record(Reading(now.AddDays(-366), SlotWorld.Meters(1m, 0), reference: "o"), now).Error);
+        Assert.Null(machine.LastReadAt);
+        Assert.True(machine.Record(Reading(now.AddMinutes(5), SlotWorld.Meters(1m, 0), reference: "ok1"), now).IsSuccess);
+        Assert.True(NewMachine().Record(Reading(now.AddDays(-365), SlotWorld.Meters(1m, 0), reference: "ok2"), now).IsSuccess);
+    }
+
+    [Fact]
+    public void A_far_future_reading_cannot_poison_the_last_read_time()
+    {
+        var now = T0.AddDays(2);
+        var machine = NewMachine();
+        machine.Record(Reading(now.AddHours(-1), SlotWorld.Meters(100m, 50m), reference: "good"), now);
+
+        machine.Record(Reading(now.AddYears(10), SlotWorld.Meters(200m, 100m), reference: "bad"), now);
+
+        Assert.True(machine.Record(Reading(now, SlotWorld.Meters(150m, 70m), reference: "next"), now).IsSuccess);
+    }
+
+    [Fact]
+    public void State_correction_is_validated_and_applied_only_after_a_different_user_decides()
+    {
+        var now = T0.AddDays(2);
+        var machine = NewMachine();
+        machine.Rec(Reading(now.AddHours(-1), SlotWorld.Meters(500m, 400m)));
+        var maker = SlotWorld.Audit();
+
+        Assert.Equal(SlotErrors.InvalidCorrectionState, StateCorrection.Request(SlotWorld.Tenant, machine.Id, now.AddYears(1), SlotWorld.Meters(1m, 0), "n", "c1", maker, now).Error);
+        Assert.Equal(SlotErrors.CorrectionNoteRequired, StateCorrection.Request(SlotWorld.Tenant, machine.Id, now, SlotWorld.Meters(1m, 0), " ", "c1", maker, now).Error);
+        var request = StateCorrection.Request(SlotWorld.Tenant, machine.Id, now.AddHours(-2), SlotWorld.Meters(300m, 200m), "hatalı okuma", "c1", maker, now).Value;
+
+        Assert.Equal(FourEyesDecision.SameUser, request.CanDecide(maker.Actor).Error);
+        Assert.True(request.Decide(SlotWorld.Audit(), approve: true, now).IsSuccess);
+        Assert.Equal(FourEyesDecision.AlreadyDecided, request.CanDecide(UserId.New()).Error);
+
+        Assert.True(machine.ApplyCorrectedState(request.NewLastReadAt, request.NewMeters, now).IsSuccess);
+        Assert.Equal(request.NewLastReadAt, machine.LastReadAt);
+        Assert.Equal(SlotErrors.InvalidCorrectionState, machine.ApplyCorrectedState(now.AddYears(1), SlotMeters.Zero, now).Error);
+    }
 
     [Fact]
     public void Definition_is_validated()
@@ -27,8 +75,8 @@ public sealed class SlotMachineTests
     public void Readings_grow_and_produce_deltas_including_drop()
     {
         var machine = NewMachine();
-        var first = machine.Record(Reading(T0, SlotWorld.Meters(1_000m, 800m, 0, 100, 400m))).Value;
-        var second = machine.Record(Reading(T0.AddHours(1), SlotWorld.Meters(1_500m, 1_100m, 50m, 160, 600m), reference: "r2")).Value;
+        var first = machine.Rec(Reading(T0, SlotWorld.Meters(1_000m, 800m, 0, 100, 400m))).Value;
+        var second = machine.Rec(Reading(T0.AddHours(1), SlotWorld.Meters(1_500m, 1_100m, 50m, 160, 600m), reference: "r2")).Value;
 
         Assert.Equal(SlotWorld.Meters(1_000m, 800m, 0, 100, 400m), first.Delta);
         Assert.Equal(SlotWorld.Meters(500m, 300m, 50m, 60, 200m), second.Delta);
@@ -39,10 +87,10 @@ public sealed class SlotMachineTests
     public void Backwards_counter_and_non_increasing_time_are_rejected_without_changing_state()
     {
         var machine = NewMachine();
-        machine.Record(Reading(T0, SlotWorld.Meters(1_000m, 800m)));
+        machine.Rec(Reading(T0, SlotWorld.Meters(1_000m, 800m)));
 
-        Assert.Equal(SlotErrors.MeterWentBackwards, machine.Record(Reading(T0.AddHours(1), SlotWorld.Meters(900m, 800m), reference: "b")).Error);
-        Assert.Equal(SlotErrors.ReadingNotAfterPrevious, machine.Record(Reading(T0, SlotWorld.Meters(2_000m, 800m), reference: "d")).Error);
+        Assert.Equal(SlotErrors.MeterWentBackwards, machine.Rec(Reading(T0.AddHours(1), SlotWorld.Meters(900m, 800m), reference: "b")).Error);
+        Assert.Equal(SlotErrors.ReadingNotAfterPrevious, machine.Rec(Reading(T0, SlotWorld.Meters(2_000m, 800m), reference: "d")).Error);
         Assert.Equal(T0, machine.LastReadAt);
         Assert.Equal(1_000m, machine.LastMeters!.CoinIn);
     }
@@ -51,10 +99,10 @@ public sealed class SlotMachineTests
     public void Reset_needs_a_note_and_restarts_the_delta_from_the_new_value()
     {
         var machine = NewMachine();
-        machine.Record(Reading(T0, SlotWorld.Meters(1_000m, 800m)));
+        machine.Rec(Reading(T0, SlotWorld.Meters(1_000m, 800m)));
 
-        Assert.Equal(SlotErrors.ResetNoteRequired, machine.Record(Reading(T0.AddHours(1), SlotWorld.Meters(10m, 5m), reset: true, reference: "x")).Error);
-        var afterReset = machine.Record(Reading(T0.AddHours(1), SlotWorld.Meters(10m, 5m), reset: true, note: "RAM clear", reference: "y")).Value;
+        Assert.Equal(SlotErrors.ResetNoteRequired, machine.Rec(Reading(T0.AddHours(1), SlotWorld.Meters(10m, 5m), reset: true, reference: "x")).Error);
+        var afterReset = machine.Rec(Reading(T0.AddHours(1), SlotWorld.Meters(10m, 5m), reset: true, note: "RAM clear", reference: "y")).Value;
 
         Assert.Equal(SlotWorld.Meters(10m, 5m), afterReset.Delta);
     }
@@ -63,9 +111,9 @@ public sealed class SlotMachineTests
     public void Meters_must_be_non_negative_with_two_decimals()
     {
         var machine = NewMachine();
-        Assert.Equal(SlotErrors.InvalidMeters, machine.Record(Reading(T0, SlotWorld.Meters(-1m, 0))).Error);
-        Assert.Equal(SlotErrors.InvalidMeters, machine.Record(Reading(T0, SlotWorld.Meters(1.234m, 0))).Error);
-        Assert.Equal(SlotErrors.InvalidMeters, machine.Record(Reading(T0, SlotWorld.Meters(1m, 0, drop: -5m))).Error);
+        Assert.Equal(SlotErrors.InvalidMeters, machine.Rec(Reading(T0, SlotWorld.Meters(-1m, 0))).Error);
+        Assert.Equal(SlotErrors.InvalidMeters, machine.Rec(Reading(T0, SlotWorld.Meters(1.234m, 0))).Error);
+        Assert.Equal(SlotErrors.InvalidMeters, machine.Rec(Reading(T0, SlotWorld.Meters(1m, 0, drop: -5m))).Error);
     }
 
     [Fact]
@@ -106,4 +154,9 @@ public sealed class SlotMachineTests
         Assert.Equal(SlotErrors.IncidentAlreadyClosed, incident.Close("tekrar", SlotWorld.Audit(), T0.AddHours(3)).Error);
         Assert.Equal(SlotErrors.InvalidIncident, MachineIncident.Open(SlotWorld.Tenant, Guid.NewGuid(), IncidentKind.Fault, "", "inc-2", SlotWorld.Audit(), T0).Error);
     }
+}
+
+internal static class MachineTestExtensions
+{
+    public static Result<RecordedReading> Rec(this SlotMachine machine, MeterReading reading) => machine.Record(reading, SlotWorld.T0.AddDays(2));
 }

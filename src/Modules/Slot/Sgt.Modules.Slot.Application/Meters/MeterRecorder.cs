@@ -46,7 +46,7 @@ public sealed class MeterRecorder(
         }
 
         var previous = machine.LastMeters;
-        var recorded = machine.Record(new MeterReading(Guid.NewGuid(), input.ReadAt, input.Meters, input.Method, reference, input.IsReset, input.Note, audit));
+        var recorded = machine.Record(new MeterReading(Guid.NewGuid(), input.ReadAt, input.Meters, input.Method, reference, input.IsReset, input.Note, audit), alerts.UtcNow);
         if (recorded.IsFailure)
         {
             if (recorded.Error == SlotErrors.MeterWentBackwards)
@@ -84,6 +84,9 @@ public sealed class MeterRecorder(
 /// <summary>Anormal sayaç düşüşü uyarısı üretir ve kaydeder (reddedilen okuma kendisi kaydedilmez).</summary>
 public sealed class MeterAlertRaiser(IAlertRepository alerts, ISlotUnitOfWork unitOfWork, IClock clock)
 {
+    /// <summary>Okuma zaman penceresi (gelecek/çok eski) ve uyarı zaman damgası için tek saat kaynağı.</summary>
+    public DateTimeOffset UtcNow => clock.UtcNow;
+
     public async Task RaiseDecrease(TenantId tenantId, SlotMachine machine, SlotMeters previous, MeterReadingInput attempted, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(machine);

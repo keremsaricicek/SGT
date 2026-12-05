@@ -96,6 +96,26 @@ internal sealed class FakeIncidents : IIncidentRepository
     }
 }
 
+internal sealed class FakeCorrections : IStateCorrectionRepository
+{
+    public List<StateCorrection> Items { get; } = [];
+
+    public Task<StateCorrection?> Get(TenantId tenantId, Guid correctionId, CancellationToken ct) =>
+        Task.FromResult(Items.FirstOrDefault(c => c.TenantId == tenantId && c.Id == correctionId));
+
+    public Task<StateCorrection?> FindByReference(TenantId tenantId, string reference, CancellationToken ct) =>
+        Task.FromResult(Items.FirstOrDefault(c => c.TenantId == tenantId && c.Reference == reference));
+
+    public Task<IReadOnlyList<StateCorrection>> ListPending(TenantId tenantId, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<StateCorrection>>(Items.Where(c => c.TenantId == tenantId && c.Decision.IsPending).Take(take).ToList());
+
+    public void Add(StateCorrection correction) => Items.Add(correction);
+
+    public void Update(StateCorrection correction)
+    {
+    }
+}
+
 internal sealed class FakeOutbox : ISlotOutbox
 {
     public List<IIntegrationEvent> Events { get; } = [];
@@ -138,6 +158,8 @@ internal sealed class SlotWorld
     public FakeAlerts Alerts { get; } = new();
 
     public FakeIncidents Incidents { get; } = new();
+
+    public FakeCorrections Corrections { get; } = new();
 
     public FakeOutbox Outbox { get; } = new();
 
