@@ -4,10 +4,10 @@ import type { IconName } from "@/shared/ui/Icon";
  * Web panelindeki sayfalar ve bağlı oldukları ekran kodları. Menü, yalnızca kullanıcının menüsünde
  * (GET /identity/me/menu) bulunan ve burada web sayfası olan ekranları gösterir.
  */
-export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "fb" | "accounting" | "reports" | "admin";
+export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "fb" | "hotel" | "accounting" | "reports" | "admin";
 
 /** Yan menüdeki grup sırası (Spec 013 KK4); kısayol sırası NAV_ENTRIES sırasıdır ve bununla uyumludur. */
-export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "fb", "accounting", "reports", "admin"];
+export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "fb", "hotel", "accounting", "reports", "admin"];
 
 export interface NavEntry {
   readonly screen: string;
@@ -42,6 +42,12 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   { screen: "fb.outlets", href: "/fb/satis-yerleri", group: "fb", icon: "shop" },
   { screen: "fb.stock", href: "/fb/stok", group: "fb", icon: "box" },
   { screen: "fb.recipes", href: "/fb/recete", group: "fb", icon: "list" },
+  { screen: "hotel.room_types", href: "/otel/envanter", group: "hotel", icon: "home" },
+  { screen: "hotel.reservations", href: "/otel/rezervasyonlar", group: "hotel", icon: "list" },
+  { screen: "hotel.guests", href: "/otel/misafirler", group: "hotel", icon: "people" },
+  { screen: "hotel.housekeeping", href: "/otel/kat-hizmeti", group: "hotel", icon: "box" },
+  { screen: "hotel.maintenance", href: "/otel/bakim", group: "hotel", icon: "warning" },
+  { screen: "hotel.services", href: "/otel/hizmetler", group: "hotel", icon: "shop" },
   { screen: "accounting.chart", href: "/muhasebe/hesap-plani", group: "accounting", icon: "book" },
   { screen: "accounting.journal", href: "/muhasebe/yevmiye", group: "accounting", icon: "document" },
   { screen: "accounting.reversal", href: "/muhasebe/ters-kayit", group: "accounting", icon: "undo" },
@@ -114,6 +120,13 @@ export const routes = {
   pointsAdjustment: "/loyalty/puan-duzeltme",
   audit: "/denetim",
   integration: "/entegrasyon",
+  hotelRoomTypes: "/otel/envanter",
+  hotelReservations: "/otel/rezervasyonlar",
+  hotelReservation: (reservationId: string) => `/otel/rezervasyonlar/${encodeURIComponent(reservationId)}`,
+  hotelGuests: "/otel/misafirler",
+  hotelHousekeeping: "/otel/kat-hizmeti",
+  hotelMaintenance: "/otel/bakim",
+  hotelServices: "/otel/hizmetler",
 } as const;
 
 export function visibleNav(canView: (screen: string) => boolean): NavEntry[] {
