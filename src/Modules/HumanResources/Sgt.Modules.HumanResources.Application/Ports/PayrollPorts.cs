@@ -98,3 +98,20 @@ public interface IPayrollInputReader
 {
     Task<PayrollInputs> Read(TenantId tenantId, PayrollRates rates, int year, int month, CancellationToken ct);
 }
+
+/// <summary>İptal edilebilirlik için kalemin anlık durumu: tutar, tahsil edilen, açık (bekleyen/onaylı-ödenmemiş) koşuya bağlı mı, başka iptal talebi var mı.</summary>
+public sealed record CancellableItem(EmployeeId EmployeeId, string Currency, decimal Amount, DecisionStatus Status, decimal Recovered, bool InOpenRun, bool OtherCancellationExists);
+
+public interface IPayrollCancellationRepository
+{
+    Task<PayrollItemCancellation?> Get(TenantId tenantId, Guid id, CancellationToken ct);
+
+    /// <summary>Kalemi ve iptal edilebilirlik bilgisini okur; exceptCancellationId'li talep "başka iptal" sayılmaz. Kalem yoksa null.</summary>
+    Task<CancellableItem?> FindItem(TenantId tenantId, PayrollItemKind kind, Guid itemId, Guid? exceptCancellationId, CancellationToken ct);
+
+    void Add(PayrollItemCancellation cancellation);
+
+    void SaveDecision(PayrollItemCancellation cancellation);
+
+    Task<IReadOnlyList<PayrollItemCancellation>> List(TenantId tenantId, DecisionPageRequest page, CancellationToken ct);
+}

@@ -202,14 +202,60 @@ public sealed class ReportSourceQueryTests(ApiFactory api) : IClassFixture<ApiFa
             Overtime(e1, "Approved", 90, "2026-11-10"), Overtime(e1, "Pending", 600, "2026-11-11"), Overtime(e2, "Approved", 30, "2026-11-30"),
             $"INSERT INTO hr.payroll_runs (id, tenant_id, year, month, rates_id, requested_at, status, actor_id, terminal, reason_code, correlation_id) VALUES ('{run}', '{tenant}', 2026, 11, gen_random_uuid(), now(), 'Approved', gen_random_uuid(), 'T', 'R', gen_random_uuid());",
             PayLine(tenant, run, 1, e1, 700m), PayLine(tenant, run, 2, e2, 300m));
+        await Seed($"UPDATE hr.payroll_runs SET paid_at = now(), paid_by = gen_random_uuid() WHERE id = '{run}';");
 
         await using var scope = api.Services.CreateAsyncScope();
         var rows = await scope.ServiceProvider.GetRequiredService<IHrReportQuery>().ForRange(new TenantId(tenant), new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 11), default);
 
+        // Tek kişilik bölümde kişisel maaş sızmaz (varsayılan k=5): net toplam gizlenir, kadro/devam/mesai kalır.
         var kasa = rows.Single(r => r.Department == "Kasa");
-        Assert.Equal((1, 2, 90, "TRY", 700m), (kasa.Headcount, kasa.AttendanceDays, kasa.OvertimeMinutes, kasa.Currency, kasa.PayrollNet)); // 2 farklı yerel gün (aynı günün tekrar girişi tek sayılır)
+        Assert.Equal((1, 2, 90, "-", 0m), (kasa.Headcount, kasa.AttendanceDays, kasa.OvertimeMinutes, kasa.Currency, kasa.PayrollNet)); // 2 farklı yerel gün (aynı günün tekrar girişi tek sayılır)
         var salon = rows.Single(r => r.Department == "Salon");
-        Assert.Equal((1, 1, 0, 300m), (salon.Headcount, salon.AttendanceDays, salon.OvertimeMinutes, salon.PayrollNet));
+        Assert.Equal((1, 1, 0, 0m), (salon.Headcount, salon.AttendanceDays, salon.OvertimeMinutes, salon.PayrollNet));
+        Assert.DoesNotContain(rows, r => r.Department == "(Diğer)"); // birleşik grup da k'dan küçük: hiç verilmez
+        Assert.DoesNotContain(rows, r => r.PayrollNet != 0m);
+    }
+
+    [Fact]
+    public async Task Hr_report_merges_small_departments_and_counts_only_paid_runs()
+    {
+        var tenant = Guid.NewGuid();
+        var (paid, unpaid) = (Guid.NewGuid(), Guid.NewGuid());
+        var people = new List<(Guid Id, string Department, decimal Net)>();
+        foreach (var (department, count, net) in new[] { ("Kasa", 5, 100m), ("Salon", 2, 200m), ("Bar", 3, 10m) })
+        {
+            people.AddRange(Enumerable.Range(0, count).Select(_ => (Guid.NewGuid(), department, net)));
+        }
+
+        var statements = new List<string>();
+        var seq = 0;
+        foreach (var (id, department, net) in people)
+        {
+            seq++;
+            statements.Add(
+                $"INSERT INTO hr.employees (id, tenant_id, sequence, number, first_name, last_name, birth_date, nationality, document_type, document_blind_index, document_encrypted, status, hire_date, created_at, actor_id, terminal, reason_code, correlation_id) " +
+                $"VALUES ('{id}', '{tenant}', {seq}, 'E-{seq}', 'A', 'B', '1990-01-01', 'TR', 'NationalId', '{Guid.NewGuid()}', 'x', 'Active', '2020-01-01', now(), gen_random_uuid(), 'T', 'R', gen_random_uuid());");
+            statements.Add(
+                $"INSERT INTO hr.contracts (id, tenant_id, employee_id, position, department, kind, start_date, currency, monthly_gross, created_at, actor_id, terminal, reason_code, correlation_id) " +
+                $"VALUES (gen_random_uuid(), '{tenant}', '{id}', 'P', '{department}', 'Permanent', '2020-01-01', 'TRY', 1000, now(), gen_random_uuid(), 'T', 'R', gen_random_uuid());");
+            statements.Add(PayLine(tenant, paid, seq, id, net));
+            statements.Add(PayLine(tenant, unpaid, seq, id, 9_999m)); // ödenmemiş koşu toplamı etkilemez
+        }
+
+        statements.Insert(0,
+            $"INSERT INTO hr.payroll_runs (id, tenant_id, year, month, rates_id, requested_at, status, paid_at, paid_by, actor_id, terminal, reason_code, correlation_id) VALUES ('{paid}', '{tenant}', 2026, 11, gen_random_uuid(), now(), 'Approved', now(), gen_random_uuid(), gen_random_uuid(), 'T', 'R', gen_random_uuid());");
+        statements.Insert(1,
+            $"INSERT INTO hr.payroll_runs (id, tenant_id, year, month, rates_id, requested_at, status, actor_id, terminal, reason_code, correlation_id) VALUES ('{unpaid}', '{tenant}', 2026, 10, gen_random_uuid(), now(), 'Approved', gen_random_uuid(), 'T', 'R', gen_random_uuid());");
+        await Seed([.. statements]);
+
+        await using var scope = api.Services.CreateAsyncScope();
+        var rows = await scope.ServiceProvider.GetRequiredService<IHrReportQuery>().ForRange(new TenantId(tenant), new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 30), default);
+
+        Assert.Equal(500m, rows.Single(r => r.Department == "Kasa").PayrollNet);
+        Assert.Equal(0m, rows.Single(r => r.Department == "Salon").PayrollNet); // 2 kişi: kişisel maaş sızmaz
+        Assert.Equal(0m, rows.Single(r => r.Department == "Bar").PayrollNet);
+        var other = rows.Single(r => r.Department == "(Diğer)"); // 2 + 3 = 5 kişi: birleşik grup yeterince büyük
+        Assert.Equal(("TRY", 2 * 200m + 3 * 10m), (other.Currency, other.PayrollNet));
     }
 
     [Fact]

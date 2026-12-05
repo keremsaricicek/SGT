@@ -372,20 +372,113 @@ public sealed class HrPayrollApiTests(ApiFactory api) : IClassFixture<ApiFactory
 public sealed class HrPayrollNegativeApiTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
     [Fact]
-    public async Task Negative_net_pay_refuses_the_whole_run_naming_the_employee()
+    public async Task Negative_net_pay_defers_the_deduction_of_that_line_and_the_run_is_still_created()
     {
         var maker = await HrApi.UserWith(api, HrPay.Maker);
         var checker = await HrApi.UserWith(api, HrPay.Checker);
         await HrPay.EnsureRates(maker, checker);
         var (employee, number, _) = await HrApi.Hire(maker, gross: 1_000m, hireDate: HrPay.OldHire);
+        var (other, otherNumber, _) = await HrApi.Hire(maker, gross: 2_000m, hireDate: HrPay.OldHire);
         var (year, month) = HrPay.Months(1);
-        await HrPay.Decide(maker, "/api/v1/hr/deductions", new { requestId = Guid.NewGuid(), employeeId = employee, currency = "TRY", amount = 5_000m, year, month, label = "Borç", reasonCode = "HR" }, checker);
+        var deductionId = await HrPay.Decide(maker, "/api/v1/hr/deductions", new { requestId = Guid.NewGuid(), employeeId = employee, currency = "TRY", amount = 5_000m, year, month, label = "Borç", reasonCode = "HR" }, checker);
 
-        var response = await maker.PostAsJsonAsync("/api/v1/hr/payroll/runs", new { requestId = Guid.NewGuid(), year, month, reasonCode = "HR" });
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains(number, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        Assert.Equal(0L, await HrApi.Scalar(api, "SELECT count(*) FROM hr.payroll_runs"));
-        Assert.Equal(0L, await HrApi.Scalar(api, "SELECT count(*) FROM hr.payroll_lines"));
+        var runId = Guid.NewGuid();
+        var response = await maker.PostAsJsonAsync("/api/v1/hr/payroll/runs", new { requestId = runId, year, month, reasonCode = "HR" });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var lines = await HrPay.Lines(maker, runId);
+        Assert.Equal(0m, lines.Single(l => l.EmployeeId == employee).OtherDeduction);
+        Assert.True(lines.Single(l => l.EmployeeId == employee).Net > 0);
+        Assert.Contains(lines, l => l.EmployeeId == other && l.EmployeeNumber == otherNumber);
+        var run = (await maker.GetFromJsonAsync<PayrollRunView>($"/api/v1/hr/payroll/runs/{runId}"))!;
+        var deferral = Assert.Single(run.Deferrals!);
+        Assert.Equal(("Deduction", deductionId, number, "NegativeNet", 5_000m), (deferral.Kind, deferral.ItemId, deferral.EmployeeNumber, deferral.Reason, deferral.Amount));
+        Assert.Equal(0L, await HrApi.Scalar(api, $"SELECT count(*) FROM hr.payroll_deduction_links WHERE run_id = '{runId}'"));
+        Assert.NotNull(await HrApi.Exec(api, $"UPDATE hr.payroll_deferrals SET amount = 1 WHERE run_id = '{runId}'"));
+        Assert.NotNull(await HrApi.Exec(api, $"DELETE FROM hr.payroll_deferrals WHERE run_id = '{runId}'"));
+    }
+}
+
+/// <summary>Denetim 2026-12-05: ayrılan personelin kalemi satır açmaz; iptal dört gözlüdür; onayda personel yeniden denetlenir.</summary>
+public sealed class HrPayrollSeparationApiTests(ApiFactory api) : IClassFixture<ApiFactory>
+{
+    private static readonly string[] CancelMaker = ["hr.payroll_cancellations:request", "hr.payroll_cancellations:view"];
+    private static readonly string[] CancelChecker = ["hr.payroll_cancellations:approve"];
+
+    [Fact]
+    public async Task Approved_advance_of_a_departed_employee_opens_no_line_and_can_be_cancelled_with_four_eyes()
+    {
+        var maker = await HrApi.UserWith(api, [.. HrPay.Maker, .. CancelMaker]);
+        var checker = await HrApi.UserWith(api, [.. HrPay.Checker, .. CancelChecker]);
+        await HrPay.EnsureRates(maker, checker);
+        var (stayer, _, _) = await HrApi.Hire(maker, gross: 5_000m, hireDate: HrPay.OldHire);
+        var (leaver, _, _) = await HrApi.Hire(maker, gross: 10_000m, hireDate: HrPay.OldHire);
+        var (year, month) = HrPay.Months(0);
+        var advanceId = await HrPay.Decide(maker, "/api/v1/hr/advances", new { requestId = Guid.NewGuid(), employeeId = leaver, amount = 3_000m, installments = 3, firstYear = year, firstMonth = month, reasonCode = "HR" }, checker);
+        Assert.Equal(HttpStatusCode.NoContent, (await maker.PostAsJsonAsync($"/api/v1/hr/employees/{leaver}/terminate", new { date = $"{year}-{month:00}-01", reasonCode = "HR" })).StatusCode);
+
+        // Ayrılan personelin onaylı avansı bordroda satır açmaz; ertelenir.
+        var firstRun = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/runs", new { requestId = firstRun, year, month, reasonCode = "HR" })).StatusCode);
+        Assert.DoesNotContain(await HrPay.Lines(maker, firstRun), l => l.EmployeeId == leaver);
+        var deferral = Assert.Single((await maker.GetFromJsonAsync<PayrollRunView>($"/api/v1/hr/payroll/runs/{firstRun}"))!.Deferrals!, d => d.ItemId == advanceId);
+        Assert.Equal(("Advance", "NoContract", 1), (deferral.Kind, deferral.Reason, deferral.InstallmentNo));
+        Assert.Equal(HttpStatusCode.NoContent, (await checker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{firstRun}/decision", new { approve = false, reasonCode = "HR" })).StatusCode);
+
+        // İptal: açık koşu yokken talep edilir, kendi talebini onaylayamaz, ikinci kişi onaylar.
+        var requestId = Guid.NewGuid();
+        var body = new { requestId, kind = "Advance", itemId = advanceId, reasonCode = "HR" };
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/cancellations", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/cancellations", body)).StatusCode); // idempotent
+        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/cancellations", new { requestId = Guid.NewGuid(), kind = "Advance", itemId = advanceId, reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await maker.PostAsJsonAsync($"/api/v1/hr/payroll/cancellations/{requestId}/decision", new { approve = true, reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await checker.PostAsJsonAsync("/api/v1/hr/payroll/cancellations", new { requestId = Guid.NewGuid(), kind = "Advance", itemId = advanceId, reasonCode = "HR" })).StatusCode); // yetkisiz
+        Assert.Equal(HttpStatusCode.NoContent, (await checker.PostAsJsonAsync($"/api/v1/hr/payroll/cancellations/{requestId}/decision", new { approve = true, reasonCode = "HR" })).StatusCode);
+        var listed = (await maker.GetFromJsonAsync<Page<CancellationView>>("/api/v1/hr/payroll/cancellations?status=Approved"))!.Items.Single(c => c.Id == requestId);
+        Assert.Equal((3_000m, "TRY", leaver), (listed.Remaining, listed.Currency, listed.EmployeeId));
+
+        // İptal sonrası kalem artık ertelenenler arasında bile değildir; değer kaydı silinmez/değişmez.
+        var secondRun = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/runs", new { requestId = secondRun, year, month, reasonCode = "HR" })).StatusCode);
+        Assert.DoesNotContain((await maker.GetFromJsonAsync<PayrollRunView>($"/api/v1/hr/payroll/runs/{secondRun}"))!.Deferrals!, d => d.ItemId == advanceId);
+        Assert.Contains(await HrPay.Lines(maker, secondRun), l => l.EmployeeId == stayer);
+        Assert.NotNull(await HrApi.Exec(api, $"UPDATE hr.payroll_item_cancellations SET remaining = 1 WHERE id = '{requestId}'"));
+        Assert.NotNull(await HrApi.Exec(api, $"DELETE FROM hr.payroll_item_cancellations WHERE id = '{requestId}'"));
+        Assert.Equal(1L, await HrApi.Scalar(api, $"SELECT count(*) FROM hr.advances WHERE id = '{advanceId}' AND status = 'Approved'"));
+    }
+
+    [Fact]
+    public async Task Item_linked_to_an_open_run_cannot_be_cancelled()
+    {
+        var maker = await HrApi.UserWith(api, [.. HrPay.Maker, .. CancelMaker]);
+        var checker = await HrApi.UserWith(api, HrPay.Checker);
+        await HrPay.EnsureRates(maker, checker);
+        var (employee, _, _) = await HrApi.Hire(maker, gross: 10_000m, hireDate: HrPay.OldHire);
+        var (year, month) = HrPay.Months(3);
+        var deductionId = await HrPay.Decide(maker, "/api/v1/hr/deductions", new { requestId = Guid.NewGuid(), employeeId = employee, currency = "TRY", amount = 100m, year, month, label = "Ekipman", reasonCode = "HR" }, checker);
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/runs", new { requestId = Guid.NewGuid(), year, month, reasonCode = "HR" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/cancellations", new { requestId = Guid.NewGuid(), kind = "Deduction", itemId = deductionId, reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/cancellations", new { requestId = Guid.NewGuid(), kind = "Nope", itemId = deductionId, reasonCode = "HR" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Approval_rechecks_that_the_employee_is_still_employed()
+    {
+        var maker = await HrApi.UserWith(api, HrPay.Maker);
+        var checker = await HrApi.UserWith(api, HrPay.Checker);
+        await HrPay.EnsureRates(maker, checker);
+        var (employee, _, _) = await HrApi.Hire(maker, gross: 10_000m, hireDate: HrPay.OldHire);
+        var (year, month) = HrPay.Months(2);
+        var runId = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await maker.PostAsJsonAsync("/api/v1/hr/payroll/runs", new { requestId = runId, year, month, reasonCode = "HR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await maker.PostAsJsonAsync($"/api/v1/hr/employees/{employee}/terminate", new { date = $"{year}-{month:00}-01", reasonCode = "HR" })).StatusCode);
+
+        var refused = await checker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/decision", new { approve = true, reasonCode = "HR" });
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains("Hr.PayrollStaffChanged", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal("Pending", (await maker.GetFromJsonAsync<PayrollRunView>($"/api/v1/hr/payroll/runs/{runId}"))!.Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await checker.PostAsJsonAsync($"/api/v1/hr/payroll/runs/{runId}/decision", new { approve = false, reasonCode = "HR" })).StatusCode); // ret serbesttir
     }
 }
 

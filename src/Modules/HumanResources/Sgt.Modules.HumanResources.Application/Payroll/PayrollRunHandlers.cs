@@ -5,12 +5,17 @@ using Sgt.Modules.HumanResources.Domain;
 
 namespace Sgt.Modules.HumanResources.Application.Payroll;
 
+/// <summary>Bordroya girmeyen (ertelenen) onaylı kalem: Kind Advance|Deduction; Reason NoContract|NegativeNet. Kişi bilgisi yalnız personel numarasıdır.</summary>
+public sealed record PayrollDeferralView(string Kind, Guid ItemId, int InstallmentNo, string EmployeeNumber, string Currency, decimal Amount, string Reason);
+
 public sealed record PayrollRunView(
-    Guid Id, int Year, int Month, string Status, Guid RatesId, Guid RequestedBy, DateTimeOffset RequestedAt, Guid? DecidedBy, DateTimeOffset? PaidAt, IReadOnlyList<PayrollTotalDto> Totals)
+    Guid Id, int Year, int Month, string Status, Guid RatesId, Guid RequestedBy, DateTimeOffset RequestedAt, Guid? DecidedBy, DateTimeOffset? PaidAt, IReadOnlyList<PayrollTotalDto> Totals,
+    IReadOnlyList<PayrollDeferralView>? Deferrals = null)
 {
     public static PayrollRunView From(PayrollRun r) =>
         new(r.Id, r.Year, r.Month, r.Status.ToString(), r.Rates.Id, r.RequestAudit.Actor.Value, r.RequestedAt, r.Decision.DecidedBy?.Value, r.PaidAt,
-            r.TotalsByCurrency().Select(t => new PayrollTotalDto(t.Currency, t.Count, t.Gross, t.OvertimePay, t.TroncPay, t.AdvanceDeduction, t.OtherDeduction, t.IncomeTax, t.EmployeeSocial, t.EmployerSocial, t.Net)).ToList());
+            r.TotalsByCurrency().Select(t => new PayrollTotalDto(t.Currency, t.Count, t.Gross, t.OvertimePay, t.TroncPay, t.AdvanceDeduction, t.OtherDeduction, t.IncomeTax, t.EmployeeSocial, t.EmployerSocial, t.Net)).ToList(),
+            r.Deferrals.Select(d => new PayrollDeferralView(d.Kind, d.ItemId, d.InstallmentNo, d.EmployeeNumber, d.Currency, d.Amount, d.Reason)).ToList());
 
     public static PayrollRunView From(PayrollRunSummary r) =>
         new(r.Id, r.Year, r.Month, r.Status, r.RatesId, r.RequestedBy, r.RequestedAt, r.DecidedBy, r.PaidAt, r.Totals);
@@ -70,7 +75,7 @@ public sealed class CreatePayrollRunHandler(IPayrollRatesRepository rates, IPayr
 public sealed record DecidePayrollRunCommand(TenantId TenantId, Guid RunId, bool Approve, AuditContext Audit);
 
 /// <summary>İkinci kişi onaylar/reddeder. Onayda oranların oluşturmadan beri değişmediği doğrulanır; ret bağlı kalemleri serbest bırakır (veritabanı).</summary>
-public sealed class DecidePayrollRunHandler(IPayrollRatesRepository rates, IPayrollRunRepository runs, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock)
+public sealed class DecidePayrollRunHandler(IPayrollRatesRepository rates, IPayrollInputReader reader, IPayrollRunRepository runs, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<DecidePayrollRunCommand>
 {
     public async Task<Result> Handle(DecidePayrollRunCommand command, CancellationToken ct)
@@ -94,6 +99,14 @@ public sealed class DecidePayrollRunHandler(IPayrollRatesRepository rates, IPayr
             if (active is null || active.Id != run.Rates.Id)
             {
                 return HrErrors.RatesChanged;
+            }
+
+            // Onayda personel/sözleşme durumu yeniden okunur: oluşturma ile onay arasında işten çıkış, sözleşme bitişi veya brüt değişimi olduysa onaylanmaz.
+            var fresh = await reader.Read(command.TenantId, active, run.Year, run.Month, ct);
+            var current = fresh.Employees.ToDictionary(e => (e.EmployeeId, e.Currency), e => e.MonthlyGross);
+            if (run.Lines.Any(l => l.Gross > 0 && (!current.TryGetValue((l.EmployeeId, l.Currency), out var gross) || gross != l.Gross)))
+            {
+                return HrErrors.PayrollStaffChanged;
             }
         }
 

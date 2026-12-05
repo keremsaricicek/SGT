@@ -24,6 +24,9 @@ public sealed record TroncParticipantRequest(Guid EmployeeId, decimal Weight);
 
 public sealed record CreateTroncRequest(Guid RequestId, DateOnly BusinessDate, string Currency, decimal Total, IReadOnlyList<TroncParticipantRequest> Participants, string ReasonCode);
 
+/// <summary>Onaylı avans/kesintinin bordro dışına alınması talebi. Kind: Advance | Deduction.</summary>
+public sealed record RequestCancellationRequest(Guid RequestId, string Kind, Guid ItemId, string ReasonCode);
+
 public sealed record CreatePayrollRunRequest(Guid RequestId, int Year, int Month, string ReasonCode);
 
 public static partial class HumanResourcesEndpoints
@@ -33,6 +36,7 @@ public static partial class HumanResourcesEndpoints
         MapRates(api);
         MapAdvancesAndDeductions(api);
         MapTronc(api);
+        MapCancellations(api);
         MapRuns(api);
     }
 
@@ -115,6 +119,24 @@ public static partial class HumanResourcesEndpoints
             !TryStatus(status, out var parsed) ? Invalid("status")
             : (await handler.Handle(new ListTroncQuery(request.TenantId, parsed, cursor, limit ?? 50), ct)).ToHttp(Results.Ok))
             .RequirePermission("hr.tronc:view").Produces<Page<TroncView>>(StatusCodes.Status200OK).ProducesCommandProblems();
+    }
+
+    private static void MapCancellations(RouteGroupBuilder api)
+    {
+        api.MapPost("/payroll/cancellations", async (RequestCancellationRequest body, IRequestContext request, ICommandHandler<RequestCancellationCommand, Guid> handler, CancellationToken ct) =>
+            !Enum.TryParse<PayrollItemKind>(body.Kind, true, out var kind) || !Enum.IsDefined(kind) ? Invalid("kind")
+            : await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RequestCancellationCommand(request.TenantId, body.RequestId, kind, body.ItemId, audit), ct)).ToHttp(id => Created(id, "payroll/cancellations"))))
+            .RequirePermission("hr.payroll_cancellations:request").ProducesCreatedCommand();
+
+        api.MapPost("/payroll/cancellations/{cancellationId:guid}/decision", async (Guid cancellationId, DecisionRequest body, IRequestContext request, ICommandHandler<DecideCancellationCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new DecideCancellationCommand(request.TenantId, cancellationId, body.Approve, audit), ct)).ToHttp()))
+            .RequirePermission("hr.payroll_cancellations:approve").ProducesNoContentCommand();
+
+        api.MapGet("/payroll/cancellations", async (string? status, Guid? employeeId, string? cursor, int? limit, IRequestContext request, IQueryHandler<ListCancellationsQuery, Result<Page<CancellationView>>> handler, CancellationToken ct) =>
+            !TryStatus(status, out var parsed) ? Invalid("status")
+            : (await handler.Handle(new ListCancellationsQuery(request.TenantId, parsed, employeeId is { } e ? new EmployeeId(e) : null, cursor, limit ?? 50), ct)).ToHttp(Results.Ok))
+            .RequirePermission("hr.payroll_cancellations:view").Produces<Page<CancellationView>>(StatusCodes.Status200OK).ProducesCommandProblems();
     }
 
     private static void MapRuns(RouteGroupBuilder api)

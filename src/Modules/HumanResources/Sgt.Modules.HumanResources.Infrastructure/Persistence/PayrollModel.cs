@@ -26,6 +26,10 @@ public sealed partial class HrDbContext
 
     internal DbSet<OvertimeLinkRow> OvertimeLinks => Set<OvertimeLinkRow>();
 
+    internal DbSet<PayrollDeferralRow> PayrollDeferrals => Set<PayrollDeferralRow>();
+
+    internal DbSet<PayrollCancellationRow> PayrollCancellations => Set<PayrollCancellationRow>();
+
     private static void ConfigurePayroll(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<PayrollRatesRow>(e =>
@@ -140,6 +144,37 @@ public sealed partial class HrDbContext
             e.HasIndex(r => new { r.TenantId, r.RunId });
             e.HasOne<TroncPoolRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.PoolId }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<PayrollRunRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.RunId }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Ertelenen kalemler (denetim F2): koşuyla birlikte sabitlenir, append-only (tetikleyici migration'da).
+        modelBuilder.Entity<PayrollDeferralRow>(e =>
+        {
+            e.ToTable("payroll_deferrals", t => t.HasCheckConstraint("ck_payroll_deferrals_values", "kind IN ('Advance','Deduction') AND reason IN ('NoContract','NegativeNet') AND amount > 0 AND installment_no >= 0 AND currency IN ('TRY','EUR','GBP','USD')"));
+            e.HasKey(r => new { r.TenantId, r.RunId, r.Kind, r.ItemId });
+            e.HasOne<PayrollRunRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.RunId }).OnDelete(DeleteBehavior.Restrict);
+            e.Property(r => r.Kind).HasMaxLength(10);
+            e.Property(r => r.Reason).HasMaxLength(20);
+            e.Property(r => r.EmployeeNumber).HasMaxLength(20);
+            e.Property(r => r.Currency).HasMaxLength(3);
+            e.Property(r => r.Amount).HasPrecision(18, 2);
+        });
+
+        // Onaylı avans/kesinti iptali (dört göz). Kalem satırı değişmez; iptal ayrı kayıttır.
+        modelBuilder.Entity<PayrollCancellationRow>(e =>
+        {
+            e.ToTable("payroll_item_cancellations", t =>
+            {
+                t.HasCheckConstraint("ck_payroll_item_cancellations_status", "status IN ('Pending','Approved','Rejected')");
+                t.HasCheckConstraint("ck_payroll_item_cancellations_values", "item_kind IN ('Advance','Deduction') AND remaining > 0 AND currency IN ('TRY','EUR','GBP','USD')");
+            });
+            e.HasKey(r => new { r.TenantId, r.Id });
+            e.HasIndex(r => new { r.TenantId, r.RequestedAt, r.Id });
+            e.HasIndex(r => new { r.TenantId, r.ItemKind, r.ItemId }).IsUnique().HasFilter("status IN ('Pending','Approved')").HasDatabaseName("ux_payroll_item_cancellations_one_active");
+            e.HasOne<EmployeeRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.EmployeeId }).OnDelete(DeleteBehavior.Restrict);
+            e.Property(r => r.ItemKind).HasMaxLength(10);
+            e.Property(r => r.Currency).HasMaxLength(3);
+            e.Property(r => r.Remaining).HasPrecision(18, 2);
+            ConfigureDecision(e);
         });
 
         modelBuilder.Entity<OvertimeLinkRow>(e =>
@@ -316,4 +351,40 @@ internal sealed class OvertimeLinkRow
     public Guid OvertimeId { get; set; }
 
     public Guid RunId { get; set; }
+}
+
+internal sealed class PayrollDeferralRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid RunId { get; set; }
+
+    public string Kind { get; set; } = string.Empty;
+
+    public Guid ItemId { get; set; }
+
+    public int InstallmentNo { get; set; }
+
+    public Guid EmployeeId { get; set; }
+
+    public string EmployeeNumber { get; set; } = string.Empty;
+
+    public string Currency { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public string Reason { get; set; } = string.Empty;
+}
+
+internal sealed class PayrollCancellationRow : DecisionRow
+{
+    public string ItemKind { get; set; } = string.Empty;
+
+    public Guid ItemId { get; set; }
+
+    public Guid EmployeeId { get; set; }
+
+    public string Currency { get; set; } = string.Empty;
+
+    public decimal Remaining { get; set; }
 }

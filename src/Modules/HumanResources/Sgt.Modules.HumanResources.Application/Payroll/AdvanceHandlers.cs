@@ -100,7 +100,7 @@ public sealed class DecideAdvanceHandler(IEmployeeRepository employees, IPayroll
         if (command.Approve)
         {
             outbox.Add(new StaffAdvanceApprovedV1(
-                Guid.NewGuid(), command.Audit.CorrelationId, at, command.TenantId, command.Audit, advance.Id, employee.Number.Value, advance.Currency, advance.Amount, advance.Installments));
+                DeterministicEventId.For(command.TenantId, advance.Id, "StaffAdvanceApproved"), command.Audit.CorrelationId, at, command.TenantId, command.Audit, advance.Id, employee.Number.Value, advance.Currency, advance.Amount, advance.Installments));
         }
 
         await unitOfWork.Commit(ct);

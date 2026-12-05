@@ -120,6 +120,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("hr.advances", Product.SPlus, ["request", "approve"]),
         new("hr.deductions", Product.SPlus, ["request", "approve"]),
         new("hr.tronc", Product.SPlus, ["create", "approve"]),
+        new("hr.payroll_cancellations", Product.SPlus, ["request", "approve"]),
         new("hr.background_checks", Product.SPlus, ["record"]),
         new("hr.gaming_ban", Product.SPlus, ["add", "remove"]),
         new("hr.blacklist", Product.SPlus, ["add", "remove"]),

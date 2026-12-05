@@ -1565,6 +1565,180 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                     b.ToTable("overtime_requests", "hr");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollCancellationRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("ItemKind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("item_kind");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<decimal>("Remaining")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("remaining");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_payroll_item_cancellations");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_payroll_item_cancellations_tenant_id_employee_id");
+
+                    b.HasIndex("TenantId", "ItemKind", "ItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payroll_item_cancellations_one_active")
+                        .HasFilter("status IN ('Pending','Approved')");
+
+                    b.HasIndex("TenantId", "RequestedAt", "Id")
+                        .HasDatabaseName("ix_payroll_item_cancellations_tenant_id_requested_at_id");
+
+                    b.ToTable("payroll_item_cancellations", "hr", t =>
+                        {
+                            t.HasCheckConstraint("ck_payroll_item_cancellations_status", "status IN ('Pending','Approved','Rejected')");
+
+                            t.HasCheckConstraint("ck_payroll_item_cancellations_values", "item_kind IN ('Advance','Deduction') AND remaining > 0 AND currency IN ('TRY','EUR','GBP','USD')");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollDeferralRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("EmployeeNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("employee_number");
+
+                    b.Property<int>("InstallmentNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("installment_no");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("TenantId", "RunId", "Kind", "ItemId")
+                        .HasName("pk_payroll_deferrals");
+
+                    b.ToTable("payroll_deferrals", "hr", t =>
+                        {
+                            t.HasCheckConstraint("ck_payroll_deferrals_values", "kind IN ('Advance','Deduction') AND reason IN ('NoContract','NegativeNet') AND amount > 0 AND installment_no >= 0 AND currency IN ('TRY','EUR','GBP','USD')");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollLineRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -2436,6 +2610,26 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_overtime_requests_employees_tenant_id_employee_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollCancellationRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.EmployeeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_item_cancellations_employees_tenant_id_employee_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollDeferralRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_payroll_deferrals_payroll_runs_tenant_id_run_id");
                 });
 
             modelBuilder.Entity("Sgt.Modules.HumanResources.Infrastructure.Persistence.PayrollLineRow", b =>

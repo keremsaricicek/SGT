@@ -92,7 +92,7 @@ public sealed class DecideTroncHandler(IEmployeeRepository employees, ITroncRepo
         if (command.Approve)
         {
             outbox.Add(new TroncDistributedV1(
-                Guid.NewGuid(), command.Audit.CorrelationId, at, command.TenantId, command.Audit, pool.Id, pool.BusinessDate, pool.Currency, pool.Total, pool.Shares.Count));
+                DeterministicEventId.For(command.TenantId, pool.Id, "TroncDistributed"), command.Audit.CorrelationId, at, command.TenantId, command.Audit, pool.Id, pool.BusinessDate, pool.Currency, pool.Total, pool.Shares.Count));
         }
 
         await unitOfWork.Commit(ct);

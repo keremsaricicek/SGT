@@ -79,13 +79,79 @@ public sealed class PayrollTests
     }
 
     [Fact]
-    public void Negative_net_rejects_the_whole_run_and_empty_run_is_refused()
+    public void Negative_net_defers_that_lines_deductions_and_advances_instead_of_refusing_the_whole_run()
     {
         var huge = new PendingDeduction(Guid.NewGuid(), E1, "E000007", "TRY", 99_999m);
-        var negative = PayrollCalculator.Calculate(Inputs(Rates(tax: 0, ss: 0), new PayrollEmployeeInput(E1, "E000007", "TRY", 1_000m)) with { Deductions = [huge] });
+        var advance = new PendingAdvance(Guid.NewGuid(), E1, "E000007", "TRY", 6_000m, 3, 0);
+        var inputs = Inputs(Rates(tax: 0, ss: 0), new PayrollEmployeeInput(E1, "E000007", "TRY", 1_000m), new PayrollEmployeeInput(E2, "E000008", "TRY", 2_000m)) with
+        {
+            Deductions = [huge],
+            Advances = [advance],
+        };
+
+        var draft = PayrollCalculator.Calculate(inputs).Value;
+
+        Assert.Equal(2, draft.Lines.Count);
+        var line = draft.Lines.Single(l => l.EmployeeNumber == "E000007");
+        Assert.Equal((1_000m, 0m, 0m, 1_000m), (line.Gross, line.AdvanceDeduction, line.OtherDeduction, line.Net));
+        Assert.Empty(draft.Links.Deductions);
+        Assert.Empty(draft.Links.Advances);
+        Assert.Equal(
+            [(PayrollDeferral.AdvanceKind, 1), (PayrollDeferral.DeductionKind, 0)],
+            draft.Deferrals.OrderBy(d => d.Kind).Select(d => (d.Kind, d.InstallmentNo)).ToList());
+        Assert.All(draft.Deferrals, d => Assert.Equal(PayrollDeferral.NegativeNet, d.Reason));
+    }
+
+    [Fact]
+    public void Net_stays_negative_only_when_the_rates_themselves_exceed_gross_and_empty_run_is_refused()
+    {
+        var negative = PayrollCalculator.Calculate(Inputs(Rates(tax: 60, ss: 60), new PayrollEmployeeInput(E1, "E000007", "TRY", 1_000m)));
         Assert.Equal("Hr.NegativeNet", negative.Error.Code);
         Assert.Contains("E000007", negative.Error.Message, StringComparison.Ordinal);
         Assert.Equal(HrErrors.PayrollEmpty, PayrollCalculator.Calculate(Inputs(Rates())).Error);
+    }
+
+    [Fact]
+    public void Advance_and_deduction_of_staff_without_a_contract_in_that_currency_do_not_open_a_zero_gross_line()
+    {
+        var left = new PayrollEmployeeInput(E1, "E1", "TRY", 10_000m);
+        var inputs = Inputs(Rates(tax: 0, ss: 0), left) with
+        {
+            Deductions = [new PendingDeduction(Guid.NewGuid(), E2, "E2", "TRY", 100m), new PendingDeduction(Guid.NewGuid(), E1, "E1", "EUR", 50m)],
+            Advances = [new PendingAdvance(Guid.NewGuid(), E2, "E2", "TRY", 5_000m, 5, 1)],
+        };
+
+        var draft = PayrollCalculator.Calculate(inputs).Value;
+
+        var only = Assert.Single(draft.Lines);
+        Assert.Equal("E1", only.EmployeeNumber);
+        Assert.Empty(draft.Links.Deductions);
+        Assert.Empty(draft.Links.Advances);
+        Assert.Equal(3, draft.Deferrals.Count);
+        Assert.All(draft.Deferrals, d => Assert.Equal(PayrollDeferral.NoContract, d.Reason));
+        Assert.Equal(2, draft.Deferrals.Single(d => d.Kind == PayrollDeferral.AdvanceKind).InstallmentNo);
+    }
+
+    [Fact]
+    public void Advance_balance_of_staff_leaving_this_month_is_collected_from_the_final_pay_in_one_go()
+    {
+        var advance = new PendingAdvance(Guid.NewGuid(), E1, "E1", "TRY", 3_000m, 3, 1, Settle: true);
+        var draft = PayrollCalculator.Calculate(Inputs(Rates(tax: 0, ss: 0), new PayrollEmployeeInput(E1, "E1", "TRY", 10_000m)) with { Advances = [advance] }).Value;
+
+        Assert.Equal([2, 3], draft.Links.Advances.Select(a => a.InstallmentNo).ToList());
+        Assert.Equal(2_000m, draft.Lines[0].AdvanceDeduction); // 3.000 avansın 2. ve 3. taksiti (1.000 + 1.000)
+        Assert.Equal(8_000m, draft.Lines[0].Net);
+    }
+
+    [Fact]
+    public void Settlement_that_would_make_net_negative_defers_the_advance_instead_of_failing()
+    {
+        var advance = new PendingAdvance(Guid.NewGuid(), E1, "E1", "TRY", 90_000m, 3, 0, Settle: true);
+        var draft = PayrollCalculator.Calculate(Inputs(Rates(tax: 0, ss: 0), new PayrollEmployeeInput(E1, "E1", "TRY", 10_000m)) with { Advances = [advance] }).Value;
+
+        Assert.Equal(10_000m, draft.Lines[0].Net);
+        Assert.Empty(draft.Links.Advances);
+        Assert.Equal(PayrollDeferral.NegativeNet, Assert.Single(draft.Deferrals).Reason);
     }
 
     [Fact]

@@ -113,7 +113,8 @@ builder.Services.AddAccountingModule(connectionString, builder.Configuration["Se
 builder.Services.AddHumanResourcesModule(
     connectionString, builder.Configuration["HumanResources:DocumentRoot"],
     allowTemporaryDocumentRoot: builder.Environment.IsDevelopment() || args.Contains("--migrate", StringComparer.Ordinal),
-    simulatedCardReader: builder.Configuration.GetValue<bool>("HumanResources:SimulatedCardReader"));
+    simulatedCardReader: builder.Configuration.GetValue<bool>("HumanResources:SimulatedCardReader"),
+    reportMinGroupSize: builder.Configuration.GetValue<int?>("HumanResources:Report:MinGroupSize"));
 builder.Services.AddHotelModule(connectionString);
 
 // Kişisel veri anahtarları secret manager'dan gelir (ADR-0005).

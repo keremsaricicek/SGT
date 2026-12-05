@@ -127,7 +127,8 @@ internal sealed class AdvanceRepository(HrDbContext db) : IAdvanceRepository
     public async Task<decimal> Outstanding(TenantId tenantId, EmployeeId employeeId, string currency, Guid? except, CancellationToken ct)
     {
         var tenant = tenantId.Value;
-        var open = db.Advances.AsNoTracking().Where(a => a.TenantId == tenant && a.EmployeeId == employeeId.Value && a.Currency == currency && (a.Status == "Pending" || a.Status == "Approved") && (except == null || a.Id != except));
+        var open = db.Advances.AsNoTracking().Where(a => a.TenantId == tenant && a.EmployeeId == employeeId.Value && a.Currency == currency && (a.Status == "Pending" || a.Status == "Approved") && (except == null || a.Id != except)
+            && !db.PayrollCancellations.Any(c => c.TenantId == a.TenantId && c.ItemKind == "Advance" && c.ItemId == a.Id && c.Status == "Approved"));
         var total = await open.SumAsync(a => (decimal?)a.Amount, ct) ?? 0m;
         var recovered = await db.AdvanceRecoveries.AsNoTracking().Where(r => r.TenantId == tenant && open.Any(a => a.Id == r.AdvanceId) && db.PayrollRuns.Any(p => p.TenantId == r.TenantId && p.Id == r.RunId && p.PaidAt != null)).SumAsync(r => (decimal?)r.Amount, ct) ?? 0m;
         return total - recovered;
@@ -248,9 +249,11 @@ internal sealed class PayrollRunRepository(HrDbContext db) : IPayrollRunReposito
         var deductions = await db.DeductionLinks.AsNoTracking().Where(l => l.TenantId == tenantId.Value && l.RunId == id).Select(l => l.DeductionId).ToListAsync(ct);
         var tronc = await db.TroncLinks.AsNoTracking().Where(l => l.TenantId == tenantId.Value && l.RunId == id).Select(l => l.PoolId).ToListAsync(ct);
         var overtime = await db.OvertimeLinks.AsNoTracking().Where(l => l.TenantId == tenantId.Value && l.RunId == id).Select(l => l.OvertimeId).ToListAsync(ct);
+        var deferrals = await db.PayrollDeferrals.AsNoTracking().Where(l => l.TenantId == tenantId.Value && l.RunId == id).OrderBy(l => l.Kind).ThenBy(l => l.EmployeeNumber).ThenBy(l => l.ItemId).ToListAsync(ct);
         var links = new PayrollLinks(recoveries.Select(x => new AdvanceRecovery(x.AdvanceId, x.InstallmentNo, new EmployeeId(x.EmployeeId), x.Amount)).ToList(), deductions, tronc, overtime);
         return PayrollRun.Restore(
             row.Id, new TenantId(row.TenantId), row.Year, row.Month, PayrollRatesRepository.ToDomain(rates), lines.Select(ToLine).ToList(), links,
+            deferrals.Select(d => new PayrollDeferral(d.Kind, d.ItemId, d.InstallmentNo, new EmployeeId(d.EmployeeId), d.EmployeeNumber, d.Currency, d.Amount, d.Reason)).ToList(),
             AuditMapping.ToAudit(row), row.RequestedAt, AuditMapping.FourEyes(row), AuditMapping.Decision(row), row.PaidAt, PaidAudit(row));
     }
 
@@ -279,6 +282,11 @@ internal sealed class PayrollRunRepository(HrDbContext db) : IPayrollRunReposito
         db.DeductionLinks.AddRange(run.Links.Deductions.Select(d => new DeductionLinkRow { TenantId = tenant, DeductionId = d, RunId = run.Id }));
         db.TroncLinks.AddRange(run.Links.TroncPools.Select(p => new TroncLinkRow { TenantId = tenant, PoolId = p, RunId = run.Id }));
         db.OvertimeLinks.AddRange(run.Links.Overtime.Select(o => new OvertimeLinkRow { TenantId = tenant, OvertimeId = o, RunId = run.Id }));
+        db.PayrollDeferrals.AddRange(run.Deferrals.Select(d => new PayrollDeferralRow
+        {
+            TenantId = tenant, RunId = run.Id, Kind = d.Kind, ItemId = d.ItemId, InstallmentNo = d.InstallmentNo, EmployeeId = d.EmployeeId.Value, EmployeeNumber = d.EmployeeNumber,
+            Currency = d.Currency, Amount = d.Amount, Reason = d.Reason,
+        }));
     }
 
     public void Save(PayrollRun run)
@@ -366,6 +374,7 @@ internal sealed class PayrollInputReader(HrDbContext db) : IPayrollInputReader
             join e in db.Employees.AsNoTracking() on new { d.TenantId, Id = d.EmployeeId } equals new { e.TenantId, e.Id }
             where d.TenantId == tenant && d.Status == "Approved" && (d.Year * 12) + d.Month <= key
                 && !db.DeductionLinks.Any(l => l.TenantId == d.TenantId && l.DeductionId == d.Id)
+                && !db.PayrollCancellations.Any(c => c.TenantId == d.TenantId && c.ItemKind == "Deduction" && c.ItemId == d.Id && c.Status == "Approved")
             select new { d.Id, d.EmployeeId, e.Number, d.Currency, d.Amount }).ToListAsync(ct);
 
         var advances = await (
@@ -374,7 +383,8 @@ internal sealed class PayrollInputReader(HrDbContext db) : IPayrollInputReader
             where a.TenantId == tenant && a.Status == "Approved" && (a.FirstYear * 12) + a.FirstMonth <= key
             let recovered = db.AdvanceRecoveries.Count(r => r.TenantId == a.TenantId && r.AdvanceId == a.Id)
             where recovered < a.Installments
-            select new { a.Id, a.EmployeeId, e.Number, a.Currency, a.Amount, a.Installments, Recovered = recovered }).ToListAsync(ct);
+                && !db.PayrollCancellations.Any(c => c.TenantId == a.TenantId && c.ItemKind == "Advance" && c.ItemId == a.Id && c.Status == "Approved")
+            select new { a.Id, a.EmployeeId, e.Number, a.Currency, a.Amount, a.Installments, Recovered = recovered, Terminated = e.TerminationDate }).ToListAsync(ct);
 
         var pools = await db.TroncPools.AsNoTracking()
             .Where(p => p.TenantId == tenant && p.Status == "Approved" && p.BusinessDate <= last && !db.TroncLinks.Any(l => l.TenantId == p.TenantId && l.PoolId == p.Id))
@@ -394,6 +404,74 @@ internal sealed class PayrollInputReader(HrDbContext db) : IPayrollInputReader
             overtime.Select(o => new PendingOvertime(o.Id, new EmployeeId(o.EmployeeId), o.Minutes)).ToList(),
             deductions.Select(d => new PendingDeduction(d.Id, new EmployeeId(d.EmployeeId), d.Number, d.Currency, d.Amount)).ToList(),
             pools.Select(p => new PendingTronc(p.Id, p.Currency, sharesByPool[p.Id].Select(s => (new EmployeeId(s.EmployeeId), s.Number, s.Amount)).ToList())).ToList(),
-            advances.Select(a => new PendingAdvance(a.Id, new EmployeeId(a.EmployeeId), a.Number, a.Currency, a.Amount, a.Installments, a.Recovered)).ToList());
+            advances.Select(a => new PendingAdvance(
+                a.Id, new EmployeeId(a.EmployeeId), a.Number, a.Currency, a.Amount, a.Installments, a.Recovered, a.Terminated is { } t && t.Year == year && t.Month == month)).ToList());
     }
+}
+
+internal sealed class PayrollCancellationRepository(HrDbContext db) : IPayrollCancellationRepository
+{
+    private readonly Dictionary<Guid, PayrollCancellationRow> _tracked = [];
+
+    public async Task<PayrollItemCancellation?> Get(TenantId tenantId, Guid id, CancellationToken ct)
+    {
+        var row = await db.PayrollCancellations.SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Id == id, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        _tracked[row.Id] = row;
+        return ToDomain(row);
+    }
+
+    public async Task<CancellableItem?> FindItem(TenantId tenantId, PayrollItemKind kind, Guid itemId, Guid? exceptCancellationId, CancellationToken ct)
+    {
+        var tenant = tenantId.Value;
+        var kindName = kind.ToString();
+        var other = await db.PayrollCancellations.AsNoTracking().AnyAsync(
+            c => c.TenantId == tenant && c.ItemKind == kindName && c.ItemId == itemId && (c.Status == "Pending" || c.Status == "Approved") && (exceptCancellationId == null || c.Id != exceptCancellationId), ct);
+        if (kind == PayrollItemKind.Advance)
+        {
+            var a = await db.Advances.AsNoTracking().SingleOrDefaultAsync(r => r.TenantId == tenant && r.Id == itemId, ct);
+            if (a is null)
+            {
+                return null;
+            }
+
+            var recoveries = await db.AdvanceRecoveries.AsNoTracking().Where(r => r.TenantId == tenant && r.AdvanceId == itemId)
+                .Select(r => new { r.Amount, Open = db.PayrollRuns.Any(p => p.TenantId == r.TenantId && p.Id == r.RunId && p.PaidAt == null) }).ToListAsync(ct);
+            return new CancellableItem(new EmployeeId(a.EmployeeId), a.Currency, a.Amount, Enum.Parse<DecisionStatus>(a.Status), recoveries.Sum(r => r.Amount), recoveries.Any(r => r.Open), other);
+        }
+
+        var d = await db.Deductions.AsNoTracking().SingleOrDefaultAsync(r => r.TenantId == tenant && r.Id == itemId, ct);
+        if (d is null)
+        {
+            return null;
+        }
+
+        var link = await db.DeductionLinks.AsNoTracking().Where(l => l.TenantId == tenant && l.DeductionId == itemId)
+            .Select(l => new { Open = db.PayrollRuns.Any(p => p.TenantId == l.TenantId && p.Id == l.RunId && p.PaidAt == null) }).SingleOrDefaultAsync(ct);
+        return new CancellableItem(new EmployeeId(d.EmployeeId), d.Currency, d.Amount, Enum.Parse<DecisionStatus>(d.Status), link is null ? 0m : d.Amount, link?.Open ?? false, other);
+    }
+
+    public void Add(PayrollItemCancellation c)
+    {
+        var row = new PayrollCancellationRow { ItemKind = c.Kind.ToString(), ItemId = c.ItemId, EmployeeId = c.EmployeeId.Value, Currency = c.Currency, Remaining = c.Remaining };
+        DecisionQuery.CopyNew(row, c);
+        db.PayrollCancellations.Add(row);
+    }
+
+    public void SaveDecision(PayrollItemCancellation c) => AuditMapping.CopyDecision(c.Decision, c.DecisionAudit, _tracked[c.Id]);
+
+    public async Task<IReadOnlyList<PayrollItemCancellation>> List(TenantId tenantId, DecisionPageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return (await DecisionQuery.Page(db.PayrollCancellations, tenantId, page, (q, e) => q.Where(r => r.EmployeeId == e.Value)).ToListAsync(ct)).Select(ToDomain).ToList();
+    }
+
+    private static PayrollItemCancellation ToDomain(PayrollCancellationRow r) =>
+        PayrollItemCancellation.Restore(
+            r.Id, new TenantId(r.TenantId), Enum.Parse<PayrollItemKind>(r.ItemKind), r.ItemId, new EmployeeId(r.EmployeeId), r.Currency, r.Remaining,
+            AuditMapping.ToAudit(r), r.RequestedAt, AuditMapping.FourEyes(r), AuditMapping.Decision(r));
 }

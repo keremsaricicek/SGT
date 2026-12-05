@@ -22,13 +22,14 @@ namespace Sgt.Modules.HumanResources.Infrastructure;
 /// <summary>İK kayıtları. Host, <see cref="IPersonalDataProtector"/> kaydını ayrıca yapar (ADR-0005).</summary>
 public static class HumanResourcesInfrastructureModule
 {
-    public static IServiceCollection AddHumanResourcesModule(this IServiceCollection services, string connectionString, string? documentRoot, bool allowTemporaryDocumentRoot = false, bool simulatedCardReader = false)
+    public static IServiceCollection AddHumanResourcesModule(this IServiceCollection services, string connectionString, string? documentRoot, bool allowTemporaryDocumentRoot = false, bool simulatedCardReader = false, int? reportMinGroupSize = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddDbContext<HrDbContext>(o => o
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", HrDbContext.Schema))
             .UseSnakeCaseNamingConvention());
 
+        services.AddSingleton(new HrReportOptions(Math.Max(2, reportMinGroupSize ?? HrReportOptions.DefaultMinGroupSize)));
         services.AddOutbox<HrDbContext>("HumanResources");
         services.AddIntegrationEventType<StaffChangedV1>();
         services.AddIntegrationEventType<StaffCredentialExpiringV1>();
@@ -100,6 +101,10 @@ public static class HumanResourcesInfrastructureModule
         services.AddScoped<ITroncRepository, TroncRepository>();
         services.AddScoped<IPayrollRunRepository, PayrollRunRepository>();
         services.AddScoped<IPayrollInputReader, PayrollInputReader>();
+        services.AddScoped<IPayrollCancellationRepository, PayrollCancellationRepository>();
+        services.AddScoped<ICommandHandler<RequestCancellationCommand, Guid>, RequestCancellationHandler>();
+        services.AddScoped<ICommandHandler<DecideCancellationCommand>, DecideCancellationHandler>();
+        services.AddScoped<IQueryHandler<ListCancellationsQuery, Result<Page<CancellationView>>>, ListCancellationsHandler>();
         services.AddScoped<ICommandHandler<ProposePayrollRatesCommand, Guid>, ProposePayrollRatesHandler>();
         services.AddScoped<ICommandHandler<DecidePayrollRatesCommand>, DecidePayrollRatesHandler>();
         services.AddScoped<IQueryHandler<GetActiveRatesQuery, RatesView?>, GetActiveRatesHandler>();

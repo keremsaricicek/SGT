@@ -96,5 +96,11 @@ public static class HrErrors
     public static readonly Error HireRequiresCommand = new("Hr.HireRequiresCommand", "Aday işe alma komutuyla işe alınır; aşama elle Hired yapılamaz.");
     public static readonly Error CandidateNotInOffer = new("Hr.CandidateNotInOffer", "Yalnız teklif aşamasındaki aday işe alınabilir.", ErrorKind.Conflict);
 
+    public static readonly Error PayrollStaffChanged = new("Hr.PayrollStaffChanged", "Bordro oluşturulduktan sonra personel/sözleşme durumu değişti (işten çıkış, sözleşme veya brüt farkı); koşuyu reddedip yeniden oluşturun.", ErrorKind.Conflict);
+    public static readonly Error CancellationNotFound = new("Hr.CancellationNotFound", "İptal talebi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error ItemNotCancellable = new("Hr.ItemNotCancellable", "Kalem iptal edilemez: onaylı olmalı, açık bir bordro koşusuna bağlı olmamalı, kalan tutarı olmalı ve zaten iptal talebi bulunmamalıdır.", ErrorKind.Conflict);
+    public static readonly Error CancellationStale = new("Hr.CancellationStale", "Kalem, iptal talebinden sonra değişti (bordroya bağlandı veya kalan tutar farklı); talebi reddedip yenisini açın.", ErrorKind.Conflict);
+    public static readonly Error InvalidCancellation = new("Hr.InvalidCancellation", "İptal talebi geçersiz (tür Advance veya Deduction olmalı).");
+
     public static Error NegativeNet(string employeeNumber) => new("Hr.NegativeNet", $"Personel {employeeNumber} için net ücret negatif; avans/kesinti/oranları gözden geçirin.", ErrorKind.Conflict);
 }
