@@ -52,4 +52,16 @@ public static class HotelErrors
     public static readonly Error CompPlayerRequired = new("Hotel.CompPlayerRequired", "Comp ödemesi için rezervasyonda oyuncu bulunmalı.", ErrorKind.Conflict);
     public static readonly Error ProposalNotFound = new("Hotel.ProposalNotFound", "Öneri bulunamadı.", ErrorKind.NotFound);
     public static readonly Error ReasonRequired = new("Hotel.ReasonRequired", "Gerekçe zorunludur.");
+    public static readonly Error InvalidRoomTransition = new("Hotel.InvalidRoomTransition", "Oda durumu bu geçişe uygun değil.", ErrorKind.Conflict);
+    public static readonly Error InspectorMustDiffer = new("Hotel.InspectorMustDiffer", "Denetleyen, odayı temizleyen kullanıcıdan farklı olmalıdır.", ErrorKind.Forbidden);
+    public static readonly Error RoomInUse = new("Hotel.RoomInUse", "Dolu oda hizmet dışı yapılamaz.", ErrorKind.Conflict);
+    public static readonly Error MaintenanceNotFound = new("Hotel.MaintenanceNotFound", "Bakım talebi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error MaintenanceInvalid = new("Hotel.MaintenanceInvalid", "Bakım talebi geçersiz (oda veya alan etiketi, açıklama en çok 500, öncelik).");
+    public static readonly Error MaintenanceStatus = new("Hotel.MaintenanceStatus", "Bakım talebinin durumu bu işleme uygun değil.", ErrorKind.Conflict);
+    public static readonly Error ResourceNotFound = new("Hotel.ResourceNotFound", "Hizmet kaynağı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error ResourceInvalid = new("Hotel.ResourceInvalid", "Hizmet kaynağı geçersiz (tür Spa veya MeetingRoom).");
+    public static readonly Error BookingNotFound = new("Hotel.BookingNotFound", "Hizmet rezervasyonu bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error BookingInvalid = new("Hotel.BookingInvalid", "Hizmet saatleri geçersiz (bitiş > başlangıç, en çok 12 saat, başlangıç geçmişte olamaz).");
+    public static readonly Error BookingOverlap = new("Hotel.BookingOverlap", "Bu kaynak bu saatlerde dolu.", ErrorKind.Conflict);
+    public static readonly Error BookingStatus = new("Hotel.BookingStatus", "Hizmet rezervasyonunun durumu bu işleme uygun değil.", ErrorKind.Conflict);
 }

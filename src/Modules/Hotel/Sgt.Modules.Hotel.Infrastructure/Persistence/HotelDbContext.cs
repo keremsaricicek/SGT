@@ -17,5 +17,6 @@ internal sealed partial class HotelDbContext(DbContextOptions<HotelDbContext> op
         modelBuilder.AddOutboxAndInbox();
         ConfigureSetup(modelBuilder);
         ConfigureFolio(modelBuilder);
+        ConfigureOperations(modelBuilder);
     }
 }

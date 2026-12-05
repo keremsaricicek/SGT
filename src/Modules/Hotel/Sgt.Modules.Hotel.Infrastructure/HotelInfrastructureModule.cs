@@ -4,6 +4,7 @@ using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.Hotel.Application.Folios;
 using Sgt.Modules.Hotel.Application.Guests;
+using Sgt.Modules.Hotel.Application.Operations;
 using Sgt.Modules.Hotel.Application.Ports;
 using Sgt.Modules.Hotel.Application.Reservations;
 using Sgt.Modules.Hotel.Application.Settings;
@@ -39,6 +40,9 @@ public static class HotelInfrastructureModule
         services.AddScoped<IFolioRepository, FolioRepository>();
         services.AddScoped<ITaxSettingsRepository, TaxSettingsRepository>();
         services.AddScoped<IRoomCompGuard, NoRoomCompGuard>();
+        services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
+        services.AddScoped<IServiceResourceRepository, ServiceResourceRepository>();
+        services.AddScoped<IServiceBookingRepository, ServiceBookingRepository>();
         services.AddScoped<FolioAccess>();
         services.AddScoped<CurrencyConverter>();
 
@@ -71,6 +75,15 @@ public static class HotelInfrastructureModule
         services.AddScoped<ICommandHandler<ProposeTaxRateCommand, Guid>, ProposeTaxRateHandler>();
         services.AddScoped<ICommandHandler<DecideTaxRateCommand>, DecideTaxRateHandler>();
         services.AddScoped<IQueryHandler<GetTaxSettingsQuery, TaxSettingsView>, GetTaxSettingsHandler>();
+        services.AddScoped<ICommandHandler<HousekeepingCommand>, HousekeepingHandler>();
+        services.AddScoped<ICommandHandler<CreateMaintenanceCommand, Guid>, CreateMaintenanceHandler>();
+        services.AddScoped<ICommandHandler<UpdateMaintenanceCommand>, UpdateMaintenanceHandler>();
+        services.AddScoped<IQueryHandler<ListMaintenanceQuery, MaintenancePage>, ListMaintenanceHandler>();
+        services.AddScoped<ICommandHandler<DefineServiceResourceCommand, Guid>, DefineServiceResourceHandler>();
+        services.AddScoped<IQueryHandler<ListServiceResourcesQuery, IReadOnlyList<ServiceResourceView>>, ListServiceResourcesHandler>();
+        services.AddScoped<ICommandHandler<BookServiceCommand, Guid>, BookServiceHandler>();
+        services.AddScoped<ICommandHandler<BookingTransitionCommand>, BookingTransitionHandler>();
+        services.AddScoped<IQueryHandler<ListServiceBookingsQuery, Result<ServiceBookingPage>>, ListServiceBookingsHandler>();
         return services;
     }
 

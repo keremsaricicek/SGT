@@ -82,5 +82,66 @@ public sealed class Room
         }
     }
 
+    /// <summary>Dirty→Cleaning (Spec 043 KK1).</summary>
+    public Result StartCleaning(AuditContext audit, DateTimeOffset at) => Move(HousekeepingStatus.Dirty, HousekeepingStatus.Cleaning, "CleaningStarted", audit, at);
+
+    /// <summary>Cleaning→Clean; temizleyen kaydedilir (denetleyen farklı olmalı).</summary>
+    public Result FinishCleaning(AuditContext audit, DateTimeOffset at) => Move(HousekeepingStatus.Cleaning, HousekeepingStatus.Clean, "CleaningFinished", audit, at);
+
+    /// <summary>Clean→Inspected; denetleyen odayı Clean yapan kullanıcıdan farklı olmalıdır.</summary>
+    public Result Inspect(AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (Status != HousekeepingStatus.Clean)
+        {
+            return HotelErrors.InvalidRoomTransition;
+        }
+
+        if (StatusBy == audit.Actor)
+        {
+            return HotelErrors.InspectorMustDiffer;
+        }
+
+        return Move(HousekeepingStatus.Clean, HousekeepingStatus.Inspected, "Inspected", audit, at);
+    }
+
+    /// <summary>Bakım talebi odayı satışa kapatır (dolu oda denetimini çağıran yapar). Zaten kapalıysa etkisizdir.</summary>
+    public void TakeOutOfOrder(string detail, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (Status != HousekeepingStatus.OutOfOrder)
+        {
+            Status = HousekeepingStatus.OutOfOrder;
+            StatusBy = audit.Actor;
+            _pending.Add(HotelChange.Of("RoomOutOfOrder", detail, audit, at));
+        }
+    }
+
+    /// <summary>Bakım çözülünce oda Dirty olarak envantere döner.</summary>
+    public void ReturnToService(string detail, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (Status == HousekeepingStatus.OutOfOrder)
+        {
+            Status = HousekeepingStatus.Dirty;
+            StatusBy = audit.Actor;
+            _pending.Add(HotelChange.Of("RoomReturned", detail, audit, at));
+        }
+    }
+
+    private Result Move(HousekeepingStatus from, HousekeepingStatus to, string kind, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (Status != from)
+        {
+            return HotelErrors.InvalidRoomTransition;
+        }
+
+        Status = to;
+        StatusBy = audit.Actor;
+        _pending.Add(HotelChange.Of(kind, Number, audit, at));
+        return Result.Success();
+    }
+
     public void ClearPendingChanges() => _pending.Clear();
 }
