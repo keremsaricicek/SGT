@@ -7,7 +7,7 @@ import { useI18n } from "@/shared/i18n/I18nProvider";
 import { label } from "@/shared/i18n/dynamicLabel";
 import { Button } from "@/shared/ui/Button";
 import { DataGrid } from "@/shared/ui/DataGrid";
-import { SelectField } from "@/shared/ui/form";
+import { SelectField, TextField } from "@/shared/ui/form";
 import { Page, Section } from "@/shared/ui/layout";
 import { OperationDialog, OperationForm } from "@/shared/ui/OperationForm";
 import { ProblemAlert } from "@/shared/ui/ProblemAlert";
@@ -122,15 +122,41 @@ function FileLists({ employeeId, contracts, credentials, documents, reload }: { 
   );
 }
 
+function TerminateForm({ employeeId, onCancel, onDone }: { employeeId: string; onCancel: () => void; onDone: () => void }) {
+  const { t } = useI18n();
+  const [date, setDate] = useState("");
+  return (
+    <OperationForm
+      submitLabel={t("hr.employee.terminate")}
+      onCancel={onCancel}
+      onDone={onDone}
+      build={(reasonCode) => (date ? (api) => createHrService(api).terminate(employeeId, date, reasonCode) : null)}
+    >
+      <TextField label={t("hr.employee.terminationDate")} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+    </OperationForm>
+  );
+}
+
 function DetailContent({ employeeId }: { employeeId: string }) {
   const { t, locale } = useI18n();
   const employee = useEmployee(employeeId);
   const [token, setToken] = useState(0);
+  const [terminateOpen, setTerminateOpen] = useState(false);
   const files = useEmployeeFile(employeeId, token);
   const reload = () => setToken((n) => n + 1);
   const e = employee.data;
   return (
-    <Page title={e ? `${e.firstName} ${e.lastName}` : t("screen.hr.employees")} meta={e ? <StatusBadge status={e.status} /> : null}>
+    <Page
+      title={e ? `${e.firstName} ${e.lastName}` : t("screen.hr.employees")}
+      meta={e ? <StatusBadge status={e.status} /> : null}
+      actions={
+        e && e.status === "Active" ? (
+          <Can screen={SCREEN_EMPLOYEES} action="terminate">
+            <Button size="small" variant="danger" onClick={() => setTerminateOpen(true)}>{t("hr.employee.terminate")}</Button>
+          </Can>
+        ) : null
+      }
+    >
       <ProblemAlert error={employee.error ?? files.error} />
       {e ? (
         <>
@@ -147,6 +173,13 @@ function DetailContent({ employeeId }: { employeeId: string }) {
           {files.data ? (
             <FileLists employeeId={employeeId} contracts={files.data.contracts} credentials={files.data.credentials} documents={files.data.documents} reload={reload} />
           ) : null}
+          <OperationDialog open={terminateOpen} title={t("hr.employee.terminate")} onClose={() => setTerminateOpen(false)}>
+            <TerminateForm
+              employeeId={employeeId}
+              onCancel={() => setTerminateOpen(false)}
+              onDone={() => { setTerminateOpen(false); employee.reload(); reload(); }}
+            />
+          </OperationDialog>
         </>
       ) : null}
     </Page>

@@ -54,6 +54,9 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   { screen: "hr.payroll", href: "/ik/bordro", group: "hr", icon: "money" },
   { screen: "hr.performance", href: "/ik/performans", group: "hr", icon: "chart" },
   { screen: "hr.blacklist", href: "/ik/yasaklar", group: "hr", icon: "restricted" },
+  { screen: "hr.overtime", href: "/ik/fazla-mesai", group: "hr", icon: "history" },
+  { screen: "hr.tronc", href: "/ik/bahsis", group: "hr", icon: "coins" },
+  { screen: "hr.recruitment", href: "/ik/aday", group: "hr", icon: "person" },
   { screen: "accounting.chart", href: "/muhasebe/hesap-plani", group: "accounting", icon: "book" },
   { screen: "accounting.journal", href: "/muhasebe/yevmiye", group: "accounting", icon: "document" },
   { screen: "accounting.reversal", href: "/muhasebe/ters-kayit", group: "accounting", icon: "undo" },
@@ -66,6 +69,8 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   { screen: "report.daily", href: "/raporlar/gunluk", group: "reports", icon: "report" },
   { screen: "report.export", href: "/raporlar/merkez", group: "reports", icon: "report" },
   { screen: "assistant.chat", href: "/asistan", group: "assistant", icon: "document" },
+  { screen: "assistant.stay_requests", href: "/asistan/durak-talepleri", group: "assistant", icon: "home" },
+  { screen: "assistant.work_items", href: "/asistan/is-kalemleri", group: "assistant", icon: "list" },
   { screen: "report.live_floor", href: "/reports/live-floor", group: "reports", icon: "table" },
   { screen: "report.targets", href: "/reports/management-panel", group: "reports", icon: "chart" },
   { screen: "admin.roles", href: "/yetki/roller", group: "admin", icon: "roles" },
@@ -142,8 +147,13 @@ export const routes = {
   hrPayroll: "/ik/bordro",
   hrPerformance: "/ik/performans",
   hrBans: "/ik/yasaklar",
+  hrOvertime: "/ik/fazla-mesai",
+  hrTronc: "/ik/bahsis",
+  hrRecruitment: "/ik/aday",
   reportCenter: "/raporlar/merkez",
   assistant: "/asistan",
+  assistantStayRequests: "/asistan/durak-talepleri",
+  assistantWorkItems: "/asistan/is-kalemleri",
 } as const;
 
 export function visibleNav(canView: (screen: string) => boolean): NavEntry[] {

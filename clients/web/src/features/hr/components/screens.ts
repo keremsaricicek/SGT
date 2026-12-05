@@ -14,3 +14,5 @@ export const SCREEN_DISCIPLINE = "hr.discipline";
 export const SCREEN_RECRUITMENT = "hr.recruitment";
 export const SCREEN_BLACKLIST = "hr.blacklist";
 export const SCREEN_GAMING_BAN = "hr.gaming_ban";
+export const SCREEN_OVERTIME = "hr.overtime";
+export const SCREEN_TRONC = "hr.tronc";

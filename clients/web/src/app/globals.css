@@ -502,6 +502,36 @@ p {
 
 /* ---------------------------------------------------------------- Veri gridi */
 
+/* Düz liste (geçmiş, öneri listesi): madde işareti ve girinti yok; satır içeriği panelin içinde kalır. */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.list > li {
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--border-width) solid var(--rule);
+}
+
+.list > li.row-actions {
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.list > li .btn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Geniş gridler panel dışına taşmaz: yatay kaydırma kapsayıcının içinde kalır. */
+.grid-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .grid {
   width: 100%;
   border-collapse: separate;

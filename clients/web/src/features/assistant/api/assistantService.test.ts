@@ -23,4 +23,16 @@ describe("AssistantService", () => {
     const fake = fakeFetch([{ method: "POST", path: `/api/v1/assistant/proposals/${PROPOSAL}/confirm`, body: { resultId: SESSION } }]);
     await expect(createAssistantService(testApi(fake.fetch)).confirm(PROPOSAL)).resolves.toBe(SESSION);
   });
+
+  it("durak talepleri durum filtresiyle listelenir ve onay gövdesi gider", async () => {
+    const fake = fakeFetch([
+      { method: "GET", path: "/api/v1/assistant/stay-requests", body: { items: [], nextCursor: null } },
+      { method: "POST", path: `/api/v1/assistant/stay-requests/${PROPOSAL}/decision` },
+    ]);
+    const svc = createAssistantService(testApi(fake.fetch));
+    await svc.stayRequests("Pending", null);
+    await svc.decideStayRequest(PROPOSAL, false, "STAY_REJECT");
+    expect(fake.requests[0]?.url.searchParams.get("status")).toBe("Pending");
+    expect(fake.requests[1]?.body).toEqual({ approve: false, reasonCode: "STAY_REJECT" });
+  });
 });

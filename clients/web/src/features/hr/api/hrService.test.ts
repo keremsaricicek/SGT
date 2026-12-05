@@ -26,4 +26,35 @@ describe("HrService", () => {
     expect(fake.requests[0]?.body).toEqual({ approve: true, reasonCode: "PAYROLL_APPROVE" });
     expect(fake.requests[1]?.body).toEqual({ reasonCode: "PAYROLL_PAY" });
   });
+
+  it("fazla mesai talebi ve bahşiş havuzu doğru gövdeyle gider", async () => {
+    const fake = fakeFetch([
+      { method: "POST", path: "/api/v1/hr/overtime" },
+      { method: "POST", path: "/api/v1/hr/tronc" },
+    ]);
+    const svc = createHrService(testApi(fake.fetch));
+    await svc.requestOvertime({ requestId: ID, employeeId: ID, workDate: "2026-12-04", minutes: "90", reasonCode: "OT_REQUEST" });
+    await svc.createTronc({
+      requestId: ID,
+      businessDate: "2026-12-04",
+      currency: "TRY",
+      total: "1500",
+      participants: [{ employeeId: ID, weight: "2" }],
+      reasonCode: "TRONC_CREATE",
+    });
+    expect(fake.requests[0]?.body).toMatchObject({ minutes: "90", reasonCode: "OT_REQUEST" });
+    expect(fake.requests[1]?.body).toMatchObject({ total: "1500", participants: [{ employeeId: ID, weight: "2" }] });
+  });
+
+  it("personel sonlandırma ve aday aşama geçişi kendi uçlarına gider", async () => {
+    const fake = fakeFetch([
+      { method: "POST", path: `/api/v1/hr/employees/${ID}/terminate` },
+      { method: "POST", path: `/api/v1/hr/recruitment/candidates/${ID}/stage` },
+    ]);
+    const svc = createHrService(testApi(fake.fetch));
+    await svc.terminate(ID, "2026-12-31", "EMP_TERMINATE");
+    await svc.moveCandidate(ID, "Interview", "CAND_STAGE");
+    expect(fake.requests[0]?.body).toEqual({ date: "2026-12-31", reasonCode: "EMP_TERMINATE" });
+    expect(fake.requests[1]?.body).toEqual({ stage: "Interview", reasonCode: "CAND_STAGE" });
+  });
 });

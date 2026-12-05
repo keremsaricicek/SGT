@@ -26,11 +26,17 @@ export type GamingBanView = Schemas["GamingBanView"];
 export type ContractView = Schemas["ContractView"];
 export type CredentialView = Schemas["CredentialView"];
 export type EmployeeDocumentView = Schemas["EmployeeDocumentView"];
+export type OvertimeView = Schemas["OvertimeView"];
+export type TroncView = Schemas["TroncView"];
+export type TroncShareView = Schemas["TroncShareView"];
+export type CandidateView = Schemas["CandidateView"];
+export type HireCandidateBody = Schemas["HireCandidateRequest"];
 
 /** İK (Casino personeli) uçları: personel, özlük, izin, vardiya, avans/kesinti, bordro, performans, disiplin, aday, yasaklar. */
 export interface HrService {
   employees(filter: { status?: string; q?: string }, cursor: string | null): Promise<CursorPage<EmployeeListItem>>;
   hire(body: Schemas["HireEmployeeRequest"]): Promise<void>;
+  terminate(employeeId: string, date: string, reasonCode: string): Promise<void>;
   employee(employeeId: string): Promise<EmployeeView>;
   contracts(employeeId: string): Promise<ContractView[]>;
   credentials(employeeId: string): Promise<CredentialView[]>;
@@ -59,8 +65,17 @@ export interface HrService {
   discipline(employeeId: string, cursor: string | null): Promise<CursorPage<DisciplineView>>;
   recordDiscipline(body: Schemas["RecordDisciplineRequest"]): Promise<void>;
   candidates(stage: string, cursor: string | null): Promise<CursorPage<CandidateListItem>>;
+  candidate(candidateId: string): Promise<CandidateView>;
   addCandidate(body: Schemas["AddCandidateRequest"]): Promise<void>;
   moveCandidate(candidateId: string, stage: string, reasonCode: string): Promise<void>;
+  hireCandidate(candidateId: string, body: HireCandidateBody): Promise<void>;
+  overtime(status: string, employeeId: string, cursor: string | null): Promise<CursorPage<OvertimeView>>;
+  requestOvertime(body: Schemas["RequestOvertimeRequest"]): Promise<void>;
+  decideOvertime(requestId: string, approve: boolean, reasonCode: string): Promise<void>;
+  tronc(status: string, cursor: string | null): Promise<CursorPage<TroncView>>;
+  troncPool(poolId: string): Promise<TroncView>;
+  createTronc(body: Schemas["CreateTroncRequest"]): Promise<void>;
+  decideTronc(poolId: string, approve: boolean, reasonCode: string): Promise<void>;
   blacklist(active: boolean | undefined, cursor: string | null): Promise<CursorPage<BlacklistView>>;
   addBlacklist(body: Schemas["AddBlacklistRequest"]): Promise<void>;
   removeBlacklist(entryId: string, reasonCode: string): Promise<void>;
@@ -89,6 +104,8 @@ export function createHrService(api: SgtApi): HrService {
       return cursorPage(r);
     },
     hire: (body) => api.done(client.POST("/api/v1/hr/employees", { body })),
+    terminate: (employeeId, date, reasonCode) =>
+      api.done(client.POST("/api/v1/hr/employees/{employeeId}/terminate", { params: { path: { employeeId } }, body: { date, reasonCode } })),
     employee: (employeeId) => api.data<EmployeeView>(client.GET("/api/v1/hr/employees/{employeeId}", { params: { path: { employeeId } } })),
     contracts: (employeeId) => api.data<ContractView[]>(client.GET("/api/v1/hr/employees/{employeeId}/contracts", { params: { path: { employeeId } } })),
     credentials: (employeeId) =>
@@ -163,9 +180,30 @@ export function createHrService(api: SgtApi): HrService {
       const r = await api.data<Page<CandidateListItem>>(client.GET("/api/v1/hr/recruitment/candidates", { params: { query: q({ stage, cursor, limit: HR_PAGE_SIZE }) as never } }));
       return cursorPage(r);
     },
+    candidate: (candidateId) =>
+      api.data<CandidateView>(client.GET("/api/v1/hr/recruitment/candidates/{candidateId}", { params: { path: { candidateId } } })),
     addCandidate: (body) => api.done(client.POST("/api/v1/hr/recruitment/candidates", { body })),
     moveCandidate: (candidateId, stage, reasonCode) =>
       api.done(client.POST("/api/v1/hr/recruitment/candidates/{candidateId}/stage", { params: { path: { candidateId } }, body: { stage, reasonCode } })),
+    hireCandidate: (candidateId, body) =>
+      api.done(client.POST("/api/v1/hr/recruitment/candidates/{candidateId}/hire", { params: { path: { candidateId } }, body })),
+    async overtime(status, employeeId, cursor) {
+      const r = await api.data<Page<OvertimeView>>(
+        client.GET("/api/v1/hr/overtime", { params: { query: q({ status, employeeId, cursor, limit: HR_PAGE_SIZE }) as never } }),
+      );
+      return cursorPage(r);
+    },
+    requestOvertime: (body) => api.done(client.POST("/api/v1/hr/overtime", { body })),
+    decideOvertime: (requestId, approve, reasonCode) =>
+      api.done(client.POST("/api/v1/hr/overtime/{requestId}/decision", { params: { path: { requestId } }, body: { approve, reasonCode } })),
+    async tronc(status, cursor) {
+      const r = await api.data<Page<TroncView>>(client.GET("/api/v1/hr/tronc", { params: { query: q({ status, cursor, limit: HR_PAGE_SIZE }) as never } }));
+      return cursorPage(r);
+    },
+    troncPool: (poolId) => api.data<TroncView>(client.GET("/api/v1/hr/tronc/{poolId}", { params: { path: { poolId } } })),
+    createTronc: (body) => api.done(client.POST("/api/v1/hr/tronc", { body })),
+    decideTronc: (poolId, approve, reasonCode) =>
+      api.done(client.POST("/api/v1/hr/tronc/{poolId}/decision", { params: { path: { poolId } }, body: { approve, reasonCode } })),
     async blacklist(active, cursor) {
       const r = await api.data<Page<BlacklistView>>(client.GET("/api/v1/hr/blacklist", { params: { query: q({ active, cursor, limit: HR_PAGE_SIZE }) as never } }));
       return cursorPage(r);

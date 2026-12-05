@@ -32,34 +32,36 @@ export function DataGrid<T>({ columns, rows, rowKey, rowClassName, loading, dens
   const t = useT();
   const status = loading && !rows ? t("app.loading") : rows && rows.length === 0 ? t("common.noRecords") : null;
   return (
-    <table className={density === "compact" ? "grid compact" : "grid"} aria-label={label}>
-      <thead>
-        <tr>
-          {columns.map((column) => (
-            <th key={column.key} scope="col" className={columnClass(column)}>
-              {column.header}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {status ? (
+    <div className="grid-scroll">
+      <table className={density === "compact" ? "grid compact" : "grid"} aria-label={label}>
+        <thead>
           <tr>
-            <td colSpan={columns.length} className="empty">
-              {status}
-            </td>
-          </tr>
-        ) : null}
-        {rows?.map((row) => (
-          <tr key={rowKey(row)} className={rowClassName?.(row)}>
             {columns.map((column) => (
-              <td key={column.key} className={columnClass(column)}>
-                {column.cell(row)}
-              </td>
+              <th key={column.key} scope="col" className={columnClass(column)}>
+                {column.header}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {status ? (
+            <tr>
+              <td colSpan={columns.length} className="empty">
+                {status}
+              </td>
+            </tr>
+          ) : null}
+          {rows?.map((row) => (
+            <tr key={rowKey(row)} className={rowClassName?.(row)}>
+              {columns.map((column) => (
+                <td key={column.key} className={columnClass(column)}>
+                  {column.cell(row)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
