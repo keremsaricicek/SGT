@@ -1,0 +1,10 @@
+/** Muhasebe feature'ının genel girişi. */
+export { BalanceSheetPage } from "./components/BalanceSheetPage";
+export { ChartPage } from "./components/ChartPage";
+export { IncomeStatementPage } from "./components/IncomeStatementPage";
+export { JournalPage } from "./components/JournalPage";
+export { MappingsPage } from "./components/MappingsPage";
+export { PeriodsPage } from "./components/PeriodsPage";
+export { ReversalsPage } from "./components/ReversalsPage";
+export { SuspensePage } from "./components/SuspensePage";
+export { TrialBalancePage } from "./components/TrialBalancePage";

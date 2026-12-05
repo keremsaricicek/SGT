@@ -1,0 +1,109 @@
+using Sgt.BuildingBlocks;
+
+namespace Sgt.Modules.Hotel.Contracts;
+
+/// <summary>
+/// Otel tanımı/kat hizmetleri/hizmet rezervasyonu adımı (Spec 041, 043). Denetime düşer. Subject: RoomType, Room, Guest, Settings, Housekeeping, Maintenance, ServiceResource, ServiceBooking.
+/// Detail kişisel veri içermez (misafir yalnız kimlikle anılır).
+/// </summary>
+public sealed record HotelChangedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    string Subject,
+    Guid SubjectId,
+    string Change,
+    string Detail) : IAuditableEvent
+{
+    public string Summary => $"Otel {Subject} {SubjectId}: {Change} {Detail}".TrimEnd();
+}
+
+/// <summary>
+/// Rezervasyon/konaklama adımı (Spec 041, 044). Change: Created, Requested, Approved, Rejected, GuestAssigned, Cancelled, NoShow, CheckedIn, CheckedOut.
+/// PlayerId bağlı casino oyuncusudur (kişisel veri değil, kimlik).
+/// </summary>
+public sealed record HotelReservationChangedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid ReservationId,
+    string Change,
+    string Status,
+    string Source,
+    Guid? PlayerId,
+    Guid? GuestId,
+    DateOnly Arrival,
+    DateOnly Departure,
+    string Detail) : IAuditableEvent
+{
+    public string Summary => $"Rezervasyon {ReservationId}: {Change} {Detail}".TrimEnd();
+}
+
+/// <summary>
+/// Folio adımı (Spec 042). Change: Opened, ChargePosted, DepositTaken, PaymentTaken, ChargeReversed, PaymentReversed, ReversalRequested, ReversalApproved, ReversalRejected, Closed.
+/// Tutarlar folio para biriminde; Amount/TaxAmount satır yoksa 0. Muhasebe tüketicisi için gelir/vergi bilgisi taşır.
+/// </summary>
+public sealed record HotelFolioChangedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid FolioId,
+    string Change,
+    Guid? EntryId,
+    string? EntryKind,
+    string Currency,
+    decimal Amount,
+    decimal TaxAmount,
+    Guid? PlayerId,
+    string Detail) : IAuditableEvent
+{
+    public string Summary => $"Folio {FolioId}: {Change} {Detail}".TrimEnd();
+}
+
+/// <summary>
+/// Folio'da ödeme alındı (Spec 042 KK9). Method: Cash, Card, BankTransfer (Comp için üretilmez). Finance/muhasebe tüketebilir; vardiya bilgisi taşımaz.
+/// Currency/Amount ödemenin alındığı birimdir; FolioAmount folio birimindeki karşılığı, Rate kullanılan çapraz kurdur.
+/// </summary>
+public sealed record HotelPaymentReceivedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid FolioId,
+    Guid PaymentId,
+    string Method,
+    string Currency,
+    decimal Amount,
+    bool IsDeposit,
+    string FolioCurrency,
+    decimal FolioAmount,
+    decimal Rate) : IAuditableEvent
+{
+    public string Summary => $"Otel ödemesi {FolioId}: {Method} {Amount} {Currency}";
+}
+
+/// <summary>Alınmış ödeme dört gözlü ters kayıtla iade edildi (Spec 042 KK5). Alanlar HotelPaymentReceivedV1 ile aynı anlamdadır.</summary>
+public sealed record HotelPaymentRefundedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid FolioId,
+    Guid PaymentId,
+    Guid ReversalId,
+    string Method,
+    string Currency,
+    decimal Amount,
+    string FolioCurrency,
+    decimal FolioAmount) : IAuditableEvent
+{
+    public string Summary => $"Otel ödeme iadesi {FolioId}: {Method} {Amount} {Currency}";
+}
