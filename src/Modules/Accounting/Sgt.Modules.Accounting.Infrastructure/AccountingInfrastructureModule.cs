@@ -14,6 +14,7 @@ using Sgt.Modules.Accounting.Contracts;
 using Sgt.Modules.Accounting.Infrastructure.Persistence;
 using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.FoodBeverage.Contracts;
+using Sgt.Modules.HumanResources.Contracts;
 using Sgt.Modules.Loyalty.Contracts;
 
 namespace Sgt.Modules.Accounting.Infrastructure;
@@ -61,6 +62,9 @@ public static class AccountingInfrastructureModule
         AddConsumer<FbCashReceivedV1, FbCashPostingConsumer>(services);
         AddConsumer<FbCompRedeemedV1, FbCompPostingConsumer>(services);
         AddConsumer<FbRoomChargeRequestedV1, FbRoomChargePostingConsumer>(services);
+        AddConsumer<PayrollPaidV1, PayrollPaidPostingConsumer>(services);
+        AddConsumer<StaffAdvanceApprovedV1, StaffAdvancePostingConsumer>(services);
+        AddConsumer<TroncDistributedV1, TroncPostingConsumer>(services);
 
         services.AddScoped<ICommandHandler<DefineAccountCommand>, DefineAccountHandler>();
         services.AddScoped<ICommandHandler<DeactivateAccountCommand>, DeactivateAccountHandler>();

@@ -27,6 +27,14 @@ internal sealed class FbCashReceiptRepository(FinanceDbContext db, IntegrationEv
         db.Set<OutboxMessage>().Add(serializer.ToOutbox(Event(r, r.Audit, r.ReceivedAt, r.Status, r.ShiftId, r.ErrorCode)));
     }
 
+    public async Task LockForApply(TenantId tenantId, Guid paymentId, CancellationToken ct)
+    {
+        // Satır kilidi açık transaction'a bağlıdır; FinanceUnitOfWork.Commit aynı transaction'ı yazımla birlikte tamamlar.
+        await db.Database.BeginTransactionAsync(ct);
+        var tenant = tenantId.Value;
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM finance.fb_cash_receipts WHERE tenant_id = {tenant} AND payment_id = {paymentId} FOR UPDATE", ct);
+    }
+
     public async Task MarkApplied(FbCashReceipt original, Guid shiftId, AuditContext audit, DateTimeOffset at, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(original);
@@ -34,7 +42,8 @@ internal sealed class FbCashReceiptRepository(FinanceDbContext db, IntegrationEv
         var row = await db.FbCashReceipts.SingleOrDefaultAsync(r => r.TenantId == original.TenantId.Value && r.PaymentId == original.PaymentId, ct);
         if (row is null || row.Status != nameof(FbCashReceiptStatus.Pending))
         {
-            return; // eşzamanlı uygulama zaten karara bağladı
+            // Eşzamanlı uygulama zaten karara bağladı: sessizce geçmek çekmece girişinin ikinci kez yazılmasına yol açardı; tüm birim geri alınır.
+            throw new ConcurrencyConflictException("F&B nakit tahsilatı aynı anda başka bir istekle karara bağlandı; güncel durumla yeniden deneyin.");
         }
 
         row.Status = nameof(FbCashReceiptStatus.Applied);

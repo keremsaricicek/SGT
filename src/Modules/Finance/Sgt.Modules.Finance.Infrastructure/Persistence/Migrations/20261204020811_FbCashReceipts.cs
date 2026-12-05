@@ -85,7 +85,22 @@ BEGIN
 END $$;
 CREATE CONSTRAINT TRIGGER fb_cash_receipts_has_transaction AFTER INSERT OR UPDATE ON finance.fb_cash_receipts
 DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION finance.check_fb_cash_receipt_transaction();");
+FOR EACH ROW EXECUTE FUNCTION finance.check_fb_cash_receipt_transaction();
+
+-- Ters yön: FbCashReceipt türündeki her çekmece hareketi, eşleşen Uygulanmış tahsilat kaydı olmadan yazılamaz (çifte giriş).
+CREATE FUNCTION finance.check_cage_fb_cash_record() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.type = 'FbCashReceipt' AND NOT EXISTS (
+        SELECT 1 FROM finance.fb_cash_receipts r
+        WHERE r.tenant_id = NEW.tenant_id AND r.payment_id = NEW.id AND r.status = 'Applied'
+          AND r.shift_id = NEW.shift_id AND r.currency = NEW.currency AND r.amount = NEW.amount) THEN
+        RAISE EXCEPTION 'FbCashReceipt çekmece hareketinin eşleşen uygulanmış tahsilat kaydı yok: %', NEW.id;
+    END IF;
+    RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER cage_transactions_fb_cash_record AFTER INSERT ON finance.cage_transactions
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION finance.check_cage_fb_cash_record();");
         }
 
         /// <inheritdoc />
@@ -98,6 +113,8 @@ DO $$ BEGIN
         RAISE EXCEPTION 'F&B nakit tahsilat kaydı var; geri dönüş yapılamaz (kayıt silinmez).';
     END IF;
 END $$;
+DROP TRIGGER IF EXISTS cage_transactions_fb_cash_record ON finance.cage_transactions;
+DROP FUNCTION IF EXISTS finance.check_cage_fb_cash_record();
 DROP TRIGGER IF EXISTS fb_cash_receipts_has_transaction ON finance.fb_cash_receipts;
 DROP FUNCTION IF EXISTS finance.check_fb_cash_receipt_transaction();
 DROP TRIGGER IF EXISTS fb_cash_receipts_guard ON finance.fb_cash_receipts;

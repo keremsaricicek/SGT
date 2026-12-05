@@ -179,6 +179,19 @@ public sealed class CashierShift
     }
 
     /// <summary>
+    /// Personel ödemesi (bordro net / avans) çekmeceden nakit çıkışı: karşı hesap StaffPayout. Vardiya sahibi yapar, çekmece yetmelidir.
+    /// İşlem kimliği ödeme kaydı kimliğidir (idempotency). Ters çevrilemez (düzeltme yeni kayıtla).
+    /// </summary>
+    public Result<CageTransaction> PayStaff(Guid transactionId, Money amount, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+        ArgumentNullException.ThrowIfNull(audit);
+        return Execute(transactionId, CageTransactionType.StaffPayout, Guid.Empty, amount, audit, at, rate: null, () => Build(
+            Require(Instrument.Cash, amount.Currency, amount.Amount),
+            () => [Drawer(Instrument.Cash, amount.Currency, -amount.Amount), new LedgerEntry(LedgerAccount.StaffPayout, Instrument.Cash, amount.Currency, amount.Amount)]));
+    }
+
+    /// <summary>
     /// Ters kayıt (Spec 010): asıl işlemin satırlarını ters işaretle yazar. Onaylayan yetkili yapar; kasiyer şartı yoktur.
     /// Vardiya açık olmalı, işlem bir kez ters çevrilir, çekmece yetmelidir.
     /// </summary>
@@ -223,6 +236,11 @@ public sealed class CashierShift
         }
 
         if (original.Type == CageTransactionType.CashCompPayout)
+        {
+            return FinanceErrors.CannotReversePayout;
+        }
+
+        if (original.Type == CageTransactionType.StaffPayout)
         {
             return FinanceErrors.CannotReversePayout;
         }

@@ -12,6 +12,8 @@ internal sealed partial class ExportWorkerService(IServiceScopeFactory scopes, I
 {
     internal static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(15);
     internal static readonly TimeSpan Retention = TimeSpan.FromDays(7);
+    internal static readonly TimeSpan PurgeEvery = TimeSpan.FromMinutes(10);
+    private DateTimeOffset _lastPurge = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -44,10 +46,17 @@ internal sealed partial class ExportWorkerService(IServiceScopeFactory scopes, I
     {
         using var scope = scopes.CreateScope();
         var jobs = scope.ServiceProvider.GetRequiredService<IExportJobRepository>();
-        var claimed = await jobs.ClaimNext(clock.UtcNow, StaleAfter, ct);
+        // Saklama temizliği kuyruk yoğun olsa da zamanlayıcıyla çalışır (işçi boşa düşmeyi beklemez).
+        var now = clock.UtcNow;
+        if (now - _lastPurge >= PurgeEvery)
+        {
+            await jobs.PurgeContentBefore(now - Retention, ct);
+            _lastPurge = now;
+        }
+
+        var claimed = await jobs.ClaimNext(now, StaleAfter, ct);
         if (claimed is null)
         {
-            await jobs.PurgeContentBefore(clock.UtcNow - Retention, ct);
             return false;
         }
 

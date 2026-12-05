@@ -6,6 +6,7 @@ using Npgsql;
 using Sgt.Modules.CasinoPlayer.Infrastructure.Persistence;
 using Sgt.Modules.Finance.Infrastructure.Persistence;
 using Sgt.Modules.GamingFloor.Infrastructure.Persistence;
+using Sgt.Modules.HumanResources.Infrastructure.Persistence;
 using Sgt.Modules.Loyalty.Infrastructure.Persistence;
 
 namespace Sgt.Api.Tests;
@@ -37,6 +38,16 @@ public sealed class MigrationRollbackTests(ApiFactory api) : IClassFixture<ApiFa
         Assert.Equal(2L, await Scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'finance' AND table_name = 'rejected_hand_results' AND column_name IN ('status', 'kind')"));
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_constraint WHERE conname = 'ck_cash_comp_payouts_amount' AND pg_get_constraintdef(oid) LIKE '%round%'"));
         Assert.Equal(2L, await Scalar("SELECT count(*) FROM pg_constraint WHERE conname IN ('ck_facility_setting_versions_bounds', 'ck_facility_setting_proposals_bounds')"));
+        Assert.Equal(2L, await Scalar("SELECT count(*) FROM pg_trigger WHERE tgname IN ('staff_payouts_guard', 'staff_payouts_has_transaction')"));
+    }
+
+    [Fact]
+    public async Task HumanResources_payroll_deferral_and_cancellation_migration_rolls_back_and_forward()
+    {
+        await RoundTrip<HrDbContext>("20261205061517_OvertimeReportIndex");
+
+        Assert.Equal(2L, await Scalar("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'hr' AND table_name IN ('payroll_deferrals', 'payroll_item_cancellations')"));
+        Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_trigger WHERE tgname = 'payroll_item_cancellations_guard'"));
     }
 
     [Fact]

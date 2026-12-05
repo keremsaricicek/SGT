@@ -2,6 +2,7 @@ using Sgt.BuildingBlocks;
 using Sgt.Modules.Accounting.Application.Ports;
 using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.FoodBeverage.Contracts;
+using Sgt.Modules.HumanResources.Contracts;
 using Sgt.Modules.Loyalty.Contracts;
 
 namespace Sgt.Modules.Accounting.Application.Posting;
@@ -143,6 +144,72 @@ public sealed class FbRoomChargePostingConsumer(IAutoPoster poster, IAccountingI
     public override IReadOnlyList<SourceKeyInfo> Keys { get; } = [new("fb.room_charge", "F&B adisyonu oda hesabına yazıldı (otel alacağı)")];
 
     protected override IReadOnlyList<SourceFact> Facts(FbRoomChargeRequestedV1 e) => One("fb.room_charge", e.Currency, e.Amount, $"F&B oda hesabı {e.TabId}");
+}
+
+/// <summary>
+/// Ödenen bordro (PayrollPaidV1): para birimi başına gerçekler (maaş gideri, işveren SGK, kesintiler, avans mahsubu, bahşiş, ödenen net). Eşleme tohumu yoktur:
+/// her anahtar için eşleme tanımlanana kadar gerçekler askıya düşer (kaybolmaz). Tekrar kararı koşu kimliğine dayanır.
+/// </summary>
+public sealed class PayrollPaidPostingConsumer(IAutoPoster poster, IAccountingInbox inbox, IAccountingUnitOfWork unitOfWork) : PostingConsumer<PayrollPaidV1>(poster, inbox, unitOfWork)
+{
+    public override IReadOnlyList<SourceKeyInfo> Keys { get; } =
+    [
+        new("payroll.salary_expense", "Bordro maaş gideri (brüt + mesai) ve ödenecek maaş"),
+        new("payroll.employer_social", "Bordro işveren SGK gideri ve ödenecek SGK"),
+        new("payroll.withholdings", "Bordro gelir vergisi + işçi SGK kesintisi (ödenecek maaştan ödenecek vergi/SGK'ya)"),
+        new("payroll.tronc_paid", "Bahşiş payının bordroyla ödenmesi (ödenecek bahşişten ödenecek maaşa)"),
+        new("payroll.advance_recovery", "Bordroda avans taksiti mahsubu (personel avans alacağı kapanır)"),
+        new("payroll.other_deduction", "Bordroda diğer kesintiler"),
+        new("payroll.net_paid", "Bordro net ödemesi (ödenecek maaş kapanır; kasa/banka çıkar)"),
+    ];
+
+    protected override Guid SourceId(PayrollPaidV1 e) => e.RunId;
+
+    protected override IReadOnlyList<SourceFact> Facts(PayrollPaidV1 e)
+    {
+        var facts = new List<SourceFact>();
+        foreach (var t in (e.Totals ?? []).OrderBy(t => t.Currency, StringComparer.Ordinal))
+        {
+            var label = $"Bordro {e.Year}-{e.Month:00}";
+            void Add(string key, decimal amount)
+            {
+                if (amount != 0)
+                {
+                    facts.Add(new SourceFact(key, t.Currency, amount, $"{label} {key}"));
+                }
+            }
+
+            Add("payroll.salary_expense", t.Gross + t.OvertimePay);
+            Add("payroll.employer_social", t.EmployerSocial);
+            Add("payroll.withholdings", t.IncomeTax + t.EmployeeSocial);
+            Add("payroll.tronc_paid", t.TroncPay);
+            Add("payroll.advance_recovery", t.AdvanceDeduction);
+            Add("payroll.other_deduction", t.OtherDeduction);
+            Add("payroll.net_paid", t.Net);
+        }
+
+        return facts;
+    }
+}
+
+/// <summary>Onaylı personel avansı: personel avans alacağı doğar (kasa/banka çıkışı). Tekrar kararı avans kimliğine dayanır.</summary>
+public sealed class StaffAdvancePostingConsumer(IAutoPoster poster, IAccountingInbox inbox, IAccountingUnitOfWork unitOfWork) : PostingConsumer<StaffAdvanceApprovedV1>(poster, inbox, unitOfWork)
+{
+    public override IReadOnlyList<SourceKeyInfo> Keys { get; } = [new("staff_advance.approved", "Personel avansı verildi (personel avans alacağı; kasa/banka)")];
+
+    protected override Guid SourceId(StaffAdvanceApprovedV1 e) => e.AdvanceId;
+
+    protected override IReadOnlyList<SourceFact> Facts(StaffAdvanceApprovedV1 e) => One("staff_advance.approved", e.Currency, e.Amount, $"Personel avansı {e.AdvanceId}");
+}
+
+/// <summary>Dağıtılan bahşiş (tronc): bahşiş havuzundan ödenecek bahşişe (personel yükümlülüğü). Tekrar kararı havuz kimliğine dayanır.</summary>
+public sealed class TroncPostingConsumer(IAutoPoster poster, IAccountingInbox inbox, IAccountingUnitOfWork unitOfWork) : PostingConsumer<TroncDistributedV1>(poster, inbox, unitOfWork)
+{
+    public override IReadOnlyList<SourceKeyInfo> Keys { get; } = [new("tronc.distributed", "Bahşiş dağıtımı (bahşiş havuzu → ödenecek bahşiş)")];
+
+    protected override Guid SourceId(TroncDistributedV1 e) => e.PoolId;
+
+    protected override IReadOnlyList<SourceFact> Facts(TroncDistributedV1 e) => One("tronc.distributed", e.Currency, e.Total, $"Bahşiş dağıtımı {e.PoolId}");
 }
 
 /// <summary>Kayıtlı tüm <see cref="IPostingSource"/>'lardan kaynak anahtarı kataloğu.</summary>

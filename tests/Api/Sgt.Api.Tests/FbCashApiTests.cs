@@ -79,6 +79,10 @@ public sealed class FbCashApiTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         await Assert.ThrowsAsync<ConcurrencyConflictException>(() => scope.ServiceProvider.GetRequiredService<IFinanceUnitOfWork>().Commit(default));
         Assert.Equal(1L, await Count(connection, $"SELECT count(*) FROM finance.cage_transactions WHERE id = '{payment}'"));
+
+        // Eşleşen uygulanmış tahsilat kaydı olmadan FbCashReceipt türünde çekmece hareketi DB'de yazılamaz.
+        await using var forge = new NpgsqlCommand($"INSERT INTO finance.cage_transactions (id, tenant_id, shift_id, type, player_id, amount, currency, rate, actor_id, terminal, reason_code, correlation_id, occurred_at) SELECT gen_random_uuid(), tenant_id, shift_id, type, player_id, amount, currency, rate, actor_id, terminal, reason_code, correlation_id, occurred_at FROM finance.cage_transactions WHERE id = '{payment}'", connection);
+        await Assert.ThrowsAsync<PostgresException>(() => forge.ExecuteNonQueryAsync());
     }
 
     private async Task<Guid> Setup()

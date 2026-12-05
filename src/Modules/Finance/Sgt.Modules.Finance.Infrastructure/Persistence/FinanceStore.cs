@@ -518,9 +518,14 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
             }
         }
 
+        var dbTransaction = db.Database.CurrentTransaction; // yalnız satır kilidi alan komutlar açar (ör. StaffPayout uygulama)
         try
         {
             await db.SaveChangesAsync(ct);
+            if (dbTransaction is not null)
+            {
+                await dbTransaction.CommitAsync(ct);
+            }
         }
         catch (DbUpdateConcurrencyException e)
         {

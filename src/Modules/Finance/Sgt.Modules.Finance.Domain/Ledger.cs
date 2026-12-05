@@ -29,6 +29,9 @@ public enum LedgerAccount
 
     /// <summary>F&B (restoran/bar) nakit tahsilatının karşı hesabı: çekmeceye giren nakdin kaynağı (Spec 033 KK3).</summary>
     FbSales,
+
+    /// <summary>Personel ödemesinin (bordro net / avans) karşı hesabı: çekmeceden çıkan nakdin gideri (denetim 2026-12-05).</summary>
+    StaffPayout,
 }
 
 /// <summary>Bir araç ve para birimindeki tutar (açılış ve sayım için).</summary>
@@ -52,6 +55,9 @@ public enum CageTransactionType
 
     /// <summary>F&B adisyonunda tahsil edilen nakdin kasiyerin çekmecesine girişi (Spec 033 KK3). Oyuncu bağı yoktur (PlayerId boş).</summary>
     FbCashReceipt,
+
+    /// <summary>Bordro net ödemesi veya personel avansının çekmeceden nakit çıkışı. Oyuncu bağı yoktur (PlayerId boş).</summary>
+    StaffPayout,
 }
 
 /// <summary>

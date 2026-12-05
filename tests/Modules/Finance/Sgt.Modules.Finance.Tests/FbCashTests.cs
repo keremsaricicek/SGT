@@ -149,6 +149,8 @@ public sealed class FbCashTests
 
         public Task<FbCashReceipt?> Get(TenantId tenantId, Guid paymentId, CancellationToken ct) => Task.FromResult(Items.SingleOrDefault(r => r.PaymentId == paymentId));
 
+        public Task LockForApply(TenantId tenantId, Guid paymentId, CancellationToken ct) => Task.CompletedTask;
+
         public void Add(FbCashReceipt receipt) => Items.Add(receipt);
 
         public Task MarkApplied(FbCashReceipt original, Guid shiftId, AuditContext audit, DateTimeOffset at, CancellationToken ct)

@@ -51,6 +51,7 @@ internal sealed class World
         new PlayerAccountPostingConsumer(Auto, Inbox, Uow), new MarkerPostingConsumer(Auto, Inbox, Uow), new CashCompPaidPostingConsumer(Auto, Inbox, Uow),
         new CashCompGrantedPostingConsumer(Auto, Inbox, Uow), new VaultPostingConsumer(Auto, Inbox, Uow), new FbCashPostingConsumer(Auto, Inbox, Uow),
         new FbCompPostingConsumer(Auto, Inbox, Uow), new FbRoomChargePostingConsumer(Auto, Inbox, Uow),
+        new PayrollPaidPostingConsumer(Auto, Inbox, Uow), new StaffAdvancePostingConsumer(Auto, Inbox, Uow), new TroncPostingConsumer(Auto, Inbox, Uow),
     ];
 
     public async Task Approve(string key, string debit, string credit, decimal? taxRate = null, string? taxAccount = null)

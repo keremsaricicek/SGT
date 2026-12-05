@@ -17,6 +17,7 @@ public sealed class ApplyFbCashHandler(IFbCashReceiptRepository receipts, IShift
     public async Task<Result> Handle(ApplyFbCashCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        await receipts.LockForApply(command.TenantId, command.PaymentId, ct);
         var receipt = await receipts.Get(command.TenantId, command.PaymentId, ct);
         if (receipt is null)
         {

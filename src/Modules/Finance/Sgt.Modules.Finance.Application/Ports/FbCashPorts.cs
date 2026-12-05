@@ -10,7 +10,10 @@ public interface IFbCashReceiptRepository
     /// <summary>Kaydı ve denetim olayını (outbox) birlikte ekler; Commit ile yazılır. Durum Pending, Applied veya Rejected olabilir.</summary>
     void Add(FbCashReceipt receipt);
 
-    /// <summary>Pending kaydı Applied yapar (tek yönlü; zaten karara bağlanmışsa etkisiz) ve denetim olayını (outbox) ekler; Commit ile yazılır.</summary>
+    /// <summary>Tahsilat satırını kilitler (açık transaction; Commit tamamlar). Eşzamanlı ikinci "uygula" bekler ve güncel durumu okur.</summary>
+    Task LockForApply(TenantId tenantId, Guid paymentId, CancellationToken ct);
+
+    /// <summary>Pending kaydı Applied yapar (tek yönlü); kayıt yok ya da Pending değilse <c>ConcurrencyConflictException</c> (birim geri alınır) ve denetim olayını (outbox) ekler; Commit ile yazılır.</summary>
     Task MarkApplied(FbCashReceipt original, Guid shiftId, AuditContext audit, DateTimeOffset at, CancellationToken ct);
 }
 
