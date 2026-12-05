@@ -1,4 +1,4 @@
-# Devir notu (03.12.2026)
+# Devir notu (05.12.2026)
 
 Yeni oturum önce bunu, sonra `CLAUDE.md` ve `docs/kararlar.md` bölüm 9a–9g'yi okur. Başka belge okumaz.
 
@@ -18,6 +18,11 @@ logo (`design/marka/`), kararlar belgesi, skill'ler (find-skills, security-audit
   dönem yeniden açma + kur farkı yok, yasal saklama süresi mali müşavire açık; yeni yapılandırma `Security:AccountingIdKey` (üretimde yeni üret);
   web: bazı onay ekranlarında öneri liste ucu eksik.
 - Para kodu için sahip 03.12'de "her şeye devam" dedi; teknik lider onayı ayrıca kayda geçecek.
+
+## Eklenen (05.12.2026)
+- Bitti: İK, otel (folio, casino comp), asistan, raporlar, web ekranları; finans + veri denetimleri yapıldı, bulgular kapatıldı (`docs/denetim/2026-12-05-*`), ADR-0010 (anonimleştirme/saklama/yedek). Tam test yeşil.
+- Açık: otel/İK anonimleştirme kodu yok (ADR'de plan); reddedilen eşleşmeyen F&B kaleminin `fb.room_charge` alacağı kapanmıyor; web'de bazı UUID gösterimi + "ada göre seç" uçları; 2 eski Designer.cs.
+- Sıradaki: uçtan uca demo, mobil/Windows güncelleme, raporlar/NEXIO, altyapı (izleme, yedek, anahtar yenileme, k6).
 
 ## Hız ve hak kuralları (05.12.2026, sahip)
 - Ekran/web ve tekrarlayan işler **Haiku**; kod, para ve güvenlik işleri **Sonnet**. Her ajan dar tek iş (tek modül/ekran grubu).
