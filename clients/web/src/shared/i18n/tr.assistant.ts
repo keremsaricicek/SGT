@@ -1,0 +1,23 @@
+/** Türkçe metinler: asistan (sohbet, öneri onayı, geçmiş). tr.ts içine eklenir. */
+export const trAssistant = {
+  "nav.group.assistant": "Asistan",
+  "screen.assistant.chat": "Asistan",
+  "assistant.viaAssistant": "Asistan aracılığıyla",
+  "assistant.chat.title": "Sohbet",
+  "assistant.chat.input": "Mesajınız",
+  "assistant.chat.send": "Gönder",
+  "assistant.chat.new": "Yeni sohbet",
+  "assistant.history.title": "Geçmiş",
+  "assistant.history.count": "{count} mesaj",
+  "assistant.history.purge": "Geçmişi temizle",
+  "assistant.history.purged": "Sohbet geçmişi temizlendi.",
+  "assistant.role.User": "Siz",
+  "assistant.role.Assistant": "Asistan",
+  "assistant.role.Tool": "Araç çağrısı",
+  "assistant.proposal.title": "Asistan önerisi",
+  "assistant.proposal.confirm": "Onayla",
+  "assistant.proposal.reject": "Reddet",
+  "assistant.proposal.expires": "Son geçerlilik",
+  "assistant.proposal.confirmed": "Öneri onaylandı",
+  "assistant.proposal.cancelled": "Öneri reddedildi",
+};

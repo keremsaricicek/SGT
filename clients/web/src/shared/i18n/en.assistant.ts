@@ -1,0 +1,23 @@
+/** İngilizce metinler: asistan. en.ts içine eklenir; anahtarlar tr.assistant.ts ile aynıdır. */
+export const enAssistant = {
+  "nav.group.assistant": "Assistant",
+  "screen.assistant.chat": "Assistant",
+  "assistant.viaAssistant": "Via assistant",
+  "assistant.chat.title": "Chat",
+  "assistant.chat.input": "Your message",
+  "assistant.chat.send": "Send",
+  "assistant.chat.new": "New chat",
+  "assistant.history.title": "History",
+  "assistant.history.count": "{count} messages",
+  "assistant.history.purge": "Clear history",
+  "assistant.history.purged": "Chat history cleared.",
+  "assistant.role.User": "You",
+  "assistant.role.Assistant": "Assistant",
+  "assistant.role.Tool": "Tool call",
+  "assistant.proposal.title": "Assistant proposal",
+  "assistant.proposal.confirm": "Approve",
+  "assistant.proposal.reject": "Reject",
+  "assistant.proposal.expires": "Valid until",
+  "assistant.proposal.confirmed": "Proposal approved",
+  "assistant.proposal.cancelled": "Proposal rejected",
+};

@@ -4,10 +4,10 @@ import type { IconName } from "@/shared/ui/Icon";
  * Web panelindeki sayfalar ve bağlı oldukları ekran kodları. Menü, yalnızca kullanıcının menüsünde
  * (GET /identity/me/menu) bulunan ve burada web sayfası olan ekranları gösterir.
  */
-export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "fb" | "hotel" | "hr" | "accounting" | "reports" | "admin";
+export type NavGroup = "players" | "cage" | "floor" | "loyalty" | "fb" | "hotel" | "hr" | "accounting" | "reports" | "assistant" | "admin";
 
 /** Yan menüdeki grup sırası (Spec 013 KK4); kısayol sırası NAV_ENTRIES sırasıdır ve bununla uyumludur. */
-export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "fb", "hotel", "hr", "accounting", "reports", "admin"];
+export const NAV_GROUPS: readonly NavGroup[] = ["players", "cage", "floor", "loyalty", "fb", "hotel", "hr", "accounting", "reports", "assistant", "admin"];
 
 export interface NavEntry {
   readonly screen: string;
@@ -64,6 +64,8 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   { screen: "accounting.balance_sheet", href: "/muhasebe/bilanco", group: "accounting", icon: "scales" },
   { screen: "accounting.income_statement", href: "/muhasebe/gelir-tablosu", group: "accounting", icon: "chart" },
   { screen: "report.daily", href: "/raporlar/gunluk", group: "reports", icon: "report" },
+  { screen: "report.export", href: "/raporlar/merkez", group: "reports", icon: "report" },
+  { screen: "assistant.chat", href: "/asistan", group: "assistant", icon: "document" },
   { screen: "report.live_floor", href: "/reports/live-floor", group: "reports", icon: "table" },
   { screen: "report.targets", href: "/reports/management-panel", group: "reports", icon: "chart" },
   { screen: "admin.roles", href: "/yetki/roller", group: "admin", icon: "roles" },

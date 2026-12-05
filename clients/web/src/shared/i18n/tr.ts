@@ -1,6 +1,8 @@
 import { trFbAccounting } from "./tr.fbAccounting";
 import { trHotel } from "./tr.hotel";
 import { trHr } from "./tr.hr";
+import { trReport } from "./tr.report";
+import { trAssistant } from "./tr.assistant";
 
 /** Türkçe sözlük (varsayılan dil). Anahtarlar tüm dillerde aynıdır; en.ts bu tipe uymak zorundadır. */
 export const tr = {
@@ -628,6 +630,8 @@ export const tr = {
   ...trFbAccounting,
   ...trHotel,
   ...trHr,
+  ...trReport,
+  ...trAssistant,
 } as const;
 
 export type MessageKey = keyof typeof tr;
