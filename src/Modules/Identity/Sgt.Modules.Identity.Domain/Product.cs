@@ -7,4 +7,7 @@ public enum Product
     SPlus,
     SSlot,
     SVista,
+
+    /// <summary>Casino asistanı: S Plus'a bağlı isteğe bağlı modül; S Plus lisansı olmadan açılmaz.</summary>
+    Assistant,
 }

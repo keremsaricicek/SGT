@@ -13,6 +13,7 @@ using Sgt.BuildingBlocks;
 using Sgt.Modules.Accounting.Infrastructure;
 using Sgt.Modules.Hotel.Infrastructure;
 using Sgt.Modules.HumanResources.Infrastructure;
+using Sgt.Modules.Assistant.Infrastructure;
 using Sgt.Modules.Audit.Infrastructure;
 using Sgt.Modules.CasinoPlayer.Infrastructure;
 using Sgt.Modules.Configuration.Infrastructure;
@@ -75,10 +76,11 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await scope.ServiceProvider.MigrateLoyaltyDatabase(default);
         await scope.ServiceProvider.MigrateFoodBeverageDatabase(default);
         await scope.ServiceProvider.MigrateReportingDatabase(default);
+        await scope.ServiceProvider.MigrateAssistantDatabase(default);
         await scope.ServiceProvider.MigrateAccountingDatabase(default);
         await scope.ServiceProvider.MigrateHumanResourcesDatabase(default);
         await scope.ServiceProvider.MigrateHotelDatabase(default);
-        await IdentityDevelopmentSeed.Run(scope.ServiceProvider, Tenant, SuperAdmin, [Product.SPlus, Product.SVista], default);
+        await IdentityDevelopmentSeed.Run(scope.ServiceProvider, Tenant, SuperAdmin, [Product.SPlus, Product.SVista, Product.Assistant], default);
     }
 
     public new async Task DisposeAsync()

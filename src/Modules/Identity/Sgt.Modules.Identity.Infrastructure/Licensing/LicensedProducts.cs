@@ -20,6 +20,13 @@ internal sealed class LicensedProducts(IdentityDbContext db) : ILicensedProducts
             .OfType<Product>()
             .ToHashSet();
         products.Add(Product.Core);
+
+        // Asistan S Plus'a bağlıdır: S Plus lisansı yoksa Assistant tek başına açılmaz.
+        if (!products.Contains(Product.SPlus))
+        {
+            products.Remove(Product.Assistant);
+        }
+
         return products;
     }
 }

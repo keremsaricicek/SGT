@@ -17,6 +17,13 @@
     <Project Path="src/Modules/Accounting/Sgt.Modules.Accounting.Domain/Sgt.Modules.Accounting.Domain.csproj" />
     <Project Path="src/Modules/Accounting/Sgt.Modules.Accounting.Infrastructure/Sgt.Modules.Accounting.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Assistant/">
+    <Project Path="src/Modules/Assistant/Sgt.Modules.Assistant.Api/Sgt.Modules.Assistant.Api.csproj" />
+    <Project Path="src/Modules/Assistant/Sgt.Modules.Assistant.Application/Sgt.Modules.Assistant.Application.csproj" />
+    <Project Path="src/Modules/Assistant/Sgt.Modules.Assistant.Contracts/Sgt.Modules.Assistant.Contracts.csproj" />
+    <Project Path="src/Modules/Assistant/Sgt.Modules.Assistant.Domain/Sgt.Modules.Assistant.Domain.csproj" />
+    <Project Path="src/Modules/Assistant/Sgt.Modules.Assistant.Infrastructure/Sgt.Modules.Assistant.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Audit/">
     <Project Path="src/Modules/Audit/Sgt.Modules.Audit.Api/Sgt.Modules.Audit.Api.csproj" />
     <Project Path="src/Modules/Audit/Sgt.Modules.Audit.Application/Sgt.Modules.Audit.Application.csproj" />
@@ -111,6 +118,9 @@
   <Folder Name="/tests/Modules/" />
   <Folder Name="/tests/Modules/Accounting/">
     <Project Path="tests/Modules/Accounting/Sgt.Modules.Accounting.Tests/Sgt.Modules.Accounting.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Modules/Assistant/">
+    <Project Path="tests/Modules/Assistant/Sgt.Modules.Assistant.Tests/Sgt.Modules.Assistant.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Modules/Audit/">
     <Project Path="tests/Modules/Audit/Sgt.Modules.Audit.Tests/Sgt.Modules.Audit.Tests.csproj" />

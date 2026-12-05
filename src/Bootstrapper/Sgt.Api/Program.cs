@@ -12,6 +12,8 @@ using Sgt.Modules.Hotel.Api;
 using Sgt.Modules.Hotel.Infrastructure;
 using Sgt.Modules.HumanResources.Api;
 using Sgt.Modules.HumanResources.Infrastructure;
+using Sgt.Modules.Assistant.Api;
+using Sgt.Modules.Assistant.Infrastructure;
 using Sgt.Modules.Audit.Api;
 using Sgt.Modules.Audit.Infrastructure;
 using Sgt.Modules.CasinoPlayer.Api;
@@ -104,6 +106,8 @@ builder.Services.AddGamingFloorModule(
 builder.Services.AddLoyaltyModule(connectionString);
 builder.Services.AddFoodBeverageModule(connectionString);
 builder.Services.AddReportingModule(connectionString);
+// Casino asistanı: model yerel çalışır (dış servis yok); geçmiş saklama süresi Assistant:HistoryRetentionDays (vars. 30).
+builder.Services.AddAssistantModule(connectionString, builder.Configuration.GetValue<int?>("Assistant:HistoryRetentionDays"));
 builder.Services.AddAccountingModule(connectionString, builder.Configuration["Security:AccountingIdKey"]);
 // İK belge kökü de zorunlu yapılandırmadır (CasinoPlayer kalıbı); yalnız geliştirmede ve yalnız-migration çalışmasında geçici dizin.
 builder.Services.AddHumanResourcesModule(
@@ -138,6 +142,7 @@ app.MapGamingFloorEndpoints();
 app.MapLoyaltyEndpoints();
 app.MapFoodBeverageEndpoints();
 app.MapReportingEndpoints();
+app.MapAssistantEndpoints();
 app.MapAccountingEndpoints();
 app.MapHumanResourcesEndpoints();
 app.MapHotelEndpoints();
@@ -157,6 +162,7 @@ if (migrateOnly || demoOptions is not null || app.Environment.IsDevelopment())
     await scope.ServiceProvider.MigrateLoyaltyDatabase(default);
     await scope.ServiceProvider.MigrateFoodBeverageDatabase(default);
     await scope.ServiceProvider.MigrateReportingDatabase(default);
+    await scope.ServiceProvider.MigrateAssistantDatabase(default);
     await scope.ServiceProvider.MigrateAccountingDatabase(default);
     await scope.ServiceProvider.MigrateHumanResourcesDatabase(default);
     await scope.ServiceProvider.MigrateHotelDatabase(default);
