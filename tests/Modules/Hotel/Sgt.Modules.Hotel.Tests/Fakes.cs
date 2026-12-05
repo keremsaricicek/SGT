@@ -78,6 +78,8 @@ internal sealed class FakeGuests : IGuestRepository
 
 internal sealed class FakeReservations : IReservationRepository
 {
+    public Task<Reservation?> InHouseByRoomNumber(TenantId tenantId, string roomNumber, CancellationToken ct) => Task.FromResult<Reservation?>(null);
+
     public Dictionary<Guid, Reservation> Items { get; } = [];
 
     public List<Guid> Locked { get; } = [];
@@ -117,7 +119,6 @@ internal sealed class FakeFolios : IFolioRepository
     public Task<Guid?> FolioOfSource(TenantId tenantId, Guid sourceId, CancellationToken ct) =>
         Task.FromResult(Items.Values.FirstOrDefault(f => f.FindBySource(sourceId) is not null)?.Id);
 
-    public Task<Folio?> OpenFolioOfRoom(TenantId tenantId, string roomNumber, CancellationToken ct) => Task.FromResult<Folio?>(null);
 }
 
 internal sealed class FakeTax : ITaxSettingsRepository

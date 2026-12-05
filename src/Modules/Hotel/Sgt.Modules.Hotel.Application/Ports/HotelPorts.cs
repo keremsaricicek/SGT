@@ -59,6 +59,9 @@ public interface IReservationRepository
     /// <summary>Odada Giriş yapmış konaklama; yoksa null.</summary>
     Task<Reservation?> OccupantOf(TenantId tenantId, Guid roomId, CancellationToken ct);
 
+    /// <summary>Oda numarasına (büyük/küçük harf duyarsız, kırpılmış) göre Giriş yapmış konaklama; yoksa null.</summary>
+    Task<Reservation?> InHouseByRoomNumber(TenantId tenantId, string roomNumber, CancellationToken ct);
+
     /// <summary>Oda tipi başına işlem boyunca süren kilit; müsaitlik okuma ile yazma yarışını serileştirir. Commit ile bırakılır.</summary>
     Task LockRoomType(TenantId tenantId, Guid roomTypeId, CancellationToken ct);
 

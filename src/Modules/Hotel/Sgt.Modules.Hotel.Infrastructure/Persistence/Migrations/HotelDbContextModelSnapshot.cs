@@ -694,6 +694,43 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.ToTable("reservations", "hotel");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomCompGrantRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("CompId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comp_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.HasKey("TenantId", "CompId")
+                        .HasName("pk_room_comp_grants");
+
+                    b.HasIndex("TenantId", "PlayerId", "Currency")
+                        .HasDatabaseName("ix_room_comp_grants_tenant_id_player_id_currency");
+
+                    b.ToTable("room_comp_grants", "hotel");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1008,6 +1045,100 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_tax_rate_proposals_tenant_id_decided_at");
 
                     b.ToTable("tax_rate_proposals", "hotel");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.UnmatchedChargeRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("AssignedReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_reservation_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("RoomReference")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("room_reference");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TabId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tab_id");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<int>("Touch")
+                        .HasColumnType("integer")
+                        .HasColumnName("touch");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "PaymentId")
+                        .HasName("pk_unmatched_room_charges");
+
+                    b.HasIndex("TenantId", "ReceivedAt", "PaymentId")
+                        .HasDatabaseName("ix_unmatched_room_charges_tenant_id_received_at_payment_id");
+
+                    b.ToTable("unmatched_room_charges", "hotel");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioEntryRow", b =>

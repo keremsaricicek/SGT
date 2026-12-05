@@ -8,6 +8,7 @@ using Sgt.Modules.Hotel.Application.Reservations;
 namespace Sgt.Api.Tests;
 
 /// <summary>Kat hizmetleri, bakım, SPA/toplantı (Spec 043): gerçek host + PostgreSQL.</summary>
+[Collection("Hotel")]
 public sealed class HotelOperationsApiTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
     private readonly HotelTestSupport _h = new(api);

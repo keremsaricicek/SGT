@@ -143,6 +143,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("hotel.folios", Product.SVista, ["post", "post_nights", "reverse_request", "reverse_approve", "assign_unmatched", "reject_unmatched"]),
         new("hotel.payments", Product.SVista, ["take"]),
         new("hotel.settings", Product.SVista, ["propose", "approve"]),
+        new("hotel.casino", Product.SVista, ["link"]),
         new("hotel.housekeeping", Product.SVista, ["update", "inspect"]),
         new("hotel.maintenance", Product.SVista, ["create", "update"]),
         new("hotel.services", Product.SVista, ["define", "book", "complete"]),

@@ -182,6 +182,22 @@ internal sealed class ReservationRepository(HotelDbContext db, TrackedHotel trac
         return row is null ? null : ToDomain(row);
     }
 
+    public async Task<Reservation?> InHouseByRoomNumber(TenantId tenantId, string roomNumber, CancellationToken ct)
+    {
+        var pattern = (roomNumber ?? string.Empty).Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
+        if (pattern.Length == 0)
+        {
+            return null;
+        }
+
+        var checkedIn = nameof(ReservationStatus.CheckedIn);
+        var row = await db.Reservations.AsNoTracking()
+            .Join(db.Rooms, r => new { r.TenantId, Id = r.RoomId }, room => new { room.TenantId, Id = (Guid?)room.Id }, (r, room) => new { r, room.Number })
+            .Where(x => x.r.TenantId == tenantId.Value && x.r.Status == checkedIn && EF.Functions.ILike(x.Number, pattern, "\\"))
+            .Select(x => x.r).FirstOrDefaultAsync(ct);
+        return row is null ? null : await Get(tenantId, row.Id, ct);
+    }
+
     public async Task LockRoomType(TenantId tenantId, Guid roomTypeId, CancellationToken ct)
     {
         tracked.Transaction ??= await db.Database.BeginTransactionAsync(ct);

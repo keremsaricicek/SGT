@@ -65,4 +65,6 @@ public static class HotelErrors
     public static readonly Error BookingOverlap = new("Hotel.BookingOverlap", "Bu kaynak bu saatlerde dolu.", ErrorKind.Conflict);
     public static readonly Error BookingStatus = new("Hotel.BookingStatus", "Hizmet rezervasyonunun durumu bu işleme uygun değil.", ErrorKind.Conflict);
     public static readonly Error FolioPermissionRequired = new("Hotel.FolioPermissionRequired", "Konaklama hesabına ücret yazmak için folio yetkisi gerekir.", ErrorKind.Forbidden);
+    public static readonly Error UnmatchedNotFound = new("Hotel.UnmatchedNotFound", "Eşleşmeyen oda hesabı kaydı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error UnmatchedStatus = new("Hotel.UnmatchedStatus", "Eşleşmeyen kayıt zaten sonuçlanmış.", ErrorKind.Conflict);
 }

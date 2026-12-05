@@ -38,25 +38,6 @@ internal sealed class FolioRepository(HotelDbContext db, TrackedHotel tracked) :
     public async Task<Guid?> FolioOfSource(TenantId tenantId, Guid sourceId, CancellationToken ct) =>
         await db.FolioEntries.AsNoTracking().Where(e => e.TenantId == tenantId.Value && e.SourceId == sourceId).Select(e => (Guid?)e.FolioId).FirstOrDefaultAsync(ct);
 
-    public async Task<Folio?> OpenFolioOfRoom(TenantId tenantId, string roomNumber, CancellationToken ct)
-    {
-        var pattern = (roomNumber ?? string.Empty).Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
-        if (pattern.Length == 0)
-        {
-            return null;
-        }
-
-        var roomId = await db.Rooms.AsNoTracking().Where(r => r.TenantId == tenantId.Value && EF.Functions.ILike(r.Number, pattern, "\\")).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
-        if (roomId is null)
-        {
-            return null;
-        }
-
-        var checkedIn = nameof(ReservationStatus.CheckedIn);
-        var reservation = await db.Reservations.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.RoomId == roomId && r.Status == checkedIn).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
-        return reservation is { } id ? await Get(tenantId, id, ct) is { IsOpen: true } folio ? folio : null : null;
-    }
-
     private static Folio ToDomain(FolioRow r) => Folio.Restore(
         r.Id, new TenantId(r.TenantId), r.Currency, Enum.Parse<FolioStatus>(r.Status), new UserId(r.OpenedBy), r.OpenedAt, r.ClosedAt, r.ClosedBy is { } by ? new UserId(by) : null,
         r.Entries.OrderBy(e => e.At).ThenBy(e => e.ReversesEntryId != null).Select(e => new FolioEntry(
@@ -106,12 +87,6 @@ internal sealed class TaxSettingsRepository(HotelDbContext db, TrackedHotel trac
     private static TaxRateProposal ToDomain(TaxRateProposalRow r) => TaxRateProposal.Restore(
         r.Id, new TenantId(r.TenantId), r.RatePercent, FourEyesDecision.Restore(new UserId(r.ProposedBy), Enum.Parse<DecisionStatus>(r.Status), r.DecidedBy is { } d ? new UserId(d) : null, r.DecidedAt),
         r.ProposedAt);
-}
-
-/// <summary>Spec 044 gelene kadar oda comp hakkı yoktur: Comp ödemesi reddedilir.</summary>
-internal sealed class NoRoomCompGuard : IRoomCompGuard
-{
-    public Task<Result> Check(TenantId tenantId, Guid playerId, Money amount, CancellationToken ct) => Task.FromResult<Result>(HotelErrors.CompInsufficient);
 }
 
 internal sealed partial class HotelUnitOfWork

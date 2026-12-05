@@ -12,8 +12,6 @@ public interface IFolioRepository
     /// <summary>Kaynağa (ör. F&amp;B ödeme kimliği, hizmet rezervasyonu) bağlı kalemin bulunduğu folio kimliği; yoksa null.</summary>
     Task<Guid?> FolioOfSource(TenantId tenantId, Guid sourceId, CancellationToken ct);
 
-    /// <summary>Odada Giriş yapmış konaklamanın folio'su (oda numarası büyük/küçük harf duyarsız); yoksa null.</summary>
-    Task<Folio?> OpenFolioOfRoom(TenantId tenantId, string roomNumber, CancellationToken ct);
 }
 
 public interface ITaxSettingsRepository
