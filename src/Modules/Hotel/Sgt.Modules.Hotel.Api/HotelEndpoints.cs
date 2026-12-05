@@ -98,16 +98,16 @@ public static partial class HotelEndpoints
 
         api.MapGet("/reservations", async (
             string? status, Guid? roomTypeId, DateOnly? arrivalFrom, DateOnly? arrivalTo, DateTimeOffset? beforeAt, Guid? beforeId, int? take,
-            IRequestContext r, IQueryHandler<ListReservationsQuery, ReservationPage> h, CancellationToken ct) =>
-            Results.Ok(await h.Handle(new ListReservationsQuery(r.TenantId, status, roomTypeId, arrivalFrom, arrivalTo, beforeAt, beforeId, take ?? 50), ct)))
+            IRequestContext r, IQueryHandler<ListReservationsQuery, Result<ReservationPage>> h, CancellationToken ct) =>
+            (await h.Handle(new ListReservationsQuery(r.TenantId, status, roomTypeId, arrivalFrom, arrivalTo, beforeAt, beforeId, take ?? 50), ct)).ToHttp(Results.Ok))
             .RequirePermission("hotel.reservations:view").Produces<ReservationPage>(StatusCodes.Status200OK).ProducesQueryProblems();
 
         api.MapGet("/reservations/{reservationId:guid}", async (Guid reservationId, IRequestContext r, IQueryHandler<GetReservationQuery, ReservationView?> h, CancellationToken ct) =>
             await h.Handle(new GetReservationQuery(r.TenantId, reservationId), ct) is { } view ? Results.Ok(view) : ResultHttpExtensions.Problem(Domain.HotelErrors.ReservationNotFound))
             .RequirePermission("hotel.reservations:view").Produces<ReservationView>(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound).ProducesQueryProblems();
 
-        api.MapGet("/availability", async (Guid roomTypeId, DateOnly from, DateOnly to, IRequestContext r, IQueryHandler<AvailabilityQuery, AvailabilityView> h, CancellationToken ct) =>
-            Results.Ok(await h.Handle(new AvailabilityQuery(r.TenantId, roomTypeId, from, to), ct)))
+        api.MapGet("/availability", async (Guid roomTypeId, DateOnly from, DateOnly to, IRequestContext r, IQueryHandler<AvailabilityQuery, Result<AvailabilityView>> h, CancellationToken ct) =>
+            (await h.Handle(new AvailabilityQuery(r.TenantId, roomTypeId, from, to), ct)).ToHttp(Results.Ok))
             .RequirePermission("hotel.reservations:view").Produces<AvailabilityView>(StatusCodes.Status200OK).ProducesQueryProblems();
 
         api.MapPost("/reservations/{reservationId:guid}/decision", async (Guid reservationId, ReservationDecisionRequest b, IRequestContext r, ICommandHandler<DecideReservationCommand> h, CancellationToken ct) =>

@@ -48,8 +48,8 @@ public static class HotelInfrastructureModule
         services.AddScoped<ICommandHandler<AssignGuestCommand>, AssignGuestHandler>();
         services.AddScoped<ICommandHandler<CheckInCommand>, CheckInHandler>();
         services.AddScoped<IQueryHandler<GetReservationQuery, ReservationView?>, GetReservationHandler>();
-        services.AddScoped<IQueryHandler<ListReservationsQuery, ReservationPage>, ListReservationsHandler>();
-        services.AddScoped<IQueryHandler<AvailabilityQuery, AvailabilityView>, AvailabilityHandler>();
+        services.AddScoped<IQueryHandler<ListReservationsQuery, Result<ReservationPage>>, ListReservationsHandler>();
+        services.AddScoped<IQueryHandler<AvailabilityQuery, Result<AvailabilityView>>, AvailabilityHandler>();
         return services;
     }
 

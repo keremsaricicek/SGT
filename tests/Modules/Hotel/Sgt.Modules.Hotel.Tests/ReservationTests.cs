@@ -150,9 +150,40 @@ public sealed class ReservationTests
         Assert.True((await Reserve(type, 1, 2)).IsSuccess);
         Assert.Equal(HotelErrors.NoAvailability, (await Reserve(type, 1, 1)).Error);
         Assert.True((await Reserve(type, 3, 1)).IsSuccess); // ilk rezervasyon 3. gece bitti (çıkış günü boş)
-        var view = await new AvailabilityHandler(_rooms, _reservations).Handle(new AvailabilityQuery(T.Tenant, type, T.Today, T.Today.AddDays(1)), default);
+        var view = (await new AvailabilityHandler(_rooms, _reservations).Handle(new AvailabilityQuery(T.Tenant, type, T.Today, T.Today.AddDays(1)), default)).Value;
         Assert.Equal(2, view.SellableRooms);
         Assert.Equal(1, view.MinFree);
+    }
+
+    [Fact]
+    public async Task Availability_Query_Rejects_Invalid_Or_Too_Wide_Ranges_Without_Overflow()
+    {
+        var type = await Type();
+        var handler = new AvailabilityHandler(_rooms, _reservations);
+        Assert.Equal(HotelErrors.InvalidRange, (await handler.Handle(new AvailabilityQuery(T.Tenant, type, T.Today, T.Today), default)).Error);
+        Assert.Equal(HotelErrors.InvalidRange, (await handler.Handle(new AvailabilityQuery(T.Tenant, type, T.Today.AddDays(2), T.Today), default)).Error);
+        Assert.Equal(HotelErrors.InvalidRange, (await handler.Handle(new AvailabilityQuery(T.Tenant, type, T.Today, T.Today.AddDays(Reservation.MaxNights + 1)), default)).Error);
+        Assert.Equal(HotelErrors.InvalidRange, (await handler.Handle(new AvailabilityQuery(T.Tenant, type, DateOnly.MaxValue, DateOnly.MaxValue), default)).Error);
+        Assert.Equal(HotelErrors.InvalidRange, (await handler.Handle(new AvailabilityQuery(T.Tenant, type, DateOnly.MinValue, DateOnly.MaxValue), default)).Error);
+        Assert.True((await handler.Handle(new AvailabilityQuery(T.Tenant, type, T.Today, T.Today.AddDays(Reservation.MaxNights)), default)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task List_Rejects_Inverted_Or_Too_Wide_Arrival_Range()
+    {
+        var handler = new ListReservationsHandler(_reservations);
+        Assert.Equal(HotelErrors.InvalidRange, (await handler.Handle(new ListReservationsQuery(T.Tenant, null, null, T.Today.AddDays(5), T.Today, null, null, 10), default)).Error);
+        Assert.Equal(HotelErrors.InvalidRange, (await handler.Handle(new ListReservationsQuery(T.Tenant, null, null, T.Today, T.Today.AddDays(400), null, null, 10), default)).Error);
+        Assert.True((await handler.Handle(new ListReservationsQuery(T.Tenant, null, null, T.Today, T.Today.AddDays(366), null, null, 10), default)).IsSuccess);
+        Assert.True((await handler.Handle(new ListReservationsQuery(T.Tenant, null, null, null, T.Today, null, null, 10), default)).IsSuccess);
+    }
+
+    [Fact]
+    public void Availability_Sweep_Matches_Per_Day_Count()
+    {
+        var stays = new[] { (T.Today, T.Today.AddDays(3)), (T.Today.AddDays(1), T.Today.AddDays(2)), (T.Today.AddDays(3), T.Today.AddDays(5)) };
+        Assert.Equal(1, Availability.MinFree(3, stays, T.Today, T.Today.AddDays(5)));
+        Assert.Equal(2, Availability.MinFree(3, stays, T.Today.AddDays(2), T.Today.AddDays(3)));
     }
 
     [Fact]
@@ -262,7 +293,7 @@ public sealed class ReservationTests
             await Reserve(type, i * 3, 1);
         }
 
-        var page = await new ListReservationsHandler(_reservations).Handle(new ListReservationsQuery(T.Tenant, null, null, null, null, null, null, 2), default);
+        var page = (await new ListReservationsHandler(_reservations).Handle(new ListReservationsQuery(T.Tenant, null, null, null, null, null, null, 2), default)).Value;
         Assert.Equal(2, page.Items.Count);
         Assert.NotNull(page.NextBeforeId);
     }

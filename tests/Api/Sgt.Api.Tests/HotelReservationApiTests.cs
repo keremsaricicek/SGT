@@ -46,6 +46,10 @@ public sealed class HotelReservationApiTests(ApiFactory api) : IClassFixture<Api
         var free = await s.Desk.GetFromJsonAsync<AvailabilityView>($"/api/v1/hotel/availability?roomTypeId={type}&from={HotelTestSupport.Day(0)}&to={HotelTestSupport.Day(1)}");
         Assert.Equal(0, free!.MinFree);
         Assert.Equal(HttpStatusCode.BadRequest, (await HotelTestSupport.Reserve(s.Desk, type, Guid.NewGuid(), -2, 1)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await s.Desk.GetAsync($"/api/v1/hotel/availability?roomTypeId={type}&from=2026-12-05&to=2026-12-05")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await s.Desk.GetAsync($"/api/v1/hotel/availability?roomTypeId={type}&from=0001-01-01&to=9999-12-31")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await s.Desk.GetAsync($"/api/v1/hotel/availability?roomTypeId={type}&from=9999-12-31&to=9999-12-31")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await s.Desk.GetAsync("/api/v1/hotel/reservations?arrivalFrom=2026-01-01&arrivalTo=2028-01-01")).StatusCode);
 
         var reservation = await s.Desk.GetFromJsonAsync<ReservationView>($"/api/v1/hotel/reservations/{r1}");
         Assert.Equal("Approved", reservation!.Status);

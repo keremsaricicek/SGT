@@ -272,13 +272,20 @@ public sealed record ListReservationsQuery(TenantId TenantId, string? Status, Gu
 /// <summary>NextBeforeAt/NextBeforeId: sonraki sayfa için imleç; son sayfada null.</summary>
 public sealed record ReservationPage(IReadOnlyList<ReservationView> Items, DateTimeOffset? NextBeforeAt, Guid? NextBeforeId);
 
-public sealed class ListReservationsHandler(IReservationRepository reservations) : IQueryHandler<ListReservationsQuery, ReservationPage>
+public sealed class ListReservationsHandler(IReservationRepository reservations) : IQueryHandler<ListReservationsQuery, Result<ReservationPage>>
 {
     private const int MaxTake = 100;
 
-    public async Task<ReservationPage> Handle(ListReservationsQuery query, CancellationToken ct)
+    public const int MaxRangeDays = 366;
+
+    public async Task<Result<ReservationPage>> Handle(ListReservationsQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
+        if (query.ArrivalFrom is { } from && query.ArrivalTo is { } to && (to < from || to.DayNumber - from.DayNumber > MaxRangeDays))
+        {
+            return HotelErrors.InvalidRange;
+        }
+
         var take = Math.Clamp(query.Take, 1, MaxTake);
         ReservationStatus? status = Enum.TryParse<ReservationStatus>(query.Status, true, out var s) ? s : null;
         var rows = await reservations.List(query.TenantId, new ReservationPageRequest(status, query.RoomTypeId, query.ArrivalFrom, query.ArrivalTo, query.BeforeAt, query.BeforeId, take), ct);
@@ -292,12 +299,17 @@ public sealed record AvailabilityQuery(TenantId TenantId, Guid RoomTypeId, DateO
 
 public sealed record AvailabilityView(Guid RoomTypeId, DateOnly From, DateOnly To, int SellableRooms, int MinFree);
 
-public sealed class AvailabilityHandler(IRoomRepository rooms, IReservationRepository reservations) : IQueryHandler<AvailabilityQuery, AvailabilityView>
+public sealed class AvailabilityHandler(IRoomRepository rooms, IReservationRepository reservations) : IQueryHandler<AvailabilityQuery, Result<AvailabilityView>>
 {
-    public async Task<AvailabilityView> Handle(AvailabilityQuery query, CancellationToken ct)
+    public async Task<Result<AvailabilityView>> Handle(AvailabilityQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var to = query.To <= query.From ? query.From.AddDays(1) : query.To;
+        if (!Availability.IsValidRange(query.From, query.To, Reservation.MaxNights))
+        {
+            return HotelErrors.InvalidRange;
+        }
+
+        var to = query.To;
         var sellable = await rooms.CountSellable(query.TenantId, query.RoomTypeId, ct);
         var stays = await reservations.ActiveStays(query.TenantId, query.RoomTypeId, query.From, to, null, ct);
         return new AvailabilityView(query.RoomTypeId, query.From, to, sellable, Availability.MinFree(sellable, stays, query.From, to));

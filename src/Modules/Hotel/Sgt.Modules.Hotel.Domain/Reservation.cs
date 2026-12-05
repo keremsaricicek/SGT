@@ -279,21 +279,39 @@ public sealed class Reservation
     public void ClearPendingChanges() => _pending.Clear();
 }
 
-/// <summary>Müsaitlik hesabı (Spec 041 KK6): gün başına dolu sayısı; çakışma günü giriş ≤ gün &lt; çıkış.</summary>
+/// <summary>Müsaitlik hesabı (Spec 041 KK6): çakışma günü giriş ≤ gün &lt; çıkış. Gün başına döngü yok; konaklama sınırlarında süpürme (O(n log n)).</summary>
 public static class Availability
 {
-    /// <summary>Aralıktaki en az boş oda sayısı (negatifse aşırı satış).</summary>
+    /// <summary>Aralıktaki en az boş oda sayısı (negatifse aşırı satış). from &lt; to olmalıdır.</summary>
     public static int MinFree(int sellableRooms, IEnumerable<(DateOnly Arrival, DateOnly Departure)> stays, DateOnly from, DateOnly to)
     {
         ArgumentNullException.ThrowIfNull(stays);
-        var list = stays.ToList();
-        var free = int.MaxValue;
-        for (var day = from; day < to; day = day.AddDays(1))
+        var lo = from.DayNumber;
+        var hi = to.DayNumber;
+        var points = new List<(int Day, int Delta)>();
+        foreach (var (arrival, departure) in stays)
         {
-            var used = list.Count(s => s.Arrival <= day && day < s.Departure);
-            free = Math.Min(free, sellableRooms - used);
+            var start = Math.Max(arrival.DayNumber, lo);
+            var end = Math.Min(departure.DayNumber, hi);
+            if (start < end)
+            {
+                points.Add((start, 1));
+                points.Add((end, -1));
+            }
         }
 
-        return free == int.MaxValue ? sellableRooms : free;
+        // Aynı günde çıkışlar girişlerden önce işlenir (çıkış günü boştur).
+        points.Sort((a, b) => a.Day != b.Day ? a.Day.CompareTo(b.Day) : a.Delta.CompareTo(b.Delta));
+        int used = 0, peak = 0;
+        foreach (var (_, delta) in points)
+        {
+            used += delta;
+            peak = Math.Max(peak, used);
+        }
+
+        return sellableRooms - peak;
     }
+
+    /// <summary>from &lt; to ve en çok maxDays gün; DateOnly taşması olmadan DayNumber ile denetlenir.</summary>
+    public static bool IsValidRange(DateOnly from, DateOnly to, int maxDays) => to.DayNumber > from.DayNumber && to.DayNumber - from.DayNumber <= maxDays;
 }
