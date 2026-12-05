@@ -40,23 +40,35 @@ public sealed class SlotMachineTests
     }
 
     [Fact]
-    public void State_correction_is_validated_and_applied_only_after_a_different_user_decides()
+    public void State_correction_is_validated_snapshotted_and_applied_only_after_a_different_user_decides()
     {
         var now = T0.AddDays(2);
         var machine = NewMachine();
         machine.Rec(Reading(now.AddHours(-1), SlotWorld.Meters(500m, 400m)));
+        var latest = machine.LastReadAt;
         var maker = SlotWorld.Audit();
+        StateCorrection Req(DateTimeOffset at, bool supersedes, string note = "hatalı okuma", string reference = "c1") =>
+            StateCorrection.Request(machine, latest, at, SlotWorld.Meters(300m, 200m), supersedes, note, reference, maker, now).Value;
 
-        Assert.Equal(SlotErrors.InvalidCorrectionState, StateCorrection.Request(SlotWorld.Tenant, machine.Id, now.AddYears(1), SlotWorld.Meters(1m, 0), "n", "c1", maker, now).Error);
-        Assert.Equal(SlotErrors.CorrectionNoteRequired, StateCorrection.Request(SlotWorld.Tenant, machine.Id, now, SlotWorld.Meters(1m, 0), " ", "c1", maker, now).Error);
-        var request = StateCorrection.Request(SlotWorld.Tenant, machine.Id, now.AddHours(-2), SlotWorld.Meters(300m, 200m), "hatalı okuma", "c1", maker, now).Value;
+        Assert.Equal(SlotErrors.InvalidCorrectionState, StateCorrection.Request(machine, latest, now.AddYears(1), SlotWorld.Meters(1m, 0), true, "n", "c1", maker, now).Error);
+        Assert.Equal(SlotErrors.CorrectionNoteRequired, StateCorrection.Request(machine, latest, now, SlotWorld.Meters(1m, 0), true, " ", "c1", maker, now).Error);
+        Assert.Equal(SlotErrors.CorrectionBeforeLastReading, StateCorrection.Request(machine, latest, now.AddHours(-2), SlotWorld.Meters(1m, 0), false, "n", "c1", maker, now).Error);
 
-        Assert.Equal(FourEyesDecision.SameUser, request.CanDecide(maker.Actor).Error);
-        Assert.True(request.Decide(SlotWorld.Audit(), approve: true, now).IsSuccess);
-        Assert.Equal(FourEyesDecision.AlreadyDecided, request.CanDecide(UserId.New()).Error);
+        var request = Req(now.AddHours(-2), supersedes: true);
+        Assert.Equal(latest, request.Snapshot.LastReadAt);
+        Assert.Equal(now.AddHours(24), request.ExpiresAt);
+        Assert.Equal(FourEyesDecision.SameUser, request.CanDecide(maker.Actor, now).Error);
+        Assert.Equal(SlotErrors.CorrectionExpired, request.CanDecide(UserId.New(), now.AddHours(25)).Error);
+        Assert.True(request.CheckStillApplicable(machine, latest).IsSuccess);
 
-        Assert.True(machine.ApplyCorrectedState(request.NewLastReadAt, request.NewMeters, now).IsSuccess);
-        Assert.Equal(request.NewLastReadAt, machine.LastReadAt);
+        machine.Rec(Reading(now, SlotWorld.Meters(600m, 450m), reference: "later"));
+        Assert.Equal(SlotErrors.MachineChangedSinceRequest, request.CheckStillApplicable(machine, now).Error);
+
+        var fresh = Req(now.AddHours(-2), supersedes: true, reference: "c2");
+        Assert.True(fresh.Decide(SlotWorld.Audit(), approve: true, now).IsSuccess);
+        Assert.Equal(FourEyesDecision.AlreadyDecided, fresh.CanDecide(UserId.New(), now).Error);
+        Assert.True(machine.ApplyCorrectedState(fresh.NewLastReadAt, fresh.NewMeters, now).IsSuccess);
+        Assert.Equal(fresh.NewLastReadAt, machine.LastReadAt);
         Assert.Equal(SlotErrors.InvalidCorrectionState, machine.ApplyCorrectedState(now.AddYears(1), SlotMeters.Zero, now).Error);
     }
 

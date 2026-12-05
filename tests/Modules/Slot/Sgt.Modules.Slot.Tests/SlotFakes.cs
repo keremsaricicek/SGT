@@ -1,4 +1,5 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.Slot.Application.Corrections;
 using Sgt.Modules.Slot.Application.Meters;
 using Sgt.Modules.Slot.Application.Ports;
 using Sgt.Modules.Slot.Domain;
@@ -106,8 +107,8 @@ internal sealed class FakeCorrections : IStateCorrectionRepository
     public Task<StateCorrection?> FindByReference(TenantId tenantId, string reference, CancellationToken ct) =>
         Task.FromResult(Items.FirstOrDefault(c => c.TenantId == tenantId && c.Reference == reference));
 
-    public Task<IReadOnlyList<StateCorrection>> ListPending(TenantId tenantId, int take, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<StateCorrection>>(Items.Where(c => c.TenantId == tenantId && c.Decision.IsPending).Take(take).ToList());
+    public Task<IReadOnlyList<StateCorrection>> ListPending(TenantId tenantId, DateTimeOffset now, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<StateCorrection>>(Items.Where(c => c.TenantId == tenantId && c.Decision.IsPending && !c.IsExpired(now)).Take(take).ToList());
 
     public void Add(StateCorrection correction) => Items.Add(correction);
 
@@ -148,6 +149,7 @@ internal sealed class SlotWorld
     public SlotWorld()
     {
         Clock = new FixedClock { UtcNow = T0.AddDays(2) };
+        Guard = new CorrectionGuard(Ledger, Clock);
         Recorder = new MeterRecorder(Machines, Ledger, new MeterAlertRaiser(Alerts, Uow, Clock), Outbox, Uow);
     }
 
@@ -168,6 +170,8 @@ internal sealed class SlotWorld
     public FixedClock Clock { get; }
 
     public MeterRecorder Recorder { get; }
+
+    public CorrectionGuard Guard { get; }
 
     public static AuditContext Audit() => new(UserId.New(), "SLOT-1", ReasonCode.Of("METERS"), Guid.NewGuid());
 

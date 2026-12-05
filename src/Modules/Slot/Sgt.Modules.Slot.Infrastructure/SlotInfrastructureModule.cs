@@ -36,6 +36,7 @@ public static class SlotInfrastructureModule
         services.AddScoped<ISlotUnitOfWork, SlotUnitOfWork>();
         services.AddScoped<MeterAlertRaiser>();
         services.AddScoped<MeterRecorder>();
+        services.AddScoped<CorrectionGuard>();
 
         services.AddScoped<ICommandHandler<DefineMachineCommand, Guid>, DefineMachineHandler>();
         services.AddScoped<ICommandHandler<EnterReadingCommand>, EnterReadingHandler>();

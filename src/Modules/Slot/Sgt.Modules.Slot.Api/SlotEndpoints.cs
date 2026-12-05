@@ -36,7 +36,7 @@ public sealed record CloseIncidentRequest(string Resolution, string ReasonCode);
 /// <summary>Makinenin son okuma durumunu düzeltme isteği (dört göz). Reference idempotency anahtarıdır.</summary>
 public sealed record StateCorrectionRequest(
     string AssetNumber, DateTimeOffset NewLastReadAt, decimal CoinIn, decimal CoinOut, decimal Jackpot, long GamesPlayed, string Note, string Reference, string ReasonCode,
-    decimal? Drop = null);
+    decimal? Drop = null, bool SupersedesReadings = false);
 
 public sealed record DecideCorrectionRequest(bool Approve, string ReasonCode);
 
@@ -104,7 +104,7 @@ public static class SlotEndpoints
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new RequestStateCorrectionCommand(
                     request.TenantId, body.AssetNumber, body.NewLastReadAt,
-                    new SlotMeters(body.CoinIn, body.CoinOut, body.Jackpot, body.GamesPlayed, body.Drop ?? 0), body.Note, body.Reference, audit), ct))
+                    new SlotMeters(body.CoinIn, body.CoinOut, body.Jackpot, body.GamesPlayed, body.Drop ?? 0), body.Note, body.Reference, audit, body.SupersedesReadings), ct))
                 .ToHttp(id => Results.Created($"/api/v1/slot/state-corrections/{id}", new CreatedId(id)))))
             .RequirePermission("slot.inventory:request_correction")
             .ProducesCreatedCommand();

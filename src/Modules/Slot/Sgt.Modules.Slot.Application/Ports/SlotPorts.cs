@@ -72,7 +72,8 @@ public interface IStateCorrectionRepository
 
     Task<StateCorrection?> FindByReference(TenantId tenantId, string reference, CancellationToken ct);
 
-    Task<IReadOnlyList<StateCorrection>> ListPending(TenantId tenantId, int take, CancellationToken ct);
+    /// <summary>Bekleyen ve süresi dolmamış istekler.</summary>
+    Task<IReadOnlyList<StateCorrection>> ListPending(TenantId tenantId, DateTimeOffset now, int take, CancellationToken ct);
 
     void Add(StateCorrection correction);
 

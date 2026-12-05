@@ -244,30 +244,85 @@ public sealed class SlotHandlerTests
         Assert.Single(_w.Ledger.Readings);
     }
 
+    private RequestStateCorrectionHandler RequestHandler() => new(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Guard);
+
+    private DecideStateCorrectionHandler DecideHandler() => new(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Guard);
+
     [Fact]
     public async Task State_correction_needs_a_second_user_and_unblocks_the_machine()
     {
         var machine = _w.AddMachine();
         var now = _w.Clock.UtcNow;
         await _w.Record("SS-001", now.AddHours(-1), SlotWorld.Meters(500m, 400m), "good");
-        var request = new RequestStateCorrectionHandler(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Clock);
-        var decide = new DecideStateCorrectionHandler(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Clock);
         var maker = SlotWorld.Audit();
-        var command = new RequestStateCorrectionCommand(SlotWorld.Tenant, "SS-001", now.AddHours(-3), SlotWorld.Meters(300m, 200m), "hatalı okuma", "corr-1", maker);
+        var command = new RequestStateCorrectionCommand(SlotWorld.Tenant, "SS-001", now.AddHours(-3), SlotWorld.Meters(300m, 200m), "hatalı okuma", "corr-1", maker, SupersedesReadings: true);
 
-        var id = (await request.Handle(command, default)).Value;
-        Assert.Equal(id, (await request.Handle(command, default)).Value);
-        Assert.Equal(SlotErrors.DuplicateRequestMismatch, (await request.Handle(command with { NewMeters = SlotWorld.Meters(1m, 0) }, default)).Error);
-        Assert.Equal(SlotErrors.MachineNotFound, (await request.Handle(command with { AssetNumber = "NOPE" }, default)).Error);
+        var id = (await RequestHandler().Handle(command, default)).Value;
+        Assert.Equal(id, (await RequestHandler().Handle(command, default)).Value);
+        Assert.Equal(SlotErrors.DuplicateRequestMismatch, (await RequestHandler().Handle(command with { NewMeters = SlotWorld.Meters(1m, 0) }, default)).Error);
+        Assert.Equal(SlotErrors.MachineNotFound, (await RequestHandler().Handle(command with { AssetNumber = "NOPE" }, default)).Error);
 
-        Assert.Equal(FourEyesDecision.SameUser, (await decide.Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, maker), default)).Error);
-        Assert.Equal(now.AddHours(-1), (await _w.Machines.Get(SlotWorld.Tenant, machine.Id, default))!.LastReadAt);
+        Assert.Equal(FourEyesDecision.SameUser, (await DecideHandler().Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, maker), default)).Error);
+        Assert.Equal(now.AddHours(-1), machine.LastReadAt);
 
-        Assert.True((await decide.Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, SlotWorld.Audit()), default)).IsSuccess);
+        Assert.True((await DecideHandler().Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, SlotWorld.Audit()), default)).IsSuccess);
         Assert.Equal(now.AddHours(-3), machine.LastReadAt);
-        Assert.Equal(FourEyesDecision.AlreadyDecided, (await decide.Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, SlotWorld.Audit()), default)).Error);
-        Assert.Equal(SlotErrors.CorrectionNotFound, (await decide.Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, Guid.NewGuid(), true, SlotWorld.Audit()), default)).Error);
+        Assert.Equal(FourEyesDecision.AlreadyDecided, (await DecideHandler().Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, SlotWorld.Audit()), default)).Error);
+        Assert.Equal(SlotErrors.CorrectionNotFound, (await DecideHandler().Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, Guid.NewGuid(), true, SlotWorld.Audit()), default)).Error);
         Assert.Equal(["StateCorrectionRequested", "StateCorrectionApproved"], _w.Outbox.Events.OfType<SlotChangedV1>().Select(e => e.Kind).Where(k => k.StartsWith("StateCorrection", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Rolling_back_before_the_last_recorded_reading_needs_an_explicit_acknowledgement()
+    {
+        _w.AddMachine();
+        var now = _w.Clock.UtcNow;
+        await _w.Record("SS-001", now.AddHours(-1), SlotWorld.Meters(500m, 400m), "good");
+        var command = new RequestStateCorrectionCommand(SlotWorld.Tenant, "SS-001", now.AddHours(-3), SlotWorld.Meters(300m, 200m), "n", "corr-b", SlotWorld.Audit());
+
+        Assert.Equal(SlotErrors.CorrectionBeforeLastReading, (await RequestHandler().Handle(command, default)).Error);
+        Assert.True((await RequestHandler().Handle(command with { SupersedesReadings = true }, default)).IsSuccess);
+        Assert.True((await RequestHandler().Handle(command with { NewLastReadAt = now, Reference = "corr-c" }, default)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Approval_fails_with_conflict_when_the_machine_changed_after_the_request()
+    {
+        var machine = _w.AddMachine();
+        var now = _w.Clock.UtcNow;
+        await _w.Record("SS-001", now.AddHours(-2), SlotWorld.Meters(500m, 400m), "good");
+        var id = (await RequestHandler().Handle(new RequestStateCorrectionCommand(
+            SlotWorld.Tenant, "SS-001", now.AddHours(-2), SlotWorld.Meters(500m, 400m), "n", "corr-t", SlotWorld.Audit()), default)).Value;
+        var before = await new ListStateCorrectionsHandler(_w.Corrections, _w.Machines, _w.Clock).Handle(new ListStateCorrectionsQuery(SlotWorld.Tenant), default);
+        Assert.False(Assert.Single(before).IsStale);
+
+        await _w.Record("SS-001", now.AddHours(-1), SlotWorld.Meters(700m, 500m), "newer");
+
+        var view = Assert.Single(await new ListStateCorrectionsHandler(_w.Corrections, _w.Machines, _w.Clock).Handle(new ListStateCorrectionsQuery(SlotWorld.Tenant), default));
+        Assert.True(view.IsStale);
+        Assert.Equal(now.AddHours(-1), view.CurrentLastReadAt);
+        Assert.Equal(700m, view.CurrentMeters!.CoinIn);
+        Assert.Equal(now.AddHours(-2), view.ProposedLastReadAt);
+        var result = await DecideHandler().Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, SlotWorld.Audit()), default);
+        Assert.Equal(SlotErrors.MachineChangedSinceRequest, result.Error);
+        Assert.Equal(ErrorKind.Conflict, result.Error.Kind);
+        Assert.Equal(now.AddHours(-1), machine.LastReadAt);
+    }
+
+    [Fact]
+    public async Task Pending_correction_expires_after_24_hours()
+    {
+        _w.AddMachine();
+        var now = _w.Clock.UtcNow;
+        await _w.Record("SS-001", now.AddHours(-2), SlotWorld.Meters(500m, 400m), "good");
+        var id = (await RequestHandler().Handle(new RequestStateCorrectionCommand(
+            SlotWorld.Tenant, "SS-001", now.AddHours(-2), SlotWorld.Meters(500m, 400m), "n", "corr-e", SlotWorld.Audit()), default)).Value;
+
+        _w.Clock.UtcNow = now.AddHours(25);
+
+        Assert.Empty(await new ListStateCorrectionsHandler(_w.Corrections, _w.Machines, _w.Clock).Handle(new ListStateCorrectionsQuery(SlotWorld.Tenant), default));
+        Assert.Equal(SlotErrors.CorrectionExpired, (await DecideHandler().Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, true, SlotWorld.Audit()), default)).Error);
+        Assert.Equal(SlotErrors.CorrectionExpired, (await DecideHandler().Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, false, SlotWorld.Audit()), default)).Error);
     }
 
     [Fact]
@@ -276,13 +331,12 @@ public sealed class SlotHandlerTests
         var machine = _w.AddMachine();
         var now = _w.Clock.UtcNow;
         await _w.Record("SS-001", now.AddHours(-1), SlotWorld.Meters(500m, 400m), "good");
-        var request = new RequestStateCorrectionHandler(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Clock);
-        var id = (await request.Handle(new RequestStateCorrectionCommand(SlotWorld.Tenant, "SS-001", now.AddHours(-3), SlotWorld.Meters(300m, 200m), "n", "corr-2", SlotWorld.Audit()), default)).Value;
+        var id = (await RequestHandler().Handle(new RequestStateCorrectionCommand(
+            SlotWorld.Tenant, "SS-001", now.AddHours(-3), SlotWorld.Meters(300m, 200m), "n", "corr-2", SlotWorld.Audit(), SupersedesReadings: true), default)).Value;
 
-        Assert.True((await new DecideStateCorrectionHandler(_w.Machines, _w.Corrections, _w.Outbox, _w.Uow, _w.Clock)
-            .Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, false, SlotWorld.Audit()), default)).IsSuccess);
+        Assert.True((await DecideHandler().Handle(new DecideStateCorrectionCommand(SlotWorld.Tenant, id, false, SlotWorld.Audit()), default)).IsSuccess);
 
         Assert.Equal(now.AddHours(-1), machine.LastReadAt);
-        Assert.Empty(await new ListStateCorrectionsHandler(_w.Corrections).Handle(new ListStateCorrectionsQuery(SlotWorld.Tenant), default));
+        Assert.Empty(await new ListStateCorrectionsHandler(_w.Corrections, _w.Machines, _w.Clock).Handle(new ListStateCorrectionsQuery(SlotWorld.Tenant), default));
     }
 }

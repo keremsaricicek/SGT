@@ -626,6 +626,10 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("decided_terminal");
 
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
                     b.Property<long>("GamesPlayed")
                         .HasColumnType("bigint")
                         .HasColumnName("games_played");
@@ -639,6 +643,10 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("machine_id");
 
+                    b.Property<long>("MachineVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("machine_version");
+
                     b.Property<DateTimeOffset>("NewLastReadAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("new_last_read_at");
@@ -648,6 +656,34 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("note");
+
+                    b.Property<decimal?>("PrevCashDrop")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("prev_cash_drop");
+
+                    b.Property<decimal?>("PrevCoinIn")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("prev_coin_in");
+
+                    b.Property<decimal?>("PrevCoinOut")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("prev_coin_out");
+
+                    b.Property<long?>("PrevGamesPlayed")
+                        .HasColumnType("bigint")
+                        .HasColumnName("prev_games_played");
+
+                    b.Property<decimal?>("PrevJackpot")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("prev_jackpot");
+
+                    b.Property<DateTimeOffset?>("PrevLastReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("prev_last_read_at");
 
                     b.Property<string>("Reference")
                         .IsRequired()
@@ -684,6 +720,10 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("status");
+
+                    b.Property<bool>("SupersedesReadings")
+                        .HasColumnType("boolean")
+                        .HasColumnName("supersedes_readings");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")

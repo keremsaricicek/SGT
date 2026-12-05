@@ -35961,6 +35961,10 @@
               "string"
             ],
             "format": "double"
+          },
+          "supersedesReadings": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -35968,10 +35972,16 @@
         "required": [
           "correctionId",
           "machineId",
-          "newLastReadAt",
-          "newMeters",
+          "assetNumber",
+          "currentLastReadAt",
+          "currentMeters",
+          "proposedLastReadAt",
+          "proposedMeters",
+          "supersedesReadings",
+          "isStale",
           "note",
           "requestedAt",
+          "expiresAt",
           "requestedBy"
         ],
         "type": "object",
@@ -35984,17 +35994,47 @@
             "type": "string",
             "format": "uuid"
           },
-          "newLastReadAt": {
+          "assetNumber": {
+            "type": "string"
+          },
+          "currentLastReadAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "currentMeters": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SlotMeters"
+              }
+            ]
+          },
+          "proposedLastReadAt": {
             "type": "string",
             "format": "date-time"
           },
-          "newMeters": {
+          "proposedMeters": {
             "$ref": "#/components/schemas/SlotMeters"
+          },
+          "supersedesReadings": {
+            "type": "boolean"
+          },
+          "isStale": {
+            "type": "boolean"
           },
           "note": {
             "type": "string"
           },
           "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
             "type": "string",
             "format": "date-time"
           },

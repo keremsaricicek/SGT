@@ -42,6 +42,9 @@ public sealed class SlotMachine
     /// <summary>Makinenin teorik hold yüzdesi (giren paranın kasada kalması beklenen oranı), 0-100.</summary>
     public decimal TheoreticalHoldPercent { get; }
 
+    /// <summary>Eşzamanlılık sürümü (PostgreSQL xmin). Makine her değiştiğinde artar; yeni makinede 0.</summary>
+    public uint Version { get; private init; }
+
     public DateTimeOffset? LastReadAt { get; private set; }
 
     public SlotMeters? LastMeters { get; private set; }
@@ -77,11 +80,12 @@ public sealed class SlotMachine
 
     public static SlotMachine Restore(
         Guid id, TenantId tenantId, string assetNumber, string location, string brand, string model, decimal denomination, string currency,
-        decimal theoreticalHoldPercent, DateTimeOffset? lastReadAt, SlotMeters? lastMeters) =>
+        decimal theoreticalHoldPercent, DateTimeOffset? lastReadAt, SlotMeters? lastMeters, uint version = 0) =>
         new(id, tenantId, assetNumber, location, brand, model, denomination, currency, theoreticalHoldPercent)
         {
             LastReadAt = lastReadAt,
             LastMeters = lastMeters,
+            Version = version,
         };
 
     /// <summary>

@@ -11,7 +11,7 @@ internal static class SlotMapping
 {
     public static SlotMachine ToDomain(SlotMachineRow r) => SlotMachine.Restore(
         r.Id, new TenantId(r.TenantId), r.AssetNumber, r.Location, r.Brand, r.Model, r.Denomination, r.Currency, r.TheoreticalHoldPercent, r.LastReadAt,
-        r.LastReadAt is null ? null : new SlotMeters(r.LastCoinIn ?? 0, r.LastCoinOut ?? 0, r.LastJackpot ?? 0, r.LastGamesPlayed ?? 0, r.LastCashDrop ?? 0));
+        r.LastReadAt is null ? null : new SlotMeters(r.LastCoinIn ?? 0, r.LastCoinOut ?? 0, r.LastJackpot ?? 0, r.LastGamesPlayed ?? 0, r.LastCashDrop ?? 0), r.Version);
 
     public static void CopyLastState(SlotMachine m, SlotMachineRow r)
     {
@@ -94,6 +94,9 @@ internal static class SlotMapping
         {
             Id = c.Id, TenantId = c.TenantId.Value, MachineId = c.MachineId, NewLastReadAt = c.NewLastReadAt,
             CoinIn = c.NewMeters.CoinIn, CoinOut = c.NewMeters.CoinOut, Jackpot = c.NewMeters.Jackpot, GamesPlayed = c.NewMeters.GamesPlayed, CashDrop = c.NewMeters.Drop,
+            SupersedesReadings = c.SupersedesReadings, ExpiresAt = c.ExpiresAt, MachineVersion = c.Snapshot.Version,
+            PrevLastReadAt = c.Snapshot.LastReadAt, PrevCoinIn = c.Snapshot.LastMeters?.CoinIn, PrevCoinOut = c.Snapshot.LastMeters?.CoinOut,
+            PrevJackpot = c.Snapshot.LastMeters?.Jackpot, PrevGamesPlayed = c.Snapshot.LastMeters?.GamesPlayed, PrevCashDrop = c.Snapshot.LastMeters?.Drop,
             Note = c.Note, Reference = c.Reference, RequestedAt = c.RequestedAt, RequestedBy = c.RequestAudit.Actor.Value,
             RequestedTerminal = c.RequestAudit.Terminal, RequestedReasonCode = c.RequestAudit.Reason.Value, RequestedCorrelationId = c.RequestAudit.CorrelationId,
         };
@@ -112,8 +115,10 @@ internal static class SlotMapping
     }
 
     public static StateCorrection ToDomain(StateCorrectionRow r) => StateCorrection.Restore(
-        r.Id, new TenantId(r.TenantId), r.MachineId, r.NewLastReadAt, new SlotMeters(r.CoinIn, r.CoinOut, r.Jackpot, r.GamesPlayed, r.CashDrop), r.Note, r.Reference,
+        r.Id, new TenantId(r.TenantId), r.MachineId, r.NewLastReadAt, new SlotMeters(r.CoinIn, r.CoinOut, r.Jackpot, r.GamesPlayed, r.CashDrop), r.SupersedesReadings, r.Note, r.Reference,
         new AuditContext(new UserId(r.RequestedBy), r.RequestedTerminal, ReasonCode.Of(r.RequestedReasonCode), r.RequestedCorrelationId), r.RequestedAt,
+        new MachineSnapshot(
+            r.PrevLastReadAt, r.PrevLastReadAt is null ? null : new SlotMeters(r.PrevCoinIn ?? 0, r.PrevCoinOut ?? 0, r.PrevJackpot ?? 0, r.PrevGamesPlayed ?? 0, r.PrevCashDrop ?? 0), (uint)r.MachineVersion),
         FourEyesDecision.Restore(new UserId(r.RequestedBy), Enum.Parse<DecisionStatus>(r.Status), r.DecidedBy is { } by ? new UserId(by) : null, r.DecidedAt),
         r.DecidedBy is null ? null : new AuditContext(new UserId(r.DecidedBy.Value), r.DecidedTerminal!, ReasonCode.Of(r.DecidedReasonCode!), r.DecidedCorrelationId!.Value));
 
@@ -274,8 +279,8 @@ internal sealed class StateCorrectionRepository(SlotDbContext db) : IStateCorrec
         return row is null ? null : SlotMapping.ToDomain(row);
     }
 
-    public async Task<IReadOnlyList<StateCorrection>> ListPending(TenantId tenantId, int take, CancellationToken ct) =>
-        (await db.StateCorrections.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.Status == "Pending")
+    public async Task<IReadOnlyList<StateCorrection>> ListPending(TenantId tenantId, DateTimeOffset now, int take, CancellationToken ct) =>
+        (await db.StateCorrections.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.Status == "Pending" && r.ExpiresAt >= now)
             .OrderBy(r => r.RequestedAt).Take(take).ToListAsync(ct)).Select(SlotMapping.ToDomain).ToList();
 
     public void Add(StateCorrection correction)

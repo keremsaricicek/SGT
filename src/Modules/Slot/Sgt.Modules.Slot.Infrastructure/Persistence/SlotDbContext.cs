@@ -127,7 +127,7 @@ public sealed class SlotDbContext(DbContextOptions<SlotDbContext> options) : DbC
             e.Property(r => r.RequestedReasonCode).HasMaxLength(50);
             e.Property(r => r.DecidedTerminal).HasMaxLength(100);
             e.Property(r => r.DecidedReasonCode).HasMaxLength(50);
-            foreach (var p in new[] { nameof(StateCorrectionRow.CoinIn), nameof(StateCorrectionRow.CoinOut), nameof(StateCorrectionRow.Jackpot), nameof(StateCorrectionRow.CashDrop) })
+            foreach (var p in new[] { nameof(StateCorrectionRow.CoinIn), nameof(StateCorrectionRow.CoinOut), nameof(StateCorrectionRow.Jackpot), nameof(StateCorrectionRow.CashDrop), nameof(StateCorrectionRow.PrevCoinIn), nameof(StateCorrectionRow.PrevCoinOut), nameof(StateCorrectionRow.PrevJackpot), nameof(StateCorrectionRow.PrevCashDrop) })
             {
                 e.Property(p).HasPrecision(18, 2);
             }
@@ -349,6 +349,24 @@ internal sealed class StateCorrectionRow
     public long GamesPlayed { get; set; }
 
     public decimal CashDrop { get; set; }
+
+    public bool SupersedesReadings { get; set; }
+
+    public DateTimeOffset? PrevLastReadAt { get; set; }
+
+    public decimal? PrevCoinIn { get; set; }
+
+    public decimal? PrevCoinOut { get; set; }
+
+    public decimal? PrevJackpot { get; set; }
+
+    public long? PrevGamesPlayed { get; set; }
+
+    public decimal? PrevCashDrop { get; set; }
+
+    public long MachineVersion { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
 
     public string Note { get; set; } = string.Empty;
 

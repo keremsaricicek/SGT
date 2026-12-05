@@ -218,12 +218,19 @@ public sealed class SlotApiTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, old.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, next.StatusCode);
 
-        var request = await c.PostAsJsonAsync("/api/v1/slot/state-corrections", new
+        object Body(string reference, bool supersedes) => new
         {
             assetNumber = asset, newLastReadAt = good, coinIn = 100m, coinOut = 90m, jackpot = 0m, gamesPlayed = 10L, note = "ikinci okuma hatalı",
-            reference = $"{asset}-corr", reasonCode = "FIX",
-        });
+            reference, supersedesReadings = supersedes, reasonCode = "FIX",
+        };
+        var rollbackWithoutAck = await c.PostAsJsonAsync("/api/v1/slot/state-corrections", Body($"{asset}-corr0", false));
+        Assert.Equal(HttpStatusCode.Conflict, rollbackWithoutAck.StatusCode);
+        var request = await c.PostAsJsonAsync("/api/v1/slot/state-corrections", Body($"{asset}-corr", true));
         var correctionId = (await request.Content.ReadFromJsonAsync<IdResponse>())!.Id;
+        var pending = (await c.GetFromJsonAsync<List<CorrectionResponse>>("/api/v1/slot/state-corrections"))!.Single(x => x.CorrectionId == correctionId);
+        Assert.False(pending.IsStale);
+        Assert.Equal(asset, pending.AssetNumber);
+        Assert.NotNull(pending.CurrentLastReadAt);
         var self = await c.PostAsJsonAsync($"/api/v1/slot/state-corrections/{correctionId}/decide", new { approve = true, reasonCode = "FIX" });
         Assert.Equal(HttpStatusCode.Created, request.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, self.StatusCode);
@@ -242,7 +249,7 @@ public sealed class SlotApiTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(good.UtcDateTime, summary.Machine.LastReadAt!.Value.UtcDateTime, TimeSpan.FromMilliseconds(1));
     }
 
-    private sealed record CorrectionResponse(Guid CorrectionId);
+    private sealed record CorrectionResponse(Guid CorrectionId, string AssetNumber, DateTimeOffset? CurrentLastReadAt, bool IsStale);
 
     private sealed record MachineSummaryResponse(DateTimeOffset? LastReadAt);
 
