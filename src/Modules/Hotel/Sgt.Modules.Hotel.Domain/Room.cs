@@ -70,5 +70,17 @@ public sealed class Room
     public static Room Restore(Guid id, TenantId tenantId, string number, int floor, Guid roomTypeId, HousekeepingStatus status, UserId? statusBy) =>
         new(id, tenantId, number, floor, roomTypeId, status, statusBy);
 
+    /// <summary>Çıkış sonrası oda kirlenir (Spec 042 KK7). OutOfOrder değişmez.</summary>
+    public void MarkDirty(AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (Status is HousekeepingStatus.Clean or HousekeepingStatus.Inspected)
+        {
+            Status = HousekeepingStatus.Dirty;
+            StatusBy = audit.Actor;
+            _pending.Add(HotelChange.Of("RoomDirty", $"{Number} çıkış sonrası", audit, at));
+        }
+    }
+
     public void ClearPendingChanges() => _pending.Clear();
 }

@@ -104,6 +104,282 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", "hotel");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioEntryRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("direction");
+
+                    b.Property<Guid>("FolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folio_id");
+
+                    b.Property<bool>("IsDeposit")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deposit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateOnly?>("NightDate")
+                        .HasColumnType("date")
+                        .HasColumnName("night_date");
+
+                    b.Property<decimal?>("OriginalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("original_amount");
+
+                    b.Property<string>("OriginalCurrency")
+                        .HasColumnType("char(3)")
+                        .HasColumnName("original_currency");
+
+                    b.Property<Guid?>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<decimal?>("Rate")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasColumnName("rate");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<Guid?>("ReversesEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reverses_entry_id");
+
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<decimal>("TaxRatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate_percent");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_folio_entries");
+
+                    b.HasIndex("TenantId", "PlayerId")
+                        .HasDatabaseName("ix_folio_entries_tenant_id_player_id")
+                        .HasFilter("player_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ReversesEntryId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_folio_entries_one_reversal")
+                        .HasFilter("reverses_entry_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SourceId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_folio_entries_source_once")
+                        .HasFilter("source_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "FolioId", "At")
+                        .HasDatabaseName("ix_folio_entries_tenant_id_folio_id_at");
+
+                    b.HasIndex("TenantId", "FolioId", "NightDate")
+                        .IsUnique()
+                        .HasDatabaseName("ux_folio_entries_night_once")
+                        .HasFilter("night_date IS NOT NULL");
+
+                    b.ToTable("folio_entries", "hotel");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioReversalRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entry_id");
+
+                    b.Property<Guid>("FolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folio_id");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("RequestCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_correlation_id");
+
+                    b.Property<string>("RequestReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("request_reason_code");
+
+                    b.Property<string>("RequestTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("request_terminal");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_folio_reversals");
+
+                    b.HasIndex("TenantId", "FolioId")
+                        .HasDatabaseName("ix_folio_reversals_tenant_id_folio_id");
+
+                    b.ToTable("folio_reversals", "hotel");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by");
+
+                    b.Property<decimal>("CreditTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("credit_total");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("DebitTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("debit_total");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("OpenedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opened_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Touch")
+                        .HasColumnType("integer")
+                        .HasColumnName("touch");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_folios");
+
+                    b.ToTable("folios", "hotel");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.GuestRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -450,6 +726,112 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.ToTable("room_types", "hotel");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.TaxRateProposalRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<Guid>("ProposeCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("propose_correlation_id");
+
+                    b.Property<string>("ProposeReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("propose_reason_code");
+
+                    b.Property<string>("ProposeTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("propose_terminal");
+
+                    b.Property<DateTimeOffset>("ProposedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proposed_at");
+
+                    b.Property<Guid>("ProposedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposed_by");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("rate_percent");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_tax_rate_proposals");
+
+                    b.HasIndex("TenantId", "DecidedAt")
+                        .HasDatabaseName("ix_tax_rate_proposals_tenant_id_decided_at");
+
+                    b.ToTable("tax_rate_proposals", "hotel");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioEntryRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioRow", null)
+                        .WithMany("Entries")
+                        .HasForeignKey("TenantId", "FolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_folio_entries_folios_tenant_id_folio_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioReversalRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioRow", null)
+                        .WithMany("Reversals")
+                        .HasForeignKey("TenantId", "FolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_folio_reversals_folios_tenant_id_folio_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationRow", null)
+                        .WithOne()
+                        .HasForeignKey("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioRow", "TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_folios_reservations_tenant_id_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationRow", b =>
                 {
                     b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.GuestRow", null)
@@ -480,6 +862,13 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_rooms_room_types_tenant_id_room_type_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioRow", b =>
+                {
+                    b.Navigation("Entries");
+
+                    b.Navigation("Reversals");
                 });
 #pragma warning restore 612, 618
         }

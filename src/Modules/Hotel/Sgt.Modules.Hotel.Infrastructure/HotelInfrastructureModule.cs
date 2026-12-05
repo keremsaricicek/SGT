@@ -2,9 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.Hotel.Application.Folios;
 using Sgt.Modules.Hotel.Application.Guests;
 using Sgt.Modules.Hotel.Application.Ports;
 using Sgt.Modules.Hotel.Application.Reservations;
+using Sgt.Modules.Hotel.Application.Settings;
 using Sgt.Modules.Hotel.Application.Setup;
 using Sgt.Modules.Hotel.Contracts;
 using Sgt.Modules.Hotel.Infrastructure.Persistence;
@@ -23,6 +25,9 @@ public static class HotelInfrastructureModule
         services.AddOutbox<HotelDbContext>("Hotel");
         services.AddIntegrationEventType<HotelChangedV1>();
         services.AddIntegrationEventType<HotelReservationChangedV1>();
+        services.AddIntegrationEventType<HotelFolioChangedV1>();
+        services.AddIntegrationEventType<HotelPaymentReceivedV1>();
+        services.AddIntegrationEventType<HotelPaymentRefundedV1>();
 
         services.AddScoped<TrackedHotel>();
         services.AddScoped<IRoomTypeRepository, RoomTypeRepository>();
@@ -31,6 +36,11 @@ public static class HotelInfrastructureModule
         services.AddScoped<IReservationRepository, ReservationRepository>();
         services.AddScoped<IHotelUnitOfWork, HotelUnitOfWork>();
         services.AddScoped<AvailabilityGuard>();
+        services.AddScoped<IFolioRepository, FolioRepository>();
+        services.AddScoped<ITaxSettingsRepository, TaxSettingsRepository>();
+        services.AddScoped<IRoomCompGuard, NoRoomCompGuard>();
+        services.AddScoped<FolioAccess>();
+        services.AddScoped<CurrencyConverter>();
 
         services.AddScoped<ICommandHandler<DefineRoomTypeCommand, Guid>, DefineRoomTypeHandler>();
         services.AddScoped<IQueryHandler<ListRoomTypesQuery, IReadOnlyList<RoomTypeView>>, ListRoomTypesHandler>();
@@ -50,6 +60,17 @@ public static class HotelInfrastructureModule
         services.AddScoped<IQueryHandler<GetReservationQuery, ReservationView?>, GetReservationHandler>();
         services.AddScoped<IQueryHandler<ListReservationsQuery, Result<ReservationPage>>, ListReservationsHandler>();
         services.AddScoped<IQueryHandler<AvailabilityQuery, Result<AvailabilityView>>, AvailabilityHandler>();
+
+        services.AddScoped<ICommandHandler<PostChargeCommand, Guid>, PostChargeHandler>();
+        services.AddScoped<ICommandHandler<PostNightsCommand, int>, PostNightsHandler>();
+        services.AddScoped<ICommandHandler<TakePaymentCommand, PaymentResult>, TakePaymentHandler>();
+        services.AddScoped<ICommandHandler<RequestReversalCommand, Guid>, RequestReversalHandler>();
+        services.AddScoped<ICommandHandler<DecideReversalCommand>, DecideReversalHandler>();
+        services.AddScoped<ICommandHandler<CheckOutCommand>, CheckOutHandler>();
+        services.AddScoped<IQueryHandler<GetFolioQuery, FolioView?>, GetFolioHandler>();
+        services.AddScoped<ICommandHandler<ProposeTaxRateCommand, Guid>, ProposeTaxRateHandler>();
+        services.AddScoped<ICommandHandler<DecideTaxRateCommand>, DecideTaxRateHandler>();
+        services.AddScoped<IQueryHandler<GetTaxSettingsQuery, TaxSettingsView>, GetTaxSettingsHandler>();
         return services;
     }
 

@@ -105,3 +105,46 @@ internal sealed class FakeReservations : IReservationRepository
             .Where(r => page.Status is null || r.Status == page.Status)
             .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(page.Take + 1).ToList());
 }
+
+internal sealed class FakeFolios : IFolioRepository
+{
+    public Dictionary<Guid, Folio> Items { get; } = [];
+
+    public Task<Folio?> Get(TenantId tenantId, Guid folioId, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(folioId));
+
+    public void Add(Folio folio) => Items[folio.Id] = folio;
+
+    public Task<Guid?> FolioOfSource(TenantId tenantId, Guid sourceId, CancellationToken ct) =>
+        Task.FromResult(Items.Values.FirstOrDefault(f => f.FindBySource(sourceId) is not null)?.Id);
+
+    public Task<Folio?> OpenFolioOfRoom(TenantId tenantId, string roomNumber, CancellationToken ct) => Task.FromResult<Folio?>(null);
+}
+
+internal sealed class FakeTax : ITaxSettingsRepository
+{
+    public Dictionary<Guid, TaxRateProposal> Items { get; } = [];
+
+    public Task<decimal> CurrentDefault(TenantId tenantId, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Where(p => p.Decision.Status == DecisionStatus.Approved).OrderByDescending(p => p.Decision.DecidedAt).Select(p => p.RatePercent).FirstOrDefault());
+
+    public Task<TaxRateProposal?> GetProposal(TenantId tenantId, Guid proposalId, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(proposalId));
+
+    public void Add(TaxRateProposal proposal) => Items[proposal.Id] = proposal;
+
+    public Task<IReadOnlyList<TaxRateProposal>> ListProposals(TenantId tenantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<TaxRateProposal>>(Items.Values.ToList());
+}
+
+internal sealed class FakeRates : Sgt.Modules.Configuration.Contracts.IExchangeRateQuery
+{
+    public Dictionary<string, (decimal Buy, decimal Sell)> Rates { get; } = [];
+
+    public Task<Sgt.Modules.Configuration.Contracts.ExchangeRateDto?> RateAt(TenantId tenantId, string currency, DateTimeOffset at, CancellationToken ct) =>
+        Task.FromResult(Rates.TryGetValue(currency, out var r) ? new Sgt.Modules.Configuration.Contracts.ExchangeRateDto(currency, r.Buy, r.Sell, at) : null);
+}
+
+internal sealed class FakeCompGuard : IRoomCompGuard
+{
+    public Result Outcome { get; set; } = HotelErrors.CompInsufficient;
+
+    public Task<Result> Check(TenantId tenantId, Guid playerId, Money amount, CancellationToken ct) => Task.FromResult(Outcome);
+}

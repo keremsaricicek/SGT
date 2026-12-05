@@ -42,3 +42,68 @@ public sealed record HotelReservationChangedV1(
 {
     public string Summary => $"Rezervasyon {ReservationId}: {Change} {Detail}".TrimEnd();
 }
+
+/// <summary>
+/// Folio adımı (Spec 042). Change: Opened, ChargePosted, DepositTaken, PaymentTaken, ChargeReversed, PaymentReversed, ReversalRequested, ReversalApproved, ReversalRejected, Closed.
+/// Tutarlar folio para biriminde; Amount/TaxAmount satır yoksa 0. Muhasebe tüketicisi için gelir/vergi bilgisi taşır.
+/// </summary>
+public sealed record HotelFolioChangedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid FolioId,
+    string Change,
+    Guid? EntryId,
+    string? EntryKind,
+    string Currency,
+    decimal Amount,
+    decimal TaxAmount,
+    Guid? PlayerId,
+    string Detail) : IAuditableEvent
+{
+    public string Summary => $"Folio {FolioId}: {Change} {Detail}".TrimEnd();
+}
+
+/// <summary>
+/// Folio'da ödeme alındı (Spec 042 KK9). Method: Cash, Card, BankTransfer (Comp için üretilmez). Finance/muhasebe tüketebilir; vardiya bilgisi taşımaz.
+/// Currency/Amount ödemenin alındığı birimdir; FolioAmount folio birimindeki karşılığı, Rate kullanılan çapraz kurdur.
+/// </summary>
+public sealed record HotelPaymentReceivedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid FolioId,
+    Guid PaymentId,
+    string Method,
+    string Currency,
+    decimal Amount,
+    bool IsDeposit,
+    string FolioCurrency,
+    decimal FolioAmount,
+    decimal Rate) : IAuditableEvent
+{
+    public string Summary => $"Otel ödemesi {FolioId}: {Method} {Amount} {Currency}";
+}
+
+/// <summary>Alınmış ödeme dört gözlü ters kayıtla iade edildi (Spec 042 KK5). Alanlar HotelPaymentReceivedV1 ile aynı anlamdadır.</summary>
+public sealed record HotelPaymentRefundedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid FolioId,
+    Guid PaymentId,
+    Guid ReversalId,
+    string Method,
+    string Currency,
+    decimal Amount,
+    string FolioCurrency,
+    decimal FolioAmount) : IAuditableEvent
+{
+    public string Summary => $"Otel ödeme iadesi {FolioId}: {Method} {Amount} {Currency}";
+}
