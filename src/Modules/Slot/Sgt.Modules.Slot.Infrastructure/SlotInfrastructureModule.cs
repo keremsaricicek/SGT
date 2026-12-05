@@ -1,0 +1,59 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Sgt.BuildingBlocks;
+using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.GamingFloor.Contracts;
+using Sgt.Modules.Slot.Application.Alerts;
+using Sgt.Modules.Slot.Application.Incidents;
+using Sgt.Modules.Slot.Application.Machines;
+using Sgt.Modules.Slot.Application.Meters;
+using Sgt.Modules.Slot.Application.Performance;
+using Sgt.Modules.Slot.Application.Ports;
+using Sgt.Modules.Slot.Contracts;
+using Sgt.Modules.Slot.Infrastructure.Persistence;
+
+namespace Sgt.Modules.Slot.Infrastructure;
+
+public static class SlotInfrastructureModule
+{
+    public static IServiceCollection AddSlotModule(this IServiceCollection services, string connectionString)
+    {
+        services.AddDbContext<SlotDbContext>(o => o
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", SlotDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddOutbox<SlotDbContext>("Slot");
+        services.AddIntegrationEventType<SlotChangedV1>();
+        services.AddIntegrationEventType<SlotMetersReportedV1>();
+
+        services.AddScoped<ISlotMachineRepository, SlotMachineRepository>();
+        services.AddScoped<IMeterLedger, MeterLedger>();
+        services.AddScoped<IIncidentRepository, IncidentRepository>();
+        services.AddScoped<IAlertRepository, AlertRepository>();
+        services.AddScoped<ISlotOutbox, SlotOutbox>();
+        services.AddScoped<ISlotUnitOfWork, SlotUnitOfWork>();
+        services.AddScoped<MeterAlertRaiser>();
+        services.AddScoped<MeterRecorder>();
+
+        services.AddScoped<ICommandHandler<DefineMachineCommand, Guid>, DefineMachineHandler>();
+        services.AddScoped<ICommandHandler<EnterReadingCommand>, EnterReadingHandler>();
+        services.AddScoped<ICommandHandler<IngestDeviceReadingCommand>, IngestDeviceReadingHandler>();
+        services.AddScoped<ICommandHandler<ImportReadingsCommand, ImportReport>, ImportReadingsHandler>();
+        services.AddScoped<ICommandHandler<RecordAdjustmentCommand>, RecordAdjustmentHandler>();
+        services.AddScoped<ICommandHandler<OpenIncidentCommand, Guid>, OpenIncidentHandler>();
+        services.AddScoped<ICommandHandler<CloseIncidentCommand>, CloseIncidentHandler>();
+        services.AddScoped<ICommandHandler<AcknowledgeAlertCommand>, AcknowledgeAlertHandler>();
+        services.AddScoped<IQueryHandler<ListMachinesQuery, IReadOnlyList<MachineSummary>>, ListMachinesHandler>();
+        services.AddScoped<IQueryHandler<GetMachineQuery, MachineDetail?>, GetMachineHandler>();
+        services.AddScoped<IQueryHandler<GetPerformanceQuery, Result<PerformanceReport>>, GetPerformanceHandler>();
+        services.AddScoped<IQueryHandler<ListIncidentsQuery, IReadOnlyList<IncidentView>>, ListIncidentsHandler>();
+        services.AddScoped<IQueryHandler<ListAlertsQuery, IReadOnlyList<AlertView>>, ListAlertsHandler>();
+        return services;
+    }
+
+    public static Task MigrateSlotDatabase(this IServiceProvider services, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return services.GetRequiredService<SlotDbContext>().Database.MigrateAsync(ct);
+    }
+}

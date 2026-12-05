@@ -101,6 +101,13 @@
     <Project Path="src/Modules/Reporting/Sgt.Modules.Reporting.Domain/Sgt.Modules.Reporting.Domain.csproj" />
     <Project Path="src/Modules/Reporting/Sgt.Modules.Reporting.Infrastructure/Sgt.Modules.Reporting.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Slot/">
+    <Project Path="src/Modules/Slot/Sgt.Modules.Slot.Api/Sgt.Modules.Slot.Api.csproj" />
+    <Project Path="src/Modules/Slot/Sgt.Modules.Slot.Application/Sgt.Modules.Slot.Application.csproj" />
+    <Project Path="src/Modules/Slot/Sgt.Modules.Slot.Contracts/Sgt.Modules.Slot.Contracts.csproj" />
+    <Project Path="src/Modules/Slot/Sgt.Modules.Slot.Domain/Sgt.Modules.Slot.Domain.csproj" />
+    <Project Path="src/Modules/Slot/Sgt.Modules.Slot.Infrastructure/Sgt.Modules.Slot.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/Api/">
     <Project Path="tests/Api/Sgt.Api.Tests/Sgt.Api.Tests.csproj" />
@@ -155,5 +162,8 @@
   </Folder>
   <Folder Name="/tests/Modules/Reporting/">
     <Project Path="tests/Modules/Reporting/Sgt.Modules.Reporting.Tests/Sgt.Modules.Reporting.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Modules/Slot/">
+    <Project Path="tests/Modules/Slot/Sgt.Modules.Slot.Tests/Sgt.Modules.Slot.Tests.csproj" />
   </Folder>
 </Solution>

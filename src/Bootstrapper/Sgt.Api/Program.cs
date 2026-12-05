@@ -10,6 +10,8 @@ using Sgt.Modules.Accounting.Api;
 using Sgt.Modules.Accounting.Infrastructure;
 using Sgt.Modules.Hotel.Api;
 using Sgt.Modules.Hotel.Infrastructure;
+using Sgt.Modules.Slot.Api;
+using Sgt.Modules.Slot.Infrastructure;
 using Sgt.Modules.HumanResources.Api;
 using Sgt.Modules.HumanResources.Infrastructure;
 using Sgt.Modules.Assistant.Api;
@@ -116,6 +118,7 @@ builder.Services.AddHumanResourcesModule(
     simulatedCardReader: builder.Configuration.GetValue<bool>("HumanResources:SimulatedCardReader"),
     reportMinGroupSize: builder.Configuration.GetValue<int?>("HumanResources:Report:MinGroupSize"));
 builder.Services.AddHotelModule(connectionString);
+builder.Services.AddSlotModule(connectionString);
 
 // Kişisel veri anahtarları secret manager'dan gelir (ADR-0005).
 builder.Services.AddSingleton<IPersonalDataProtector>(_ => AesGcmPersonalDataProtector.FromBase64(
@@ -147,6 +150,7 @@ app.MapAssistantEndpoints();
 app.MapAccountingEndpoints();
 app.MapHumanResourcesEndpoints();
 app.MapHotelEndpoints();
+app.MapSlotEndpoints();
 app.MapOutboxAdminEndpoints();
 
 // "--migrate": yalnızca veritabanı şemasını günceller ve çıkar; üretimde dağıtım adımıdır (ADR-0007).
@@ -167,6 +171,7 @@ if (migrateOnly || demoOptions is not null || app.Environment.IsDevelopment())
     await scope.ServiceProvider.MigrateAccountingDatabase(default);
     await scope.ServiceProvider.MigrateHumanResourcesDatabase(default);
     await scope.ServiceProvider.MigrateHotelDatabase(default);
+    await scope.ServiceProvider.MigrateSlotDatabase(default);
 
     if (migrateOnly)
     {
@@ -182,7 +187,8 @@ if (migrateOnly || demoOptions is not null || app.Environment.IsDevelopment())
     var seed = app.Configuration.GetSection("DevelopmentSeed");
     if (Guid.TryParse(seed["TenantId"], out var tenant) && Guid.TryParse(seed["SuperAdminUserId"], out var admin))
     {
-        await IdentityDevelopmentSeed.Run(scope.ServiceProvider, new TenantId(tenant), new UserId(admin), [Product.SPlus, Product.SVista], default);
+        await IdentityDevelopmentSeed.Run(scope.ServiceProvider, new TenantId(tenant), new UserId(admin), [Product.SPlus, Product.SVista, Product.SSlot], default);
+        await SlotDevelopmentSeed.Run(scope.ServiceProvider, new TenantId(tenant), new UserId(admin), default);
     }
 }
 
