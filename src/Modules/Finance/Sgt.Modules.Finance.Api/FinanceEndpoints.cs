@@ -50,6 +50,12 @@ public static class FinanceEndpoints
             .ProducesQueryProblems()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        api.MapGet("/", async (string? status, DateTimeOffset? beforeAt, Guid? beforeId, int? take, IRequestContext request, IQueryHandler<ListShiftsQuery, Result<ShiftListPage>> handler, CancellationToken ct) =>
+            (await handler.Handle(new ListShiftsQuery(request.TenantId, status, beforeAt, beforeId, take ?? 50), ct)).ToHttp(Results.Ok))
+            .RequirePermission("cage.shift:view")
+            .Produces<ShiftListPage>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
         api.MapGet("/mine", async (IRequestContext request, IQueryHandler<GetMyOpenShiftQuery, Guid?> handler, CancellationToken ct) =>
             await handler.Handle(new GetMyOpenShiftQuery(request.TenantId, request.UserId), ct) is { } id ? Results.Ok(new CreatedId(id)) : Results.NoContent())
             .RequirePermission("cage.shift:view")

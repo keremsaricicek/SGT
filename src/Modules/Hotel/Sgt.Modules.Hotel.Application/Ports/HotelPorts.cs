@@ -45,7 +45,7 @@ public interface IGuestRepository
     Task<Guest?> FindByPlayer(TenantId tenantId, Guid playerId, CancellationToken ct);
 }
 
-public sealed record ReservationPageRequest(ReservationStatus? Status, Guid? RoomTypeId, DateOnly? ArrivalFrom, DateOnly? ArrivalTo, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);
+public sealed record ReservationPageRequest(ReservationStatus? Status, Guid? RoomTypeId, DateOnly? ArrivalFrom, DateOnly? ArrivalTo, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take, Guid? PlayerId = null);
 
 public interface IReservationRepository
 {

@@ -54,6 +54,8 @@ public static class FinanceInfrastructureModule
         services.AddScoped<ExchangeBaseToForeignHandler>();
         services.AddScoped<IQueryHandler<GetShiftSummaryQuery, ShiftSummary?>, GetShiftSummaryHandler>();
         services.AddScoped<IQueryHandler<GetMyOpenShiftQuery, Guid?>, GetMyOpenShiftHandler>();
+        services.AddScoped<IShiftListQuery, ShiftListQuery>();
+        services.AddScoped<IQueryHandler<ListShiftsQuery, Result<ShiftListPage>>, ListShiftsHandler>();
 
         services.AddScoped<IVaultRepository, VaultRepository>();
         services.AddScoped<IVaultPolicyProvider, StoredVaultPolicyProvider>();

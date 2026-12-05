@@ -109,6 +109,7 @@ internal sealed class FakeReservations : IReservationRepository
     public Task<IReadOnlyList<Reservation>> List(TenantId tenantId, ReservationPageRequest page, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Reservation>>(Items.Values
             .Where(r => page.Status is null || r.Status == page.Status)
+            .Where(r => page.PlayerId is null || r.PlayerId == page.PlayerId)
             .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(page.Take + 1).ToList());
 }
 

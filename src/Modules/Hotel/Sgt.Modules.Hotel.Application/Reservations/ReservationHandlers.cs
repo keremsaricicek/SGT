@@ -267,7 +267,7 @@ public sealed class GetReservationHandler(IReservationRepository reservations) :
     }
 }
 
-public sealed record ListReservationsQuery(TenantId TenantId, string? Status, Guid? RoomTypeId, DateOnly? ArrivalFrom, DateOnly? ArrivalTo, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);
+public sealed record ListReservationsQuery(TenantId TenantId, string? Status, Guid? RoomTypeId, DateOnly? ArrivalFrom, DateOnly? ArrivalTo, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take, Guid? PlayerId = null);
 
 /// <summary>NextBeforeAt/NextBeforeId: sonraki sayfa için imleç; son sayfada null.</summary>
 public sealed record ReservationPage(IReadOnlyList<ReservationView> Items, DateTimeOffset? NextBeforeAt, Guid? NextBeforeId);
@@ -288,7 +288,7 @@ public sealed class ListReservationsHandler(IReservationRepository reservations)
 
         var take = Math.Clamp(query.Take, 1, MaxTake);
         ReservationStatus? status = Enum.TryParse<ReservationStatus>(query.Status, true, out var s) ? s : null;
-        var rows = await reservations.List(query.TenantId, new ReservationPageRequest(status, query.RoomTypeId, query.ArrivalFrom, query.ArrivalTo, query.BeforeAt, query.BeforeId, take), ct);
+        var rows = await reservations.List(query.TenantId, new ReservationPageRequest(status, query.RoomTypeId, query.ArrivalFrom, query.ArrivalTo, query.BeforeAt, query.BeforeId, take, query.PlayerId), ct);
         var page = rows.Take(take).ToList();
         var more = rows.Count > take;
         return new ReservationPage(page.Select(ReservationViews.Of).ToList(), more ? page[^1].CreatedAt : null, more ? page[^1].Id : null);

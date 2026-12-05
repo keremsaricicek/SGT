@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.Finance.Application.Cage;
 using Sgt.Modules.Finance.Application.Ports;
 using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.Finance.Domain;
@@ -149,6 +150,26 @@ internal sealed class ShiftRepository(FinanceDbContext db, TrackedShifts tracked
             .Select(s => (Guid?)s.Id).SingleOrDefaultAsync(ct);
 
     public void Add(CashierShift shift) => tracked.Items[shift] = null;
+}
+
+internal sealed class ShiftListQuery(FinanceDbContext db) : IShiftListQuery
+{
+    public async Task<IReadOnlyList<ShiftListItem>> List(TenantId tenantId, bool? open, DateTimeOffset? beforeAt, Guid? beforeId, int take, CancellationToken ct)
+    {
+        var query = db.Shifts.AsNoTracking().Where(s => s.TenantId == tenantId.Value);
+        if (open is { } isOpen)
+        {
+            query = isOpen ? query.Where(s => s.ClosedAt == null) : query.Where(s => s.ClosedAt != null);
+        }
+
+        if (beforeAt is { } at && beforeId is { } id)
+        {
+            query = query.Where(s => s.OpenedAt < at || (s.OpenedAt == at && s.Id.CompareTo(id) < 0));
+        }
+
+        return await query.OrderByDescending(s => s.OpenedAt).ThenByDescending(s => s.Id).Take(take)
+            .Select(s => new ShiftListItem(s.Id, s.CashierId, s.Terminal, s.OpenedAt, s.ClosedAt)).ToListAsync(ct);
+    }
 }
 
 internal sealed class CageAdjustmentRepository(FinanceDbContext db, TrackedShifts tracked) : ICageAdjustmentRepository

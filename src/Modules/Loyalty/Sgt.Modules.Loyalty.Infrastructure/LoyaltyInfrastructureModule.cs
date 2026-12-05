@@ -37,6 +37,9 @@ public static class LoyaltyInfrastructureModule
         services.AddScoped<DirectCompRepository>();
         services.AddScoped<IDirectCompRepository>(p => p.GetRequiredService<DirectCompRepository>());
         services.AddScoped<IAdjustmentReader, AdjustmentReader>();
+        services.AddScoped<IProposalReader, ProposalReader>();
+        services.AddScoped<IQueryHandler<ListRuleProposalsQuery, Result<RuleProposalPage>>, ListRuleProposalsHandler>();
+        services.AddScoped<IQueryHandler<ListCompPolicyProposalsQuery, Result<CompPolicyProposalPage>>, ListCompPolicyProposalsHandler>();
         services.AddScoped<IQueryHandler<ListPointsAdjustmentsQuery, Result<PointsAdjustmentPage>>, ListPointsAdjustmentsHandler>();
         services.AddScoped<IDirectCompReader>(p => p.GetRequiredService<DirectCompRepository>());
         services.AddScoped<ICompPolicyStore, CompPolicyStore>();

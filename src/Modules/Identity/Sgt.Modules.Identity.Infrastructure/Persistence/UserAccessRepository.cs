@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sgt.BuildingBlocks;
+using Sgt.Modules.Identity.Application.Panel;
 using Sgt.Modules.Identity.Application.Ports;
 using Sgt.Modules.Identity.Domain;
 
@@ -36,4 +37,32 @@ internal sealed class UserAccessRepository(IdentityDbContext db, TrackedAggregat
         db.Users.CountAsync(u => u.TenantId == tenantId.Value && u.IsSuperAdmin && u.IsActive, ct);
 
     public void Add(UserAccess userAccess) => tracked.Users.Add(userAccess);
+}
+
+internal sealed class UserLookup(IdentityDbContext db) : IUserLookup
+{
+    public async Task<IReadOnlyList<UserLookupItem>> Search(TenantId tenantId, string term, UserLookupCursor? after, bool activeOnly, int take, CancellationToken ct)
+    {
+        var query = db.Users.AsNoTracking().Where(u => u.TenantId == tenantId.Value);
+        if (activeOnly)
+        {
+            query = query.Where(u => u.IsActive);
+        }
+
+        if (term.Length > 0)
+        {
+            var pattern = Escape(term) + "%";
+            query = query.Where(u => EF.Functions.ILike(u.DisplayName, pattern, "\\") || EF.Functions.ILike(u.EmployeeCode, pattern, "\\"));
+        }
+
+        if (after is { } c)
+        {
+            query = query.Where(u => u.DisplayName.CompareTo(c.Name) > 0 || (u.DisplayName == c.Name && u.UserId.CompareTo(c.Id) > 0));
+        }
+
+        return await query.OrderBy(u => u.DisplayName).ThenBy(u => u.UserId).Take(take)
+            .Select(u => new UserLookupItem(u.UserId, u.DisplayName, u.EmployeeCode, u.IsActive)).ToListAsync(ct);
+    }
+
+    private static string Escape(string term) => term.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 }

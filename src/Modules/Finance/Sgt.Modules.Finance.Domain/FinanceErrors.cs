@@ -4,6 +4,7 @@ namespace Sgt.Modules.Finance.Domain;
 
 public static class FinanceErrors
 {
+    public static readonly Error InvalidShiftStatus = new("Finance.InvalidShiftStatus", "Vardiya durumu open, closed veya all olmalıdır.");
     public static readonly Error InvalidAmount = new("Finance.InvalidAmount", "Tutar sıfırdan büyük ve en çok 2 ondalıklı olmalıdır.");
     public static readonly Error InvalidOpeningAmount = new("Finance.InvalidOpeningAmount", "Açılış tutarı negatif olamaz ve en çok 2 ondalıklı olmalıdır.");
     public static readonly Error UnsupportedCurrency = new("Finance.UnsupportedCurrency", "Desteklenen para birimleri: TRY, EUR, GBP, USD.");

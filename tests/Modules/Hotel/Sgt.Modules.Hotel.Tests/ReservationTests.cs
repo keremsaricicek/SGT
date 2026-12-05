@@ -226,6 +226,20 @@ public sealed class ReservationTests
     }
 
     [Fact]
+    public async Task List_Filters_By_Player()
+    {
+        var type = await Type();
+        var player = Guid.NewGuid();
+        var mine = Reservation.Request(Guid.NewGuid(), T.Tenant, _types.Items[type], T.Today, T.Today.AddDays(1), 1, ReservationSource.CasinoHost, null, player, T.Today, T.Audit(UserId.New()), T.Now);
+        _reservations.Add(mine.Value);
+        await Room(type, "101");
+        Assert.True((await Reserve(type, 5, 1)).IsSuccess);
+
+        var page = (await new ListReservationsHandler(_reservations).Handle(new ListReservationsQuery(T.Tenant, null, null, null, null, null, null, 10, player), default)).Value;
+        Assert.Equal(mine.Value.Id, Assert.Single(page.Items).Id);
+    }
+
+    [Fact]
     public async Task Casino_Request_Needs_Different_Approver_And_Rechecks_Availability()
     {
         var type = await Type();

@@ -238,6 +238,12 @@ internal sealed class ReservationRepository(HotelDbContext db, TrackedHotel trac
             query = query.Where(r => r.Arrival <= to);
         }
 
+        if (page.PlayerId is { } player)
+        {
+            var linkedGuests = db.Guests.AsNoTracking().Where(g => g.TenantId == tenantId.Value && g.PlayerId == player).Select(g => (Guid?)g.Id);
+            query = query.Where(r => r.PlayerId == player || (r.GuestId != null && linkedGuests.Contains(r.GuestId)));
+        }
+
         if (page.BeforeAt is { } at && page.BeforeId is { } id)
         {
             query = query.Where(r => r.CreatedAt < at || (r.CreatedAt == at && r.Id.CompareTo(id) < 0));

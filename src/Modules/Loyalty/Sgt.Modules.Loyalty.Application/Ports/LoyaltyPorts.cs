@@ -1,4 +1,5 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.Loyalty.Application.Rules;
 using Sgt.Modules.Loyalty.Domain;
 
 namespace Sgt.Modules.Loyalty.Application.Ports;
@@ -25,6 +26,16 @@ public sealed record AdjustmentPageRequest(DecisionStatus? Status, DateTimeOffse
 
 public sealed record AdjustmentRow(
     Guid Id, Guid PlayerId, long Points, string Text, string Status, DateTimeOffset RequestedAt, Guid RequestedBy, Guid? DecidedBy, DateTimeOffset? DecidedAt);
+
+public sealed record ProposalPageRequest(DecisionStatus? Status, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);
+
+/// <summary>Kural ve comp politikası önerileri (salt okunur); en yeniden eskiye imleçli, filtre SQL'de, Take+1 satır döner.</summary>
+public interface IProposalReader
+{
+    Task<IReadOnlyList<RuleProposalView>> ListRules(TenantId tenantId, ProposalPageRequest page, CancellationToken ct);
+
+    Task<IReadOnlyList<CompPolicyProposalView>> ListCompPolicies(TenantId tenantId, ProposalPageRequest page, CancellationToken ct);
+}
 
 public interface IAdjustmentReader
 {

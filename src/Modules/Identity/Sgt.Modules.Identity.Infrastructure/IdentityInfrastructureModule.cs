@@ -5,6 +5,7 @@ using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.Identity.Application.Access;
 using Sgt.Modules.Identity.Application.Administration;
 using Sgt.Modules.Identity.Application.Menu;
+using Sgt.Modules.Identity.Application.Licensing;
 using Sgt.Modules.Identity.Application.Panel;
 using Sgt.Modules.Identity.Application.Ports;
 using Sgt.Modules.Identity.Application.Roles.CreateDefaultRoles;
@@ -68,6 +69,9 @@ public static class IdentityInfrastructureModule
         services.AddScoped<ICommandHandler<DeactivateUserCommand>, DeactivateUserHandler>();
         services.AddScoped<ICommandHandler<ReactivateUserCommand>, ReactivateUserHandler>();
         services.AddScoped<IQueryHandler<ListUsersQuery, IReadOnlyList<UserSummary>>, ListUsersHandler>();
+        services.AddScoped<IUserLookup, UserLookup>();
+        services.AddScoped<IQueryHandler<LookupUsersQuery, UserLookupPage>, LookupUsersHandler>();
+        services.AddScoped<IQueryHandler<GetMyLicensesQuery, LicensesView>, GetMyLicensesHandler>();
         services.AddScoped<IQueryHandler<GetMyMenuQuery, IReadOnlyList<MenuItem>>, GetMyMenuHandler>();
         services.AddScoped<IQueryHandler<GetScreensQuery, IReadOnlyList<ScreenView>>, GetScreensHandler>();
         services.AddScoped<IQueryHandler<ListRolesQuery, IReadOnlyList<RoleView>>, ListRolesHandler>();

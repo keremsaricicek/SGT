@@ -3,6 +3,7 @@ using Npgsql;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.Loyalty.Application.Ports;
+using Sgt.Modules.Loyalty.Application.Rules;
 using Sgt.Modules.Loyalty.Contracts;
 using Sgt.Modules.Loyalty.Domain;
 
@@ -108,6 +109,50 @@ internal sealed class AdjustmentReader(LoyaltyDbContext db) : IAdjustmentReader
 
         return await query.OrderByDescending(r => r.RequestedAt).ThenByDescending(r => r.Id).Take(page.Take + 1)
             .Select(r => new AdjustmentRow(r.Id, r.PlayerId, r.Points, r.Text, r.Status, r.RequestedAt, r.RequestedBy, r.DecidedBy, r.DecidedAt))
+            .ToListAsync(ct);
+    }
+}
+
+internal sealed class ProposalReader(LoyaltyDbContext db) : IProposalReader
+{
+    public async Task<IReadOnlyList<RuleProposalView>> ListRules(TenantId tenantId, ProposalPageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var query = db.RuleProposals.AsNoTracking().Where(r => r.TenantId == tenantId.Value);
+        if (page.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(r => r.Status == name);
+        }
+
+        if (page.BeforeAt is { } at && page.BeforeId is { } id)
+        {
+            query = query.Where(r => r.RequestedAt < at || (r.RequestedAt == at && r.Id.CompareTo(id) < 0));
+        }
+
+        return await query.OrderByDescending(r => r.RequestedAt).ThenByDescending(r => r.Id).Take(page.Take + 1)
+            .Select(r => new RuleProposalView(r.Id, r.BaseVersion, r.TryPerPoint, r.MinRedeemPoints, r.MaxRedeemPoints, r.SilverFrom, r.GoldFrom, r.PlatinumFrom, r.ExpiryMonths,
+                r.Status, r.RequestedAt, r.RequestedBy, r.DecidedBy, r.DecidedAt))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<CompPolicyProposalView>> ListCompPolicies(TenantId tenantId, ProposalPageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var query = db.CompPolicyProposals.AsNoTracking().Where(r => r.TenantId == tenantId.Value);
+        if (page.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(r => r.Status == name);
+        }
+
+        if (page.BeforeAt is { } at && page.BeforeId is { } id)
+        {
+            query = query.Where(r => r.RequestedAt < at || (r.RequestedAt == at && r.Id.CompareTo(id) < 0));
+        }
+
+        return await query.OrderByDescending(r => r.RequestedAt).ThenByDescending(r => r.Id).Take(page.Take + 1)
+            .Select(r => new CompPolicyProposalView(r.Id, r.MaxPerComp, r.ApprovalThreshold, r.DailyUserLimit, r.Status, r.RequestedAt, r.RequestedBy, r.DecidedBy, r.DecidedAt))
             .ToListAsync(ct);
     }
 }

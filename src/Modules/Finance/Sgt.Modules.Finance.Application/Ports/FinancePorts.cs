@@ -1,3 +1,4 @@
+using Sgt.Modules.Finance.Application.Cage;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.Finance.Domain;
 
@@ -21,6 +22,12 @@ public interface IShiftRepository
 
 /// <summary>Daha önce kaydedilmiş işlem ve vardiyası.</summary>
 public sealed record TransactionLookup(Guid ShiftId, CageTransaction Transaction);
+
+/// <summary>Vardiya listesi (salt okunur, SQL'de süzülür); en yeni açılıştan eskiye, imleçli. Çağıran take = limit + 1 verir.</summary>
+public interface IShiftListQuery
+{
+    Task<IReadOnlyList<ShiftListItem>> List(TenantId tenantId, bool? open, DateTimeOffset? beforeAt, Guid? beforeId, int take, CancellationToken ct);
+}
 
 public interface ICageAdjustmentRepository
 {

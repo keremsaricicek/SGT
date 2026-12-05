@@ -89,6 +89,12 @@ public static class LoyaltyEndpoints
             .Produces<LoyaltyRulesView>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
+        api.MapGet("/rules/proposals", async (string? status, DateTimeOffset? beforeAt, Guid? beforeId, int? take, IRequestContext request, IQueryHandler<ListRuleProposalsQuery, Result<RuleProposalPage>> handler, CancellationToken ct) =>
+            (await handler.Handle(new ListRuleProposalsQuery(request.TenantId, status, beforeAt, beforeId, take ?? 50), ct)).ToHttp(Results.Ok))
+            .RequirePermission("loyalty.rules:view")
+            .Produces<RuleProposalPage>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
         api.MapPost("/rules/proposals", async (LoyaltyRulesProposalRequest body, IRequestContext request, ICommandHandler<ProposeLoyaltyRulesCommand, Guid> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new ProposeLoyaltyRulesCommand(
@@ -138,6 +144,12 @@ public static class LoyaltyEndpoints
             Results.Ok(await handler.Handle(new GetCompPolicyQuery(request.TenantId), ct)))
             .RequirePermission("loyalty.comp:view")
             .Produces<CompPolicyView>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        api.MapGet("/comp-policy/proposals", async (string? status, DateTimeOffset? beforeAt, Guid? beforeId, int? take, IRequestContext request, IQueryHandler<ListCompPolicyProposalsQuery, Result<CompPolicyProposalPage>> handler, CancellationToken ct) =>
+            (await handler.Handle(new ListCompPolicyProposalsQuery(request.TenantId, status, beforeAt, beforeId, take ?? 50), ct)).ToHttp(Results.Ok))
+            .RequirePermission("loyalty.comp:view")
+            .Produces<CompPolicyProposalPage>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
         api.MapPost("/comp-policy/proposals", async (CompPolicyProposalRequest body, IRequestContext request, ICommandHandler<ProposeCompPolicyCommand, Guid> handler, CancellationToken ct) =>

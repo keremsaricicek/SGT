@@ -97,9 +97,9 @@ public static partial class HotelEndpoints
             .RequirePermission("hotel.reservations:create").ProducesCreatedCommand();
 
         api.MapGet("/reservations", async (
-            string? status, Guid? roomTypeId, DateOnly? arrivalFrom, DateOnly? arrivalTo, DateTimeOffset? beforeAt, Guid? beforeId, int? take,
+            string? status, Guid? roomTypeId, DateOnly? arrivalFrom, DateOnly? arrivalTo, DateTimeOffset? beforeAt, Guid? beforeId, int? take, Guid? playerId,
             IRequestContext r, IQueryHandler<ListReservationsQuery, Result<ReservationPage>> h, CancellationToken ct) =>
-            (await h.Handle(new ListReservationsQuery(r.TenantId, status, roomTypeId, arrivalFrom, arrivalTo, beforeAt, beforeId, take ?? 50), ct)).ToHttp(Results.Ok))
+            (await h.Handle(new ListReservationsQuery(r.TenantId, status, roomTypeId, arrivalFrom, arrivalTo, beforeAt, beforeId, take ?? 50, playerId), ct)).ToHttp(Results.Ok))
             .RequirePermission("hotel.reservations:view").Produces<ReservationPage>(StatusCodes.Status200OK).ProducesQueryProblems();
 
         api.MapGet("/reservations/{reservationId:guid}", async (Guid reservationId, IRequestContext r, IQueryHandler<GetReservationQuery, ReservationView?> h, CancellationToken ct) =>

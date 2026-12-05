@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
+using Sgt.Modules.Identity.Application.Licensing;
 using Sgt.Modules.Identity.Application.Menu;
 using Sgt.Modules.Identity.Application.Panel;
 using Sgt.Modules.Identity.Application.Roles.CreateDefaultRoles;
@@ -48,6 +49,10 @@ public static class IdentityEndpoints
         api.MapGet("/me/menu", async (IRequestContext request, IQueryHandler<GetMyMenuQuery, IReadOnlyList<MenuItem>> handler, CancellationToken ct) =>
             Results.Ok(await handler.Handle(new GetMyMenuQuery(request.TenantId, request.UserId), ct)))
             .Produces<IReadOnlyList<MenuItem>>(StatusCodes.Status200OK);
+
+        api.MapGet("/me/licenses", async (IRequestContext request, IQueryHandler<GetMyLicensesQuery, LicensesView> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new GetMyLicensesQuery(request.TenantId), ct)))
+            .Produces<LicensesView>(StatusCodes.Status200OK);
 
         api.MapGet("/screens", async (IRequestContext request, IQueryHandler<GetScreensQuery, IReadOnlyList<ScreenView>> handler, CancellationToken ct) =>
             Results.Ok(await handler.Handle(new GetScreensQuery(request.TenantId), ct)))
@@ -131,6 +136,12 @@ public static class IdentityEndpoints
             Results.Ok(await handler.Handle(new ListUsersQuery(request.TenantId), ct)))
             .RequirePermission("admin.users:view")
             .Produces<IReadOnlyList<UserSummary>>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        api.MapGet("/users/lookup", async (string? q, string? afterName, Guid? afterId, bool? activeOnly, int? take, IRequestContext request, IQueryHandler<LookupUsersQuery, UserLookupPage> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new LookupUsersQuery(request.TenantId, q, afterName, afterId, activeOnly ?? true, take ?? 50), ct)))
+            .RequirePermission("admin.users:view")
+            .Produces<UserLookupPage>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
         api.MapPost("/users", async (RegisterUserRequest body, IRequestContext request, ICommandHandler<RegisterUserCommand> handler, CancellationToken ct) =>
