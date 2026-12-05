@@ -110,8 +110,8 @@ public sealed class ExportTests
         await request.Handle(new RequestExportCommand(Tenant, id, "cage", Today, Today, ExportFormat.Csv, Audit), default);
         repo.Claim(id);
         var catalog = new ReportCatalog([new CageReport(new CageByDay(_ => new Sgt.Modules.Finance.Contracts.DailyCageSummary(0, 0, 0, [])))]);
-        var process = new ProcessExportHandler(new ReportRunner(catalog, Clock), [new CsvReportRenderer()], repo, new FakeUow(), Clock);
-        var download = new DownloadExportHandler(repo, outbox, new FakeUow(), Clock);
+        var process = new ProcessExportHandler(new ReportRunner(catalog, Clock), catalog, Allow, [new CsvReportRenderer()], repo, new FakeUow(), Clock);
+        var download = new DownloadExportHandler(repo, catalog, Allow, outbox, new FakeUow(), Clock);
 
         Assert.Equal(ReportingErrors.ExportNotReady, (await download.Handle(new DownloadExportCommand(Tenant, id, Audit), default)).Error);
         await process.Handle(new ProcessExportCommand(Tenant, id), default);
@@ -133,7 +133,7 @@ public sealed class ExportTests
         repo.Claim(id);
         var catalog = new ReportCatalog([new CageReport(new CageByDay(_ => throw new InvalidOperationException("secret detail")))]);
 
-        await new ProcessExportHandler(new ReportRunner(catalog, Clock), [new XlsxReportRenderer()], repo, new FakeUow(), Clock).Handle(new ProcessExportCommand(Tenant, id), default);
+        await new ProcessExportHandler(new ReportRunner(catalog, Clock), catalog, Allow, [new XlsxReportRenderer()], repo, new FakeUow(), Clock).Handle(new ProcessExportCommand(Tenant, id), default);
 
         Assert.Equal(ExportStatus.Failed, repo.Jobs[id].Status);
         Assert.DoesNotContain("secret", repo.Jobs[id].Error, StringComparison.Ordinal);
@@ -146,6 +146,36 @@ public sealed class ExportTests
 
         Assert.True(job.Complete("a.csv", "text/csv", [1], DateTimeOffset.UtcNow).IsFailure); // Pending'den tamamlanamaz
         Assert.True(job.Fail("x", DateTimeOffset.UtcNow).IsFailure);
+    }
+
+    private static readonly FakePermissions Allow = new(true);
+
+    [Fact]
+    public async Task Revoked_report_permission_blocks_status_download_and_rendering()
+    {
+        var (repo, outbox, request) = Setup();
+        var id = Guid.NewGuid();
+        await request.Handle(new RequestExportCommand(Tenant, id, "cage", Today, Today, ExportFormat.Csv, Audit), default);
+        repo.Claim(id);
+        var catalog = new ReportCatalog([new CageReport(new CageByDay(_ => new Sgt.Modules.Finance.Contracts.DailyCageSummary(0, 0, 0, [])))]);
+        await new ProcessExportHandler(new ReportRunner(catalog, Clock), catalog, Allow, [new CsvReportRenderer()], repo, new FakeUow(), Clock).Handle(new ProcessExportCommand(Tenant, id), default);
+
+        var revoked = new FakePermissions(false);
+        Assert.Equal(ReportingErrors.ExportNotFound, (await new DownloadExportHandler(repo, catalog, revoked, outbox, new FakeUow(), Clock).Handle(new DownloadExportCommand(Tenant, id, Audit), default)).Error);
+        Assert.Equal(ReportingErrors.ExportNotFound, (await new GetExportHandler(repo, catalog, revoked).Handle(new GetExportQuery(Tenant, Me, id), default)).Error);
+        Assert.True((await new GetExportHandler(repo, catalog, Allow).Handle(new GetExportQuery(Tenant, Me, id), default)).IsSuccess);
+
+        var id2 = Guid.NewGuid();
+        await request.Handle(new RequestExportCommand(Tenant, id2, "cage", Today, Today, ExportFormat.Csv, Audit), default);
+        repo.Claim(id2);
+        await new ProcessExportHandler(new ReportRunner(catalog, Clock), catalog, revoked, [new CsvReportRenderer()], repo, new FakeUow(), Clock).Handle(new ProcessExportCommand(Tenant, id2), default);
+        Assert.Equal(ExportStatus.Failed, repo.Jobs[id2].Status);
+        Assert.Null(repo.Jobs[id2].Content);
+    }
+
+    private sealed class FakePermissions(bool allowed) : IPermissionChecker
+    {
+        public Task<bool> HasPermission(TenantId tenantId, UserId userId, string permission, CancellationToken ct) => Task.FromResult(allowed);
     }
 
     private static (FakeJobs Repo, FakeOutbox Outbox, RequestExportHandler Handler) Setup()

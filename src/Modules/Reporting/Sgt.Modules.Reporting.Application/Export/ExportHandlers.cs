@@ -55,13 +55,13 @@ public sealed class RequestExportHandler(
 /// <summary>Durumu yalnız işi isteyen kullanıcı görür; başkasının işi "bulunamadı" döner.</summary>
 public sealed record GetExportQuery(TenantId TenantId, UserId User, Guid JobId);
 
-public sealed class GetExportHandler(IExportJobRepository jobs) : IQueryHandler<GetExportQuery, Result<ExportJobView>>
+public sealed class GetExportHandler(IExportJobRepository jobs, ReportCatalog catalog, IPermissionChecker permissions) : IQueryHandler<GetExportQuery, Result<ExportJobView>>
 {
     public async Task<Result<ExportJobView>> Handle(GetExportQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var job = await jobs.Get(query.TenantId, query.JobId, ct);
-        if (job is null || job.RequestedBy != query.User)
+        if (job is null || job.RequestedBy != query.User || !await ExportAccess.StillAllowed(catalog, permissions, job, ct))
         {
             return ReportingErrors.ExportNotFound;
         }
@@ -74,14 +74,15 @@ public sealed record DownloadExportCommand(TenantId TenantId, Guid JobId, AuditC
 
 public sealed record ExportFile(string FileName, string ContentType, byte[] Content);
 
-public sealed class DownloadExportHandler(IExportJobRepository jobs, IReportingOutbox outbox, IReportingUnitOfWork unitOfWork, IClock clock)
+public sealed class DownloadExportHandler(
+    IExportJobRepository jobs, ReportCatalog catalog, IPermissionChecker permissions, IReportingOutbox outbox, IReportingUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<DownloadExportCommand, ExportFile>
 {
     public async Task<Result<ExportFile>> Handle(DownloadExportCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
         var job = await jobs.Get(command.TenantId, command.JobId, ct);
-        if (job is null || job.RequestedBy != command.Audit.Actor)
+        if (job is null || job.RequestedBy != command.Audit.Actor || !await ExportAccess.StillAllowed(catalog, permissions, job, ct))
         {
             return ReportingErrors.ExportNotFound;
         }
@@ -106,7 +107,7 @@ public sealed record ProcessExportCommand(TenantId TenantId, Guid JobId);
 
 /// <summary>Arka plan işçisinin çağırdığı üretim adımı: raporu kurar, biçime göre üretir, sonucu iş kaydına yazar. Hata iş kaydına yazılır.</summary>
 public sealed class ProcessExportHandler(
-    ReportRunner runner, IEnumerable<IReportRenderer> renderers, IExportJobRepository jobs, IReportingUnitOfWork unitOfWork, IClock clock)
+    ReportRunner runner, ReportCatalog catalog, IPermissionChecker permissions, IEnumerable<IReportRenderer> renderers, IExportJobRepository jobs, IReportingUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<ProcessExportCommand>
 {
     public const int MaxRows = 100_000;
@@ -120,7 +121,9 @@ public sealed class ProcessExportHandler(
             return ReportingErrors.ExportNotFound;
         }
 
-        var outcome = await Produce(job, ct);
+        var outcome = await ExportAccess.StillAllowed(catalog, permissions, job, ct)
+            ? await Produce(job, ct)
+            : Result.Failure<ExportFile>(new Error("Reporting.ExportForbidden", "Bu raporu görme yetkiniz kalmadı."));
         var at = clock.UtcNow;
         _ = outcome.IsSuccess ? job.Complete(outcome.Value.FileName, outcome.Value.ContentType, outcome.Value.Content, at) : job.Fail(outcome.Error.Message, at);
         jobs.SaveResult(job);
@@ -156,5 +159,16 @@ public sealed class ProcessExportHandler(
         {
             return new Error("Reporting.ExportFailed", "Rapor üretilemedi; daha sonra yeniden deneyin.");
         }
+    }
+}
+
+/// <summary>Dışa aktarım yaşam döngüsünde (durum, üretim, indirme) raporun kendi yetkisi yeniden değerlendirilir; yetki sonradan alınmışsa dosya verilmez.</summary>
+internal static class ExportAccess
+{
+    public static async Task<bool> StillAllowed(ReportCatalog catalog, IPermissionChecker permissions, ExportJob job, CancellationToken ct)
+    {
+        var definition = catalog.Find(job.ReportCode);
+        return definition is not null
+            && await permissions.HasPermission(job.TenantId, job.RequestedBy, definition.Permission, ct);
     }
 }
