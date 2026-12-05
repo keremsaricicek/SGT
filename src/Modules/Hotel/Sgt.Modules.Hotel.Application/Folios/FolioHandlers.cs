@@ -93,7 +93,7 @@ public sealed record TakePaymentCommand(
 public sealed record PaymentResult(Guid PaymentId, string FolioCurrency, decimal FolioAmount, string Currency, decimal Amount, decimal? Rate, decimal Balance);
 
 public sealed class TakePaymentHandler(
-    IReservationRepository reservations, FolioAccess access, CurrencyConverter converter, IRoomCompGuard comps, IClock clock, IHotelUnitOfWork unitOfWork)
+    IReservationRepository reservations, FolioAccess access, CurrencyConverter converter, CompPaymentAuthorizer comps, IClock clock, IHotelUnitOfWork unitOfWork)
     : ICommandHandler<TakePaymentCommand, PaymentResult>
 {
     public async Task<Result<PaymentResult>> Handle(TakePaymentCommand command, CancellationToken ct)
@@ -147,23 +147,13 @@ public sealed class TakePaymentHandler(
         Guid? player = null;
         if (method == FolioEntryKind.Comp)
         {
-            if (reservation.PlayerId is not { } playerId)
+            var authorized = await comps.Authorize(command.TenantId, reservation, converted.Value.Folio, ct);
+            if (authorized.IsFailure)
             {
-                return HotelErrors.CompPlayerRequired;
+                return authorized.Error;
             }
 
-            if (!reservation.PlayerFromCasinoRequest)
-            {
-                return HotelErrors.CompNotFromCasinoRequest;
-            }
-
-            var ok = await comps.Check(command.TenantId, playerId, converted.Value.Folio, ct);
-            if (ok.IsFailure)
-            {
-                return ok.Error;
-            }
-
-            player = playerId;
+            player = authorized.Value;
         }
 
         var entry = folio.TakePayment(
@@ -316,5 +306,35 @@ public sealed class GetFolioHandler(IFolioRepository folios) : IQueryHandler<Get
                     e.Original?.Currency, e.Original?.Amount, e.Rate, e.PlayerId, e.At)).ToList(),
                 f.Reversals.OrderBy(r => r.RequestedAt).Select(r => new FolioReversalView(
                     r.Id, r.EntryId, r.Note, r.Decision.Status.ToString(), r.Decision.RequestedBy.Value, r.Decision.DecidedBy?.Value)).ToList());
+    }
+}
+
+/// <summary>
+/// Comp ödemesinin her seferinde yeniden denetimi: oyuncu casino talebinden gelmeli; rezervasyondaki misafir o oyuncuya bağlı olmalı
+/// (bağ belge eşleşmesiyle kurulmuştur); sonra oda comp hakkı (kilit altında).
+/// </summary>
+public sealed class CompPaymentAuthorizer(IRoomCompGuard comps, IGuestRepository guests)
+{
+    public async Task<Result<Guid>> Authorize(TenantId tenantId, Reservation reservation, Money amount, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(reservation);
+        if (reservation.PlayerId is not { } playerId)
+        {
+            return HotelErrors.CompPlayerRequired;
+        }
+
+        if (!reservation.PlayerFromCasinoRequest)
+        {
+            return HotelErrors.CompNotFromCasinoRequest;
+        }
+
+        var guest = reservation.GuestId is { } guestId ? await guests.Get(tenantId, guestId, ct) : null;
+        if (guest is null || guest.PlayerId != playerId)
+        {
+            return HotelErrors.CompGuestMismatch;
+        }
+
+        var ok = await comps.Check(tenantId, playerId, amount, ct);
+        return ok.IsFailure ? ok.Error : playerId;
     }
 }

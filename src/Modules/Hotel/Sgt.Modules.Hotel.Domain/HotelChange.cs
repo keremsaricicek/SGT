@@ -14,7 +14,10 @@ public static class HotelRules
     private static readonly System.Text.RegularExpressions.Regex CodeFormat =
         new("^[A-Za-z0-9][A-Za-z0-9-]*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
-    public static bool IsAmount(decimal amount) => amount > 0 && decimal.Round(amount, 2) == amount;
+    /// <summary>Tek kalem/ödeme üst sınırı (kolon numeric(18,2) taşmasın; makul tavan). Aşan tutar doğrulama hatasıdır (400), DB hatası (500) değil.</summary>
+    public const decimal MaxAmount = 100_000_000m;
+
+    public static bool IsAmount(decimal amount) => amount > 0 && amount <= MaxAmount && decimal.Round(amount, 2) == amount;
 
     public static bool IsTaxRate(decimal rate) => rate is >= 0 and <= 100 && decimal.Round(rate, 2) == rate;
 

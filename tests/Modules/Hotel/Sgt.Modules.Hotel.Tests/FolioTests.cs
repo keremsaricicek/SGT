@@ -17,6 +17,7 @@ public sealed class FolioTests
     private readonly FakeTax _tax = new();
     private readonly FakeRates _rates = new();
     private readonly FakeCompGuard _comp = new();
+    private readonly FakeGuests _guests = new();
     private readonly FakeUnitOfWork _uow = new();
     private readonly FixedClock _clock = new();
 
@@ -29,7 +30,10 @@ public sealed class FolioTests
         var room = Room.Restore(Guid.NewGuid(), T.Tenant, $"{_rooms.Items.Count + 100}", 1, type.Id, HousekeepingStatus.Clean, null);
         _rooms.Add(room);
         var source = player is null ? ReservationSource.FrontDesk : ReservationSource.CasinoHost;
-        var r = Reservation.Request(Guid.NewGuid(), T.Tenant, type, T.Today.AddDays(arrivalOffset), T.Today.AddDays(arrivalOffset + nights), 1, source, Guid.NewGuid(), player, T.Today.AddDays(arrivalOffset), T.Audit(), T.Now).Value;
+        var guestId = Guid.NewGuid();
+        var guest = Guest.Restore(guestId, T.Tenant, "A", "B", "TR", null, GuestDocumentType.Passport, "X1", null, player);
+        _guests.Add(guest);
+        var r = Reservation.Request(Guid.NewGuid(), T.Tenant, type, T.Today.AddDays(arrivalOffset), T.Today.AddDays(arrivalOffset + nights), 1, source, guestId, player, T.Today.AddDays(arrivalOffset), T.Audit(), T.Now).Value;
         if (source != ReservationSource.FrontDesk)
         {
             r.Decide(true, T.Audit(), T.Now);
@@ -48,7 +52,7 @@ public sealed class FolioTests
     private Task<Result<int>> Nights(Guid res) => new PostNightsHandler(_reservations, Access(), _clock, _uow).Handle(new PostNightsCommand(T.Tenant, res, T.Audit()), default);
 
     private Task<Result<PaymentResult>> Pay(Guid res, decimal amount, string method = "Cash", string? currency = null, bool deposit = false, Guid? id = null) =>
-        new TakePaymentHandler(_reservations, Access(), new CurrencyConverter(_rates, _clock), _comp, _clock, _uow)
+        new TakePaymentHandler(_reservations, Access(), new CurrencyConverter(_rates, _clock), new CompPaymentAuthorizer(_comp, _guests), _clock, _uow)
             .Handle(new TakePaymentCommand(T.Tenant, res, id ?? Guid.NewGuid(), method, amount, currency, deposit, T.Audit()), default);
 
     private Task<Result<Guid>> Charge(Guid res, decimal amount, string kind = "Spa", Guid? id = null, string text = "Masaj") =>
@@ -178,6 +182,31 @@ public sealed class FolioTests
         await Nights(res);
         Assert.NotNull(_reservations.Items[res].PlayerId);
         Assert.Equal(HotelErrors.CompNotFromCasinoRequest, (await Pay(res, 10m, "Comp")).Error);
+    }
+
+    [Fact]
+    public async Task Comp_Cannot_Be_Spent_After_Guest_Swapped_To_Unlinked_Guest()
+    {
+        _comp.Outcome = Result.Success();
+        var playerA = Guid.NewGuid();
+        var (res, _) = await InHouse(player: playerA);
+        await Nights(res);
+        var reservation = _reservations.Items[res];
+        var guestX = Guest.Restore(Guid.NewGuid(), T.Tenant, "X", "Y", "TR", null, GuestDocumentType.Passport, "X9", null, null);
+        _guests.Add(guestX);
+        // Alan katmanı değişimi reddeder...
+        var type = RoomType.Define(Guid.NewGuid(), T.Tenant, "ZZ", "S", 2, "EUR", 100m, 10m, T.Audit(), T.Now).Value;
+        var approved = Reservation.Request(Guid.NewGuid(), T.Tenant, type, T.Today.AddDays(1), T.Today.AddDays(2), 1, ReservationSource.CasinoHost, null, playerA, T.Today, T.Audit(), T.Now).Value;
+        approved.Decide(true, T.Audit(), T.Now);
+        Assert.True(approved.AssignGuest(Guid.NewGuid(), playerA, T.Audit(), T.Now).IsSuccess);
+        Assert.Equal(HotelErrors.GuestChangeForbidden, approved.AssignGuest(guestX.Id, null, T.Audit(), T.Now).Error);
+        Assert.True(approved.AssignGuest(Guid.NewGuid(), playerA, T.Audit(), T.Now).IsSuccess); // aynı oyuncuya bağlı misafir serbest
+        // ...ve savunma derinliği: kayıt yine de bağsız misafire işaret ederse (eski veri) ödeme sırasında yeniden denetlenir.
+        var stale = Reservation.Restore(
+            reservation.Id, reservation.TenantId, reservation.RoomTypeId, reservation.Arrival, reservation.Departure, 1, reservation.NightlyRate, reservation.TaxRatePercent,
+            reservation.Source, reservation.Status, reservation.RequestedBy, reservation.CreatedAt, guestX.Id, playerA, reservation.RoomId, reservation.Decision, reservation.CheckedInAt, null);
+        _reservations.Items[res] = stale;
+        Assert.Equal(HotelErrors.CompGuestMismatch, (await Pay(res, 10m, "Comp")).Error);
     }
 
     [Fact]

@@ -167,9 +167,10 @@ internal sealed partial class HotelUnitOfWork
         foreach (var c in folio.PendingChanges)
         {
             var entry = folio.NewEntries.FirstOrDefault(e => e.Id == c.Id);
+            var origin = entry is { IsReversal: true } ? folio.FindEntry(entry.ReversesEntryId!.Value) : entry; // ters kayıt, orijinalin depozito/kaynak bilgisini taşır
             Add(new HotelFolioChangedV1(
                 c.Id, c.Audit.CorrelationId, c.At, folio.TenantId, c.Audit, folio.Id, c.Kind, entry?.Id, entry?.Kind.ToString(), folio.Currency,
-                entry?.Amount.Amount ?? 0m, entry is null ? 0m : entry.Tax, entry?.PlayerId, c.Detail));
+                entry?.Amount.Amount ?? 0m, entry is null ? 0m : entry.Tax, entry?.PlayerId, c.Detail, origin?.IsDeposit ?? false, origin?.SourceId));
             if (entry is null || entry.IsCharge || entry.Kind == FolioEntryKind.Comp)
             {
                 continue;

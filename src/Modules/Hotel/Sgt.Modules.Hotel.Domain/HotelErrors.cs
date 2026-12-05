@@ -51,6 +51,8 @@ public static class HotelErrors
     public static readonly Error CompInsufficient = new("Hotel.CompInsufficient", "Oyuncunun oda comp hakkı yetersiz.", ErrorKind.Conflict);
     public static readonly Error CompPlayerRequired = new("Hotel.CompPlayerRequired", "Comp ödemesi için rezervasyonda oyuncu bulunmalı.", ErrorKind.Conflict);
     public static readonly Error CompNotFromCasinoRequest = new("Hotel.CompNotFromCasinoRequest", "Comp ile ödeme yalnız onaylı casino talebinden gelen rezervasyonda yapılabilir.", ErrorKind.Conflict);
+    public static readonly Error CompGuestMismatch = new("Hotel.CompGuestMismatch", "Rezervasyondaki misafir, comp sahibi oyuncuya bağlı değil; comp harcanamaz.", ErrorKind.Forbidden);
+    public static readonly Error GuestChangeForbidden = new("Hotel.GuestChangeForbidden", "Casino kaynaklı onaylı rezervasyonda misafir yalnız aynı oyuncuya bağlı misafirle değiştirilebilir.", ErrorKind.Forbidden);
     public static readonly Error PlayerDocumentMismatch = new("Hotel.PlayerDocumentMismatch", "Misafirin belgesi oyuncunun kayıtlı belgesiyle eşleşmiyor.", ErrorKind.Forbidden);
     public static readonly Error ProposalNotFound = new("Hotel.ProposalNotFound", "Öneri bulunamadı.", ErrorKind.NotFound);
     public static readonly Error ReasonRequired = new("Hotel.ReasonRequired", "Gerekçe zorunludur.");

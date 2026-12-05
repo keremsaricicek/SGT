@@ -178,6 +178,12 @@ public sealed class Reservation
             return HotelErrors.InvalidStatus;
         }
 
+        // Casino talebindeki oyuncunun comp hakkı başka misafire akmasın: atanmış misafir yalnız o oyuncuya bağlı kayıtla değişebilir (belge eşleşmesi bağ sırasında yapılmıştır).
+        if (PlayerFromCasinoRequest && GuestId is not null && GuestId != guestId && guestPlayerId != PlayerId)
+        {
+            return HotelErrors.GuestChangeForbidden;
+        }
+
         GuestId = guestId;
         if (PlayerId is null && guestPlayerId is { } player)
         {

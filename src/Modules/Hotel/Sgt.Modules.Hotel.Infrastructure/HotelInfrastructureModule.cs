@@ -44,6 +44,7 @@ public static class HotelInfrastructureModule
         services.AddScoped<IFolioRepository, FolioRepository>();
         services.AddScoped<ITaxSettingsRepository, TaxSettingsRepository>();
         services.AddScoped<IRoomCompGuard, RoomCompGuard>();
+        services.AddScoped<CompPaymentAuthorizer>();
         services.AddScoped<IRoomCompRepository, RoomCompRepository>();
         services.AddScoped<IUnmatchedChargeRepository, UnmatchedChargeRepository>();
         services.AddScoped<IHotelInbox, HotelInbox>();

@@ -218,12 +218,13 @@ public sealed class TroncPostingConsumer(IAutoPoster poster, IAccountingInbox in
 /// yapılandırılır, brüt − net = vergi). Eşleme tohumu yoktur: her anahtar için eşleme tanımlanana kadar gerçekler askıya düşer (kaybolmaz).
 /// Tekrar kararı folio kaleminin kimliğine dayanır (farklı olay kimlikli çift teslimat çift kayıt üretmez).
 /// <para>
-/// ÇİFTE KAYIT KORUMASI: FoodBeverage türündeki folio kalemi gelir olarak YAZILMAZ (ne kalem ne ters kalem). F&amp;B satışı geliri F&amp;B tarafında
+/// ÇİFTE KAYIT KORUMASI: F&amp;B satışından gelen (SourceId dolu) folio kalemi gelir olarak YAZILMAZ; iptalinde fb.room_charge negatif yazılıp alacak kapanır.
+/// ELLE girilen F&amp;B kalemi (SourceId yok) F&amp;B tarafında satış olayı üretmediği için hotel.charge.food_beverage ile tanınır; iki yol birbirini dışlar. F&amp;B satışı geliri F&amp;B tarafında
 /// (<see cref="FbRoomChargePostingConsumer"/>: fb.room_charge) bir kez tanınır; oda hesabına yazılan F&amp;B kalemi folio'da yalnız misafir alacağıdır.
 /// Bu nedenle fb.room_charge eşlemesinin borç hesabı, otel tahsilat/gelir eşlemelerinin misafir folio alacağı hesabıyla AYNI olmalıdır.
 /// </para>
-/// Ters kayıt (ChargeReversed/PaymentReversed) aynı anahtarla negatif gerçektir (taraflar çevrilir). Depozito iadesi folio olayında depozito olarak ayırt edilemediği
-/// için ödeme anahtarıyla ters yazılır; depozito ve ödeme anahtarları aynı kasa/banka hesabına eşlenmelidir. Comp ödemesi de ödeme anahtarıdır (hotel.payment.comp).
+/// Ters kayıt (ChargeReversed/PaymentReversed) aynı anahtarla negatif gerçektir (taraflar çevrilir). Depozito iadesi (IsDeposit) depozito anahtarıyla ters yazılır
+/// (depozito yükümlülüğü kapanır, folio alacağı etkilenmez). Comp ödemesi de ödeme anahtarıdır (hotel.payment.comp).
 /// </summary>
 public sealed class HotelFolioPostingConsumer(IAutoPoster poster, IAccountingInbox inbox, IAccountingUnitOfWork unitOfWork) : PostingConsumer<HotelFolioChangedV1>(poster, inbox, unitOfWork)
 {
@@ -234,6 +235,7 @@ public sealed class HotelFolioPostingConsumer(IAutoPoster poster, IAccountingInb
         ["MeetingRoom"] = "hotel.charge.meeting_room",
         ["Laundry"] = "hotel.charge.laundry",
         ["Other"] = "hotel.charge.other",
+        ["FoodBeverage"] = "hotel.charge.food_beverage", // yalnız elle girilen kalem (SourceId yok); satıştan gelen kalem Facts'te ayrıca ele alınır
     };
 
     private static readonly Dictionary<string, string> PaymentKeys = new(StringComparer.Ordinal)
@@ -258,6 +260,7 @@ public sealed class HotelFolioPostingConsumer(IAutoPoster poster, IAccountingInb
         new("hotel.charge.meeting_room", "Otel toplantı salonu geliri (vergi oranı eşlemede)"),
         new("hotel.charge.laundry", "Otel çamaşırhane geliri (vergi oranı eşlemede)"),
         new("hotel.charge.other", "Otel diğer folio geliri (vergi oranı eşlemede)"),
+        new("hotel.charge.food_beverage", "Folio'ya ELLE girilen F&B kalemi geliri (F&B satış olayı olmayan; satıştan gelen kalem fb.room_charge ile tanınır)"),
         new("hotel.payment.cash", "Folio nakit tahsilatı (kasa; misafir folio alacağı kapanır)"),
         new("hotel.payment.card", "Folio kart tahsilatı (POS/banka; misafir folio alacağı kapanır)"),
         new("hotel.payment.bank_transfer", "Folio havale tahsilatı (banka; misafir folio alacağı kapanır)"),
@@ -272,16 +275,24 @@ public sealed class HotelFolioPostingConsumer(IAutoPoster poster, IAccountingInb
     protected override IReadOnlyList<SourceFact> Facts(HotelFolioChangedV1 e)
     {
         var kind = e.EntryKind ?? string.Empty;
+        var isCharge = e.Change is "ChargePosted" or "ChargeReversed";
         var key = e.Change switch
         {
             "ChargePosted" or "ChargeReversed" => ChargeKeys.GetValueOrDefault(kind),
             "DepositTaken" => DepositKeys.GetValueOrDefault(kind),
+            "PaymentReversed" when e.IsDeposit => DepositKeys.GetValueOrDefault(kind), // depozito iadesi: depozito yükümlülüğü kapanır, folio alacağı değişmez
             "PaymentTaken" or "PaymentReversed" => PaymentKeys.GetValueOrDefault(kind),
             _ => null,
         };
+        if (isCharge && kind == "FoodBeverage" && e.SourceId is not null)
+        {
+            // F&B satışından gelen kalem: gelir fb.room_charge'da tanındı. Kalem eklenirken ikinci kayıt yok; iptalinde fb.room_charge alacağı kapanır.
+            key = e.Change == "ChargeReversed" ? "fb.room_charge" : null;
+        }
+
         if (key is null || e.EntryId is null)
         {
-            return None; // FoodBeverage dahil: gelir F&B'de bir kez tanınır; folio açma/kapama/düzeltme talebi değer üretmez
+            return None; // folio açma/kapama/düzeltme talebi değer üretmez
         }
 
         var sign = e.Change.EndsWith("Reversed", StringComparison.Ordinal) ? -1m : 1m;

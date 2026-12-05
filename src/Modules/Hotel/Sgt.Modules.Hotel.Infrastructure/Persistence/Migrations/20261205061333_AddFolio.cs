@@ -205,8 +205,11 @@ ALTER TABLE hotel.folio_entries
         OR (original_currency IN ('TRY','EUR','GBP','USD') AND original_amount > 0 AND rate > 0)),
     ADD CONSTRAINT ck_folio_entries_night CHECK (night_date IS NULL OR kind = 'RoomCharge');
 
-ALTER TABLE hotel.folio_reversals ADD CONSTRAINT ck_folio_reversals_status CHECK (status IN ('Pending','Approved','Rejected'));
+ALTER TABLE hotel.folio_reversals
+    ADD CONSTRAINT ck_folio_reversals_status CHECK (status IN ('Pending','Approved','Rejected')),
+    ADD CONSTRAINT ck_folio_reversals_four_eyes CHECK (decided_by IS NULL OR decided_by <> requested_by);
 ALTER TABLE hotel.tax_rate_proposals
+    ADD CONSTRAINT ck_tax_rate_proposals_four_eyes CHECK (decided_by IS NULL OR decided_by <> proposed_by),
     ADD CONSTRAINT ck_tax_rate_proposals_status CHECK (status IN ('Pending','Approved','Rejected')),
     ADD CONSTRAINT ck_tax_rate_proposals_rate CHECK (rate_percent >= 0 AND rate_percent <= 100);
 
@@ -287,6 +290,18 @@ BEGIN
     END IF;
     IF NEW.id <> OLD.id OR NEW.tenant_id <> OLD.tenant_id THEN
         RAISE EXCEPTION '%: kimlik değişmez', TG_TABLE_NAME;
+    END IF;
+    -- Bekleyen kararda da talep alanları (talep eden, tutar/oran, kalem, not, talep denetimi) sabittir; yalnız karar alanları ve durum değişir.
+    IF TG_TABLE_NAME = 'folio_reversals' THEN
+        IF NEW.folio_id <> OLD.folio_id OR NEW.entry_id <> OLD.entry_id OR NEW.note <> OLD.note OR NEW.requested_by <> OLD.requested_by OR NEW.requested_at <> OLD.requested_at
+           OR NEW.request_terminal <> OLD.request_terminal OR NEW.request_reason_code <> OLD.request_reason_code OR NEW.request_correlation_id <> OLD.request_correlation_id THEN
+            RAISE EXCEPTION '%: talep alanları değiştirilemez', TG_TABLE_NAME;
+        END IF;
+    ELSIF TG_TABLE_NAME = 'tax_rate_proposals' THEN
+        IF NEW.rate_percent <> OLD.rate_percent OR NEW.proposed_by <> OLD.proposed_by OR NEW.proposed_at <> OLD.proposed_at
+           OR NEW.propose_terminal <> OLD.propose_terminal OR NEW.propose_reason_code <> OLD.propose_reason_code OR NEW.propose_correlation_id <> OLD.propose_correlation_id THEN
+            RAISE EXCEPTION '%: öneri alanları değiştirilemez', TG_TABLE_NAME;
+        END IF;
     END IF;
     RETURN NEW;
 END;

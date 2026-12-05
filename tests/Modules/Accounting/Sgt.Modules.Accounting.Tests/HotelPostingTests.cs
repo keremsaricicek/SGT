@@ -9,8 +9,8 @@ namespace Sgt.Modules.Accounting.Tests;
 /// <summary>Otel (S Vista) folio gelir/tahsilat/depozito otomatik yevmiyesi: eşleme yoksa askıya; tekrar çift kayıt üretmez; F&B geliri bir kez tanınır.</summary>
 public sealed class HotelPostingTests
 {
-    private static HotelFolioChangedV1 Folio(string change, string? kind, decimal amount, Guid? entryId = null, string currency = "TRY") =>
-        new(Guid.NewGuid(), Guid.NewGuid(), T.Now, T.Tenant, T.Audit(), Guid.NewGuid(), change, entryId ?? Guid.NewGuid(), kind, currency, amount, 0m, null, string.Empty);
+    private static HotelFolioChangedV1 Folio(string change, string? kind, decimal amount, Guid? entryId = null, string currency = "TRY", bool isDeposit = false, Guid? sourceId = null) =>
+        new(Guid.NewGuid(), Guid.NewGuid(), T.Now, T.Tenant, T.Audit(), Guid.NewGuid(), change, entryId ?? Guid.NewGuid(), kind, currency, amount, 0m, null, string.Empty, isDeposit, sourceId);
 
     [Fact]
     public async Task Room_charge_posts_gross_split_into_net_and_configurable_tax_and_a_replay_with_a_new_event_id_posts_nothing_more()
@@ -76,11 +76,59 @@ public sealed class HotelPostingTests
         await new FbRoomChargePostingConsumer(w.Auto, w.Inbox, w.Uow).Handle(
             new FbRoomChargeRequestedV1(Guid.NewGuid(), Guid.NewGuid(), T.Now, T.Tenant, T.Audit(), tab, payment, "101", "TRY", 400m), default);
         var folio = new HotelFolioPostingConsumer(w.Auto, w.Inbox, w.Uow);
-        await folio.Handle(Folio("ChargePosted", "FoodBeverage", 400m, payment), default); // aynı satış folio'ya düştü
-        await folio.Handle(Folio("ChargeReversed", "FoodBeverage", 400m), default);
-
+        await folio.Handle(Folio("ChargePosted", "FoodBeverage", 400m, payment, sourceId: payment), default); // aynı satış folio'ya düştü
         Assert.Single(w.Journals.Items);
         Assert.Empty(w.Suspense.Items);
+    }
+
+    [Fact]
+    public async Task Reversed_fb_folio_charge_closes_the_fb_room_charge_receivable_once()
+    {
+        var w = new World();
+        await w.Approve("fb.room_charge", "120", "600");
+        var payment = Guid.NewGuid();
+        await new FbRoomChargePostingConsumer(w.Auto, w.Inbox, w.Uow).Handle(
+            new FbRoomChargeRequestedV1(Guid.NewGuid(), Guid.NewGuid(), T.Now, T.Tenant, T.Audit(), Guid.NewGuid(), payment, "101", "TRY", 400m), default);
+        var folio = new HotelFolioPostingConsumer(w.Auto, w.Inbox, w.Uow);
+        var reversalEntry = Guid.NewGuid();
+
+        await folio.Handle(Folio("ChargeReversed", "FoodBeverage", 400m, reversalEntry, sourceId: payment), default);
+        await folio.Handle(Folio("ChargeReversed", "FoodBeverage", 400m, reversalEntry, sourceId: payment), default); // çift teslimat
+
+        Assert.Equal(2, w.Journals.Items.Count);
+        Assert.Contains(w.Journals.Items.Values, j => j.Lines.Any(l => l.AccountCode == "120" && l.Amount == -400m) && j.Lines.Any(l => l.AccountCode == "600" && l.Amount == 400m));
+        Assert.Empty(w.Suspense.Items);
+    }
+
+    [Fact]
+    public async Task Manually_entered_fb_folio_charge_without_sale_event_is_recognized_as_revenue_and_its_reversal_flips_it()
+    {
+        var w = new World();
+        await w.Approve("hotel.charge.food_beverage", "120", "600");
+        var folio = new HotelFolioPostingConsumer(w.Auto, w.Inbox, w.Uow);
+
+        await folio.Handle(Folio("ChargePosted", "FoodBeverage", 250m), default); // SourceId yok: F&B satış olayı bu kalemi karşılamıyor
+        await folio.Handle(Folio("ChargeReversed", "FoodBeverage", 250m), default);
+
+        Assert.Equal(2, w.Journals.Items.Count);
+        Assert.Contains(w.Journals.Items.Values, j => j.Lines.Any(l => l.AccountCode == "120" && l.Amount == 250m));
+        Assert.Contains(w.Journals.Items.Values, j => j.Lines.Any(l => l.AccountCode == "120" && l.Amount == -250m));
+    }
+
+    [Fact]
+    public async Task Deposit_refund_reverses_the_deposit_liability_not_the_folio_receivable()
+    {
+        var w = new World();
+        await w.Approve("hotel.payment.cash", "100", "120");
+        await w.Approve("hotel.deposit.cash", "100", "391");
+        var consumer = new HotelFolioPostingConsumer(w.Auto, w.Inbox, w.Uow);
+
+        await consumer.Handle(Folio("DepositTaken", "Cash", 200m), default);
+        await consumer.Handle(Folio("PaymentReversed", "Cash", 200m, isDeposit: true), default);
+
+        Assert.Equal(2, w.Journals.Items.Count);
+        Assert.DoesNotContain(w.Journals.Items.Values, j => j.Lines.Any(l => l.AccountCode == "120"));
+        Assert.Contains(w.Journals.Items.Values, j => j.Lines.Any(l => l.AccountCode == "391" && l.Amount == 200m) && j.Lines.Any(l => l.AccountCode == "100" && l.Amount == -200m));
     }
 
     [Fact]
@@ -122,6 +170,6 @@ public sealed class HotelPostingTests
         Assert.True(catalog.Contains("hotel.charge.room"));
         Assert.True(catalog.Contains("hotel.deposit.cash"));
         Assert.True(catalog.Contains("hotel.payment.comp"));
-        Assert.False(catalog.Contains("hotel.charge.food_beverage")); // F&B geliri fb.room_charge ile bir kez
+        Assert.True(catalog.Contains("hotel.charge.food_beverage")); // yalnız elle girilen (F&B satış olayı olmayan) kalem
     }
 }
