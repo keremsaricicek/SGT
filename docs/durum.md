@@ -19,6 +19,11 @@ logo (`design/marka/`), kararlar belgesi, skill'ler (find-skills, security-audit
   web: bazı onay ekranlarında öneri liste ucu eksik.
 - Para kodu için sahip 03.12'de "her şeye devam" dedi; teknik lider onayı ayrıca kayda geçecek.
 
+## Hız ve hak kuralları (05.12.2026, sahip)
+- Ekran/web ve tekrarlayan işler **Haiku**; kod, para ve güvenlik işleri **Sonnet**. Her ajan dar tek iş (tek modül/ekran grubu).
+- Paralel ajan: eko mod 2 (sahip "hak bitmiyorsa 4" diyebilir). Sınır dolunca ajanlar `SendMessage` ile devam ettirilir.
+- Güvenlik taraması bulguları çalışan ajana iletilir, ayrı tur açılmaz.
+
 ## Sıradaki işler (bu sırayla, tek ajan, Sonnet)
 1. (bitti: 015–029) → (bitti: salon, F&B, muhasebe) → 7. İK → 8. otel → 9. asistan → raporlar/NEXIO.
 
