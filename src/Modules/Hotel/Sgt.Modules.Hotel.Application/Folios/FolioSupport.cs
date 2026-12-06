@@ -74,6 +74,28 @@ public sealed class FolioAccess(IFolioRepository folios, IClock clock)
         folios.Add(folio);
         return folio;
     }
+
+    /// <summary>İşlemin hedef folio'su: kimlik verilmezse ana folio (gerekirse açılır); verilirse konaklamanın kendi folio'su olmalıdır (Spec 062).</summary>
+    public async Task<Result<Folio>> Resolve(TenantId tenantId, Reservation reservation, Guid? folioId, AuditContext audit, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(reservation);
+        if (folioId is null || folioId == reservation.Id)
+        {
+            return await GetOrOpen(tenantId, reservation, audit, ct);
+        }
+
+        var folio = await folios.Get(tenantId, folioId.Value, ct);
+        if (folio is null)
+        {
+            return HotelErrors.FolioNotFound;
+        }
+
+        return folio.ReservationId == reservation.Id ? folio : HotelErrors.ReservationFolioMismatch;
+    }
+
+    /// <summary>Ana folio dışındaki (bölünmüş) folioları; çıkışta hepsi kapatılır.</summary>
+    public async Task<IReadOnlyList<Folio>> Splits(TenantId tenantId, Guid reservationId, CancellationToken ct) =>
+        (await folios.ListByReservation(tenantId, reservationId, ct)).Where(f => f.Id != reservationId).ToList();
 }
 
 /// <summary>Oda ücreti gecelerini folioya yazar (Spec 042 KK2). Anahtar (folio, gece) deterministiktir; mevcut gece atlanır.</summary>
@@ -101,7 +123,7 @@ public static class NightPoster
             }
 
             var entry = folio.PostCharge(
-                NightEntryId(reservation.Id, night), FolioEntryKind.RoomCharge, reservation.NightlyRate, reservation.TaxRatePercent, $"Oda ücreti {night:yyyy-MM-dd}", night, null, null, null, audit, at);
+                NightEntryId(reservation.Id, night), FolioEntryKind.RoomCharge, Money.Of(reservation.RateForNight(night), reservation.Currency), reservation.TaxRatePercent, $"Oda ücreti {night:yyyy-MM-dd}", night, null, null, null, audit, at);
             if (entry.IsFailure)
             {
                 return entry.Error;

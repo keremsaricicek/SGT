@@ -26,6 +26,7 @@ internal sealed partial class HotelDbContext
             e.Property(t => t.Currency).HasColumnType("char(3)");
             e.Property(t => t.NightlyRate).HasPrecision(18, 2);
             e.Property(t => t.TaxRatePercent).HasPrecision(5, 2);
+            e.Property(t => t.Version).IsRowVersion();
         });
 
         modelBuilder.Entity<RoomRow>(e =>
@@ -81,6 +82,7 @@ internal sealed partial class HotelDbContext
             e.Property(r => r.Currency).HasColumnType("char(3)");
             e.Property(r => r.NightlyRate).HasPrecision(18, 2);
             e.Property(r => r.TaxRatePercent).HasPrecision(5, 2);
+            e.Property(r => r.TotalAmount).HasPrecision(18, 2);
             e.Property(r => r.Source).HasMaxLength(12);
             e.Property(r => r.Status).HasMaxLength(12);
             e.Property(r => r.DecisionStatus).HasMaxLength(10);
@@ -110,6 +112,12 @@ internal sealed class RoomTypeRow
     public decimal NightlyRate { get; set; }
 
     public decimal TaxRatePercent { get; set; }
+
+    public bool Active { get; set; } = true;
+
+    public int Touch { get; set; }
+
+    public uint Version { get; set; }
 }
 
 internal sealed class RoomRow
@@ -127,6 +135,8 @@ internal sealed class RoomRow
     public string Status { get; set; } = string.Empty;
 
     public Guid? StatusBy { get; set; }
+
+    public bool Active { get; set; } = true;
 
     public int Touch { get; set; }
 
@@ -185,6 +195,12 @@ internal sealed class ReservationRow
     public decimal NightlyRate { get; set; }
 
     public decimal TaxRatePercent { get; set; }
+
+    public Guid? RatePlanId { get; set; }
+
+    public decimal TotalAmount { get; set; }
+
+    public List<ReservationNightRow> Nights { get; set; } = [];
 
     public string Source { get; set; } = string.Empty;
 

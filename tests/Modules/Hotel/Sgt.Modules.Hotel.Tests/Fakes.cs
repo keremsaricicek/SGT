@@ -35,6 +35,8 @@ internal sealed class FakeRoomTypes : IRoomTypeRepository
 
     public Task<RoomType?> Get(TenantId tenantId, Guid roomTypeId, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(roomTypeId));
 
+    public Task<RoomType?> GetForUpdate(TenantId tenantId, Guid roomTypeId, CancellationToken ct) => Get(tenantId, roomTypeId, ct);
+
     public Task<bool> CodeExists(TenantId tenantId, string code, CancellationToken ct) => Task.FromResult(Items.Values.Any(t => t.Code == code));
 
     public void Add(RoomType roomType) => Items[roomType.Id] = roomType;
@@ -50,13 +52,15 @@ internal sealed class FakeRooms : IRoomRepository
 
     public Task<bool> NumberExists(TenantId tenantId, string number, CancellationToken ct) => Task.FromResult(Items.Values.Any(r => r.Number == number));
 
+    public Task<bool> NumberTaken(TenantId tenantId, string number, Guid excludeId, CancellationToken ct) => Task.FromResult(Items.Values.Any(r => r.Number == number && r.Id != excludeId));
+
     public void Add(Room room) => Items[room.Id] = room;
 
     public Task<IReadOnlyList<Room>> List(TenantId tenantId, Guid? roomTypeId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Room>>(Items.Values.Where(r => roomTypeId is null || r.RoomTypeId == roomTypeId).ToList());
 
     public Task<int> CountSellable(TenantId tenantId, Guid roomTypeId, CancellationToken ct) =>
-        Task.FromResult(Items.Values.Count(r => r.RoomTypeId == roomTypeId && r.Status != HousekeepingStatus.OutOfOrder));
+        Task.FromResult(Items.Values.Count(r => r.RoomTypeId == roomTypeId && r.Active && r.Status != HousekeepingStatus.OutOfOrder));
 }
 
 internal sealed class FakeGuests : IGuestRepository
@@ -87,6 +91,16 @@ internal sealed class FakeReservations : IReservationRepository
     public Dictionary<Guid, Reservation> Items { get; } = [];
 
     public List<Guid> Locked { get; } = [];
+
+    public Task<bool> HasOpenStays(TenantId tenantId, Guid roomTypeId, DateOnly today, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Any(r => r.RoomTypeId == roomTypeId && r.Status is ReservationStatus.Requested or ReservationStatus.Approved or ReservationStatus.CheckedIn && r.Departure > today));
+
+    public Task<IReadOnlyList<Reservation>> InHouseForAudit(TenantId tenantId, DateOnly businessDate, Guid? afterId, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Reservation>>(Items.Values.Where(r => r.Status == ReservationStatus.CheckedIn && r.Arrival <= businessDate && (afterId is null || r.Id.CompareTo(afterId.Value) > 0))
+            .OrderBy(r => r.Id).Take(take).ToList());
+
+    public Task<IReadOnlyList<Reservation>> MissedArrivals(TenantId tenantId, DateOnly businessDate, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Reservation>>(Items.Values.Where(r => r.Status == ReservationStatus.Approved && r.Arrival <= businessDate).OrderBy(r => r.Id).Take(take).ToList());
 
     public Task<Reservation?> Get(TenantId tenantId, Guid reservationId, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(reservationId));
 
@@ -120,6 +134,9 @@ internal sealed class FakeFolios : IFolioRepository
     public Task<Folio?> Get(TenantId tenantId, Guid folioId, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(folioId));
 
     public void Add(Folio folio) => Items[folio.Id] = folio;
+
+    public Task<IReadOnlyList<Folio>> ListByReservation(TenantId tenantId, Guid reservationId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Folio>>(Items.Values.Where(f => f.ReservationId == reservationId).OrderBy(f => f.Window).ToList());
 
     public Task<Guid?> FolioOfSource(TenantId tenantId, Guid sourceId, CancellationToken ct) =>
         Task.FromResult(Items.Values.FirstOrDefault(f => f.FindBySource(sourceId) is not null)?.Id);
@@ -162,4 +179,80 @@ internal sealed class FakeDocumentMatch : Sgt.Modules.CasinoPlayer.Contracts.IPl
     public bool Outcome { get; set; }
 
     public Task<bool> Matches(TenantId tenantId, Guid playerId, string documentNumber, CancellationToken ct) => Task.FromResult(Outcome);
+}
+
+internal sealed class FakeRatePlans : IRatePlanRepository
+{
+    public Dictionary<Guid, RatePlan> Items { get; } = [];
+
+    public Task<RatePlan?> Get(TenantId tenantId, Guid ratePlanId, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(ratePlanId));
+
+    public Task<bool> CodeExists(TenantId tenantId, string code, CancellationToken ct) => Task.FromResult(Items.Values.Any(p => p.Code == code));
+
+    public void Add(RatePlan plan) => Items[plan.Id] = plan;
+
+    public Task<IReadOnlyList<RatePlan>> List(TenantId tenantId, Guid? roomTypeId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<RatePlan>>(Items.Values.Where(p => roomTypeId is null || p.RoomTypeId == roomTypeId).ToList());
+}
+
+internal sealed class FakeNightAudits : INightAuditRepository
+{
+    public Dictionary<DateOnly, NightAuditRun> Items { get; } = [];
+
+    public int Locks { get; private set; }
+
+    public Task<NightAuditRun?> Get(TenantId tenantId, DateOnly businessDate, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(businessDate));
+
+    public Task<DateOnly?> LastClosed(TenantId tenantId, CancellationToken ct) => Task.FromResult<DateOnly?>(Items.Count == 0 ? null : Items.Keys.Max());
+
+    public void Add(NightAuditRun run) => Items[run.BusinessDate] = run;
+
+    public Task Lock(TenantId tenantId, CancellationToken ct)
+    {
+        Locks++;
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<NightAuditRun>> List(TenantId tenantId, DateOnly? before, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<NightAuditRun>>(Items.Values.OrderByDescending(r => r.BusinessDate).Take(take).ToList());
+}
+
+internal sealed class FakeInvoices : IInvoiceRepository, IInvoiceNumbering
+{
+    private readonly Dictionary<string, long> _counters = [];
+
+    public Dictionary<Guid, Invoice> Items { get; } = [];
+
+    public Task<Invoice?> Get(TenantId tenantId, Guid invoiceId, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(invoiceId));
+
+    public Task<Invoice?> FindFor(TenantId tenantId, InvoiceKind kind, Guid folioId, Guid? paymentEntryId, CancellationToken ct) =>
+        Task.FromResult(Items.Values.FirstOrDefault(i => i.Kind == kind && i.FolioId == folioId && i.PaymentEntryId == paymentEntryId));
+
+    public void Add(Invoice invoice) => Items[invoice.Id] = invoice;
+
+    public Task<IReadOnlyList<Invoice>> List(TenantId tenantId, Guid? folioId, DateTimeOffset? beforeAt, Guid? beforeId, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Invoice>>(Items.Values.Where(i => folioId is null || i.FolioId == folioId).OrderByDescending(i => i.IssuedAt).Take(take + 1).ToList());
+
+    public Task<long> Next(TenantId tenantId, string series, CancellationToken ct)
+    {
+        _counters[series] = _counters.GetValueOrDefault(series) + 1;
+        return Task.FromResult(_counters[series]);
+    }
+}
+
+internal sealed class FakeCityLedger : ICityLedgerRepository
+{
+    public Dictionary<Guid, CityLedgerAccount> Items { get; } = [];
+
+    public Task<CityLedgerAccount?> Get(TenantId tenantId, Guid accountId, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(accountId));
+
+    public Task<bool> CodeExists(TenantId tenantId, string code, CancellationToken ct) => Task.FromResult(Items.Values.Any(a => a.Code == code));
+
+    public void Add(CityLedgerAccount account) => Items[account.Id] = account;
+
+    public Task<IReadOnlyList<(Guid Id, string Code, string Name, string Currency, decimal Balance)>> ListWithBalance(TenantId tenantId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<(Guid, string, string, string, decimal)>>(Items.Values.Select(a => (a.Id, a.Code, a.Name, a.Currency, a.Balance)).ToList());
+
+    public Task<IReadOnlyList<CityLedgerEntry>> RecentEntries(TenantId tenantId, Guid accountId, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<CityLedgerEntry>>(Items[accountId].Entries.Reverse().Take(take).ToList());
 }

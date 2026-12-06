@@ -7,6 +7,9 @@ public interface IRoomTypeRepository
 {
     Task<RoomType?> Get(TenantId tenantId, Guid roomTypeId, CancellationToken ct);
 
+    /// <summary>Düzenleme/pasife alma için izlenen kayıt (eşzamanlılık xmin ile; Spec 063).</summary>
+    Task<RoomType?> GetForUpdate(TenantId tenantId, Guid roomTypeId, CancellationToken ct);
+
     Task<bool> CodeExists(TenantId tenantId, string code, CancellationToken ct);
 
     void Add(RoomType roomType);
@@ -19,6 +22,9 @@ public interface IRoomRepository
     Task<Room?> Get(TenantId tenantId, Guid roomId, CancellationToken ct);
 
     Task<bool> NumberExists(TenantId tenantId, string number, CancellationToken ct);
+
+    /// <summary>Numara başka bir odada (excludeId hariç) kullanılıyor mu.</summary>
+    Task<bool> NumberTaken(TenantId tenantId, string number, Guid excludeId, CancellationToken ct);
 
     void Add(Room room);
 
@@ -62,6 +68,15 @@ public interface IReservationRepository
     /// <summary>Oda numarasına (büyük/küçük harf duyarsız, kırpılmış) göre Giriş yapmış konaklama; yoksa null.</summary>
     Task<Reservation?> InHouseByRoomNumber(TenantId tenantId, string roomNumber, CancellationToken ct);
 
+    /// <summary>Oda tipinde bugünden sonra biten Bekleyen/Onaylı/Giriş yapmış rezervasyon var mı (pasife almayı engeller).</summary>
+    Task<bool> HasOpenStays(TenantId tenantId, Guid roomTypeId, DateOnly today, CancellationToken ct);
+
+    /// <summary>Gece denetimi: Giriş yapmış, giriş günü ≤ iş günü olan konaklamalar; kimliğe göre imleçli (afterId'den büyükler), en çok take.</summary>
+    Task<IReadOnlyList<Reservation>> InHouseForAudit(TenantId tenantId, DateOnly businessDate, Guid? afterId, int take, CancellationToken ct);
+
+    /// <summary>Gece denetimi: Onaylı ve giriş günü ≤ iş günü olan (girişi yapılmamış) rezervasyonlar; en çok take.</summary>
+    Task<IReadOnlyList<Reservation>> MissedArrivals(TenantId tenantId, DateOnly businessDate, int take, CancellationToken ct);
+
     /// <summary>Oda tipi başına işlem boyunca süren kilit; müsaitlik okuma ile yazma yarışını serileştirir. Commit ile bırakılır.</summary>
     Task LockRoomType(TenantId tenantId, Guid roomTypeId, CancellationToken ct);
 
@@ -84,4 +99,31 @@ public interface IGuestAnonymizationRepository
     void Add(GuestAnonymization request);
 
     Task<IReadOnlyList<GuestAnonymization>> ListForGuest(TenantId tenantId, Guid guestId, CancellationToken ct);
+}
+
+public interface IRatePlanRepository
+{
+    Task<RatePlan?> Get(TenantId tenantId, Guid ratePlanId, CancellationToken ct);
+
+    Task<bool> CodeExists(TenantId tenantId, string code, CancellationToken ct);
+
+    void Add(RatePlan plan);
+
+    Task<IReadOnlyList<RatePlan>> List(TenantId tenantId, Guid? roomTypeId, CancellationToken ct);
+}
+
+public interface INightAuditRepository
+{
+    Task<NightAuditRun?> Get(TenantId tenantId, DateOnly businessDate, CancellationToken ct);
+
+    /// <summary>Son kapanan iş günü; hiç yoksa null.</summary>
+    Task<DateOnly?> LastClosed(TenantId tenantId, CancellationToken ct);
+
+    void Add(NightAuditRun run);
+
+    /// <summary>Tenant başına gece denetimi kilidi (işlem boyunca; commit ile bırakılır). Her parti öncesi yeniden alınır.</summary>
+    Task Lock(TenantId tenantId, CancellationToken ct);
+
+    /// <summary>En yeni iş gününden eskiye; before verilirse yalnız ondan eskiler; en çok take satır.</summary>
+    Task<IReadOnlyList<NightAuditRun>> List(TenantId tenantId, DateOnly? before, int take, CancellationToken ct);
 }

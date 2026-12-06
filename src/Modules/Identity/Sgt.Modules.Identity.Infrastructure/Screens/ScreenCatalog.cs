@@ -144,18 +144,22 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("assistant.history", Product.Assistant, ["purge", "destroy"]),
 
         // Otel / S Vista (Spec 041-044; lisans anahtarı S Vista, S Plus gerekmez)
-        new("hotel.room_types", Product.SVista, ["define"]),
-        new("hotel.rooms", Product.SVista, ["define"]),
+        new("hotel.room_types", Product.SVista, ["define", "edit", "deactivate"]),
+        new("hotel.rooms", Product.SVista, ["define", "edit", "deactivate"]),
         new("hotel.guests", Product.SVista, ["create", "anonymize_request", "anonymize_approve"]),
         new("hotel.reservations", Product.SVista, ["create", "approve", "cancel", "assign_guest", "request"]),
         new("hotel.frontdesk", Product.SVista, ["check_in", "check_out", "no_show"]),
-        new("hotel.folios", Product.SVista, ["post", "post_nights", "reverse_request", "reverse_approve", "assign_unmatched", "reject_unmatched"]),
+        new("hotel.folios", Product.SVista, ["post", "post_nights", "reverse_request", "reverse_approve", "assign_unmatched", "reject_unmatched", "split", "transfer"]),
         new("hotel.payments", Product.SVista, ["take"]),
         new("hotel.settings", Product.SVista, ["propose", "approve"]),
         new("hotel.casino", Product.SVista, ["link"]),
         new("hotel.housekeeping", Product.SVista, ["update", "inspect"]),
         new("hotel.maintenance", Product.SVista, ["create", "update"]),
         new("hotel.services", Product.SVista, ["define", "book", "complete"]),
+        new("hotel.rate_plans", Product.SVista, ["define", "season", "deactivate"]),
+        new("hotel.night_audit", Product.SVista, ["run"]),
+        new("hotel.invoices", Product.SVista, ["issue"]),
+        new("hotel.city_ledger", Product.SVista, ["define", "transfer", "settle"]),
 
         // Raporlar
         new("report.daily", Product.SPlus, []),

@@ -334,6 +334,23 @@ public sealed class HotelFolioPostingConsumer(IAutoPoster poster, IAccountingInb
     }
 }
 
+/// <summary>
+/// Otel cari hesap (city ledger) tahsilatı (Spec 062): şirket havale/kartla öder (Settled) → banka borç, alıcılar (120) alacak. Folio bakiyesinin cariye aktarımı
+/// (Transferred) yevmiye üretmez: misafir ve şirket alacağı standart planda aynı 120 Alıcılar hesabındadır (alt hesap ayrımı otel cari defterindedir).
+/// </summary>
+public sealed class HotelCityLedgerPostingConsumer(IAutoPoster poster, IAccountingInbox inbox, IAccountingUnitOfWork unitOfWork) : PostingConsumer<HotelCityLedgerChangedV1>(poster, inbox, unitOfWork)
+{
+    public override IReadOnlyList<SourceKeyInfo> Keys { get; } =
+    [
+        new("hotel.city_ledger.settlement", "Otel cari hesap tahsilatı (banka/POS; şirketten alacak kapanır)"),
+    ];
+
+    protected override Guid SourceId(HotelCityLedgerChangedV1 e) => e.EntryId ?? e.EventId;
+
+    protected override IReadOnlyList<SourceFact> Facts(HotelCityLedgerChangedV1 e) =>
+        e.Change == "Settled" ? One("hotel.city_ledger.settlement", e.Currency, e.Amount, $"Otel cari tahsilat {e.AccountId} {e.Method}") : None;
+}
+
 /// <summary>Kayıtlı tüm <see cref="IPostingSource"/>'lardan kaynak anahtarı kataloğu.</summary>
 public sealed class SourceKeyCatalog(IEnumerable<IPostingSource> sources) : ISourceKeyCatalog
 {

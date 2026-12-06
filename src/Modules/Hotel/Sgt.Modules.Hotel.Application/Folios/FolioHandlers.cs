@@ -5,7 +5,7 @@ using Sgt.Modules.Hotel.Domain;
 namespace Sgt.Modules.Hotel.Application.Folios;
 
 /// <summary>EntryId istemci idempotency anahtarıdır. Kind: FoodBeverage, Spa, MeetingRoom, Laundry, Other. Açıklamaya kişisel/sağlık verisi yazılmaz.</summary>
-public sealed record PostChargeCommand(TenantId TenantId, Guid ReservationId, Guid EntryId, string Kind, decimal Amount, string Description, AuditContext Audit);
+public sealed record PostChargeCommand(TenantId TenantId, Guid ReservationId, Guid EntryId, string Kind, decimal Amount, string Description, AuditContext Audit, Guid? FolioId = null);
 
 /// <summary>Elle kalem (Spec 042 KK1). Vergi: F&amp;B 0 (F&amp;B'de beyan), diğerleri tesis varsayılanı.</summary>
 public sealed class PostChargeHandler(IReservationRepository reservations, FolioAccess access, ITaxSettingsRepository tax, IClock clock, IHotelUnitOfWork unitOfWork)
@@ -25,7 +25,13 @@ public sealed class PostChargeHandler(IReservationRepository reservations, Folio
             return HotelErrors.InvalidEntryKind;
         }
 
-        var folio = await access.GetOrOpen(command.TenantId, reservation, command.Audit, ct);
+        var resolved = await access.Resolve(command.TenantId, reservation, command.FolioId, command.Audit, ct);
+        if (resolved.IsFailure)
+        {
+            return resolved.Error;
+        }
+
+        var folio = resolved.Value;
         if (folio.FindEntry(command.EntryId) is { } existing)
         {
             return existing.Kind == kind && existing.Amount.Amount == command.Amount && existing.Description == (command.Description ?? string.Empty).Trim() && !existing.IsReversal
@@ -88,7 +94,7 @@ public sealed class PostNightsHandler(IReservationRepository reservations, Folio
 
 /// <summary>PaymentId istemci idempotency anahtarıdır. Method: Cash, Card, BankTransfer, Comp. Currency boşsa folio para birimi.</summary>
 public sealed record TakePaymentCommand(
-    TenantId TenantId, Guid ReservationId, Guid PaymentId, string Method, decimal Amount, string? Currency, bool IsDeposit, AuditContext Audit);
+    TenantId TenantId, Guid ReservationId, Guid PaymentId, string Method, decimal Amount, string? Currency, bool IsDeposit, AuditContext Audit, Guid? FolioId = null);
 
 public sealed record PaymentResult(Guid PaymentId, string FolioCurrency, decimal FolioAmount, string Currency, decimal Amount, decimal? Rate, decimal Balance);
 
@@ -116,7 +122,13 @@ public sealed class TakePaymentHandler(
             return HotelErrors.UnsupportedCurrency;
         }
 
-        var folio = await access.GetOrOpen(command.TenantId, reservation, command.Audit, ct);
+        var resolved = await access.Resolve(command.TenantId, reservation, command.FolioId, command.Audit, ct);
+        if (resolved.IsFailure)
+        {
+            return resolved.Error;
+        }
+
+        var folio = resolved.Value;
         if (folio.FindEntry(command.PaymentId) is { } existing)
         {
             var original = existing.Original ?? existing.Amount;
@@ -267,6 +279,15 @@ public sealed class CheckOutHandler(IReservationRepository reservations, IRoomRe
             return closed;
         }
 
+        foreach (var split in await access.Splits(command.TenantId, reservation.Id, ct))
+        {
+            var splitClosed = split.Close(command.Audit, now);
+            if (splitClosed.IsFailure && splitClosed.Error != HotelErrors.FolioClosed)
+            {
+                return splitClosed;
+            }
+        }
+
         var departed = reservation.CheckOut(command.Audit, now);
         if (departed.IsFailure)
         {
@@ -283,13 +304,13 @@ public sealed record GetFolioQuery(TenantId TenantId, Guid FolioId);
 
 public sealed record FolioEntryView(
     Guid Id, string Kind, string Direction, decimal Amount, decimal TaxRatePercent, decimal Tax, string Description, DateOnly? NightDate, Guid? ReversesEntryId,
-    bool IsDeposit, string? OriginalCurrency, decimal? OriginalAmount, decimal? Rate, Guid? PlayerId, DateTimeOffset At);
+    bool IsDeposit, string? OriginalCurrency, decimal? OriginalAmount, decimal? Rate, Guid? PlayerId, DateTimeOffset At, Guid? TransferredFromEntryId = null);
 
 public sealed record FolioReversalView(Guid Id, Guid EntryId, string Note, string Status, Guid RequestedBy, Guid? DecidedBy);
 
 public sealed record FolioView(
     Guid Id, string Currency, string Status, decimal Debit, decimal Credit, decimal Balance, decimal TaxTotal, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt,
-    IReadOnlyList<FolioEntryView> Entries, IReadOnlyList<FolioReversalView> Reversals);
+    IReadOnlyList<FolioEntryView> Entries, IReadOnlyList<FolioReversalView> Reversals, Guid? ReservationId = null, int Window = 1, string? Label = null);
 
 public sealed class GetFolioHandler(IFolioRepository folios) : IQueryHandler<GetFolioQuery, FolioView?>
 {
@@ -303,9 +324,10 @@ public sealed class GetFolioHandler(IFolioRepository folios) : IQueryHandler<Get
                 f.Id, f.Currency, f.Status.ToString(), f.DebitTotal, f.CreditTotal, f.Balance, f.TaxTotal, f.OpenedAt, f.ClosedAt,
                 f.Entries.OrderBy(e => e.At).Select(e => new FolioEntryView(
                     e.Id, e.Kind.ToString(), e.Direction.ToString(), e.Amount.Amount, e.TaxRatePercent, e.Tax, e.Description, e.NightDate, e.ReversesEntryId, e.IsDeposit,
-                    e.Original?.Currency, e.Original?.Amount, e.Rate, e.PlayerId, e.At)).ToList(),
+                    e.Original?.Currency, e.Original?.Amount, e.Rate, e.PlayerId, e.At, e.TransferredFromEntryId)).ToList(),
                 f.Reversals.OrderBy(r => r.RequestedAt).Select(r => new FolioReversalView(
-                    r.Id, r.EntryId, r.Note, r.Decision.Status.ToString(), r.Decision.RequestedBy.Value, r.Decision.DecidedBy?.Value)).ToList());
+                    r.Id, r.EntryId, r.Note, r.Decision.Status.ToString(), r.Decision.RequestedBy.Value, r.Decision.DecidedBy?.Value)).ToList(),
+                f.ReservationId, f.Window, f.Label);
     }
 }
 

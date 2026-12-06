@@ -44,6 +44,7 @@ public static class DefaultMappingCatalog
         new("hotel.deposit.cash", "100", "340", null, null),
         new("hotel.deposit.card", "102", "340", null, null),
         new("hotel.deposit.bank_transfer", "102", "340", null, null),
+        new("hotel.city_ledger.settlement", "102", "120", null, null),
 
         // İK/bordro (335 = personele borçlar; 336 = ödenecek bahşiş; 196 = personel avansları).
         new("payroll.salary_expense", "720", "335", null, null),

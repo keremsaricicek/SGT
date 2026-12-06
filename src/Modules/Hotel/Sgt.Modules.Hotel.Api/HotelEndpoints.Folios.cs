@@ -9,10 +9,10 @@ using Sgt.Modules.Hotel.Application.Settings;
 namespace Sgt.Modules.Hotel.Api;
 
 /// <summary>EntryId idempotency anahtarı. Kind: FoodBeverage, Spa, MeetingRoom, Laundry, Other. Açıklamaya kişisel/sağlık verisi yazılmaz.</summary>
-public sealed record PostChargeRequest(Guid EntryId, string Kind, decimal Amount, string Description, string ReasonCode);
+public sealed record PostChargeRequest(Guid EntryId, string Kind, decimal Amount, string Description, string ReasonCode, Guid? FolioId = null);
 
 /// <summary>PaymentId idempotency anahtarı. Method: Cash, Card, BankTransfer, Comp. Currency boşsa folio para birimi; farklıysa Configuration kuruyla çevrilir.</summary>
-public sealed record TakePaymentRequest(Guid PaymentId, string Method, decimal Amount, string? Currency, bool IsDeposit, string ReasonCode);
+public sealed record TakePaymentRequest(Guid PaymentId, string Method, decimal Amount, string? Currency, bool IsDeposit, string ReasonCode, Guid? FolioId = null);
 
 /// <summary>RequestId idempotency anahtarı. Note'a kişisel/sağlık verisi yazılmaz.</summary>
 public sealed record RequestReversalRequest(Guid RequestId, Guid EntryId, string Note, string ReasonCode);
@@ -30,7 +30,7 @@ public static partial class HotelEndpoints
             .RequirePermission("hotel.folios:view").Produces<FolioView>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound).ProducesQueryProblems();
 
         api.MapPost("/folios/{reservationId:guid}/charges", async (Guid reservationId, PostChargeRequest b, IRequestContext r, ICommandHandler<PostChargeCommand, Guid> h, CancellationToken ct) =>
-            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new PostChargeCommand(r.TenantId, reservationId, b.EntryId, b.Kind, b.Amount, b.Description, a), ct))
+            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new PostChargeCommand(r.TenantId, reservationId, b.EntryId, b.Kind, b.Amount, b.Description, a, b.FolioId), ct))
                 .ToHttp(id => Results.Created($"/api/v1/hotel/folios/{reservationId}/entries/{id}", new CreatedId(id)))))
             .RequirePermission("hotel.folios:post").ProducesCreatedCommand();
 
@@ -39,7 +39,7 @@ public static partial class HotelEndpoints
             .RequirePermission("hotel.folios:post_nights").Produces<PostNightsResult>(StatusCodes.Status200OK).ProducesCommandProblems();
 
         api.MapPost("/folios/{reservationId:guid}/payments", async (Guid reservationId, TakePaymentRequest b, IRequestContext r, ICommandHandler<TakePaymentCommand, PaymentResult> h, CancellationToken ct) =>
-            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new TakePaymentCommand(r.TenantId, reservationId, b.PaymentId, b.Method, b.Amount, b.Currency, b.IsDeposit, a), ct))
+            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new TakePaymentCommand(r.TenantId, reservationId, b.PaymentId, b.Method, b.Amount, b.Currency, b.IsDeposit, a, b.FolioId), ct))
                 .ToHttp(Results.Ok)))
             .RequirePermission("hotel.payments:take").Produces<PaymentResult>(StatusCodes.Status200OK).ProducesCommandProblems();
 

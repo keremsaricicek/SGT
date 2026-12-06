@@ -32,6 +32,24 @@ internal sealed class RoomTypeRepository(HotelDbContext db, TrackedHotel tracked
         return row is null ? null : ToDomain(row);
     }
 
+    public async Task<RoomType?> GetForUpdate(TenantId tenantId, Guid roomTypeId, CancellationToken ct)
+    {
+        if (tracked.RoomTypes.Keys.SingleOrDefault(t => t.TenantId == tenantId && t.Id == roomTypeId) is { } known)
+        {
+            return known;
+        }
+
+        var row = await db.RoomTypes.SingleOrDefaultAsync(t => t.TenantId == tenantId.Value && t.Id == roomTypeId, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var type = ToDomain(row);
+        tracked.RoomTypes[type] = row;
+        return type;
+    }
+
     public Task<bool> CodeExists(TenantId tenantId, string code, CancellationToken ct) => db.RoomTypes.AnyAsync(t => t.TenantId == tenantId.Value && t.Code == code, ct);
 
     public void Add(RoomType roomType) => tracked.RoomTypes[roomType] = null;
@@ -40,7 +58,7 @@ internal sealed class RoomTypeRepository(HotelDbContext db, TrackedHotel tracked
         (await db.RoomTypes.AsNoTracking().Where(t => t.TenantId == tenantId.Value).OrderBy(t => t.Code).ToListAsync(ct)).Select(ToDomain).ToList();
 
     private static RoomType ToDomain(RoomTypeRow r) =>
-        RoomType.Restore(r.Id, new TenantId(r.TenantId), r.Code, r.Name, r.MaxOccupancy, Money.Of(r.NightlyRate, r.Currency), r.TaxRatePercent);
+        RoomType.Restore(r.Id, new TenantId(r.TenantId), r.Code, r.Name, r.MaxOccupancy, Money.Of(r.NightlyRate, r.Currency), r.TaxRatePercent, r.Active);
 }
 
 internal sealed class RoomRepository(HotelDbContext db, TrackedHotel tracked) : IRoomRepository
@@ -65,6 +83,9 @@ internal sealed class RoomRepository(HotelDbContext db, TrackedHotel tracked) : 
 
     public Task<bool> NumberExists(TenantId tenantId, string number, CancellationToken ct) => db.Rooms.AnyAsync(r => r.TenantId == tenantId.Value && r.Number == number, ct);
 
+    public Task<bool> NumberTaken(TenantId tenantId, string number, Guid excludeId, CancellationToken ct) =>
+        db.Rooms.AsNoTracking().AnyAsync(r => r.TenantId == tenantId.Value && r.Number == number && r.Id != excludeId, ct);
+
     public void Add(Room room) => tracked.Rooms[room] = null;
 
     public async Task<IReadOnlyList<Room>> List(TenantId tenantId, Guid? roomTypeId, CancellationToken ct)
@@ -81,11 +102,11 @@ internal sealed class RoomRepository(HotelDbContext db, TrackedHotel tracked) : 
     public Task<int> CountSellable(TenantId tenantId, Guid roomTypeId, CancellationToken ct)
     {
         var outOfOrder = nameof(HousekeepingStatus.OutOfOrder);
-        return db.Rooms.CountAsync(r => r.TenantId == tenantId.Value && r.RoomTypeId == roomTypeId && r.Status != outOfOrder, ct);
+        return db.Rooms.CountAsync(r => r.TenantId == tenantId.Value && r.RoomTypeId == roomTypeId && r.Active && r.Status != outOfOrder, ct);
     }
 
     internal static Room ToDomain(RoomRow r) =>
-        Room.Restore(r.Id, new TenantId(r.TenantId), r.Number, r.Floor, r.RoomTypeId, Enum.Parse<HousekeepingStatus>(r.Status), r.StatusBy is { } by ? new UserId(by) : null);
+        Room.Restore(r.Id, new TenantId(r.TenantId), r.Number, r.Floor, r.RoomTypeId, Enum.Parse<HousekeepingStatus>(r.Status), r.StatusBy is { } by ? new UserId(by) : null, r.Active);
 }
 
 internal sealed class GuestRepository(HotelDbContext db, TrackedHotel tracked, IPersonalDataProtector protector) : IGuestRepository
@@ -198,7 +219,7 @@ internal sealed class ReservationRepository(HotelDbContext db, TrackedHotel trac
             return known;
         }
 
-        var row = await db.Reservations.SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Id == reservationId, ct);
+        var row = await db.Reservations.Include(r => r.Nights).SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Id == reservationId, ct);
         if (row is null)
         {
             return null;
@@ -245,6 +266,48 @@ internal sealed class ReservationRepository(HotelDbContext db, TrackedHotel trac
             .Where(x => x.r.TenantId == tenantId.Value && x.r.Status == checkedIn && EF.Functions.ILike(x.Number, pattern, "\\"))
             .Select(x => x.r).FirstOrDefaultAsync(ct);
         return row is null ? null : await Get(tenantId, row.Id, ct);
+    }
+
+    public async Task<bool> HasOpenStays(TenantId tenantId, Guid roomTypeId, DateOnly today, CancellationToken ct)
+    {
+        string[] open = [nameof(ReservationStatus.Requested), nameof(ReservationStatus.Approved), nameof(ReservationStatus.CheckedIn)];
+        return await db.Reservations.AsNoTracking().AnyAsync(r => r.TenantId == tenantId.Value && r.RoomTypeId == roomTypeId && open.Contains(r.Status) && r.Departure > today, ct);
+    }
+
+    public async Task<IReadOnlyList<Reservation>> InHouseForAudit(TenantId tenantId, DateOnly businessDate, Guid? afterId, int take, CancellationToken ct)
+    {
+        var checkedIn = nameof(ReservationStatus.CheckedIn);
+        var query = db.Reservations.Include(r => r.Nights).Where(r => r.TenantId == tenantId.Value && r.Status == checkedIn && r.Arrival <= businessDate);
+        if (afterId is { } after)
+        {
+            query = query.Where(r => r.Id.CompareTo(after) > 0);
+        }
+
+        return Track(await query.OrderBy(r => r.Id).Take(take).ToListAsync(ct));
+    }
+
+    public async Task<IReadOnlyList<Reservation>> MissedArrivals(TenantId tenantId, DateOnly businessDate, int take, CancellationToken ct)
+    {
+        var approved = nameof(ReservationStatus.Approved);
+        return Track(await db.Reservations.Where(r => r.TenantId == tenantId.Value && r.Status == approved && r.Arrival <= businessDate).OrderBy(r => r.Id).Take(take).ToListAsync(ct));
+    }
+
+    private List<Reservation> Track(List<ReservationRow> rows)
+    {
+        var list = new List<Reservation>(rows.Count);
+        foreach (var row in rows)
+        {
+            var known = tracked.Reservations.Keys.SingleOrDefault(r => r.TenantId.Value == row.TenantId && r.Id == row.Id);
+            if (known is null)
+            {
+                known = ToDomain(row);
+                tracked.Reservations[known] = row;
+            }
+
+            list.Add(known);
+        }
+
+        return list;
     }
 
     public async Task LockRoomType(TenantId tenantId, Guid roomTypeId, CancellationToken ct)
@@ -298,20 +361,29 @@ internal sealed class ReservationRepository(HotelDbContext db, TrackedHotel trac
         r.DecisionStatus is { } d
             ? FourEyesDecision.Restore(new UserId(r.RequestedBy), Enum.Parse<DecisionStatus>(d), r.DecidedBy is { } by ? new UserId(by) : null, r.DecidedAt)
             : null,
-        r.CheckedInAt, r.CheckedOutAt);
+        r.CheckedInAt, r.CheckedOutAt, r.RatePlanId, r.TotalAmount, r.Nights.Select(n => new NightRate(n.Night, n.Amount)).OrderBy(n => n.Night));
 }
 
 internal sealed partial class HotelUnitOfWork
 {
     private void SyncSetup()
     {
-        foreach (var type in tracked.RoomTypes.Where(kv => kv.Value is null).Select(kv => kv.Key).ToList())
+        foreach (var (type, existing) in tracked.RoomTypes.ToList())
         {
-            db.RoomTypes.Add(new RoomTypeRow
+            if (existing is null)
             {
-                TenantId = type.TenantId.Value, Id = type.Id, Code = type.Code, Name = type.Name, MaxOccupancy = type.MaxOccupancy, Currency = type.NightlyRate.Currency,
-                NightlyRate = type.NightlyRate.Amount, TaxRatePercent = type.TaxRatePercent,
-            });
+                db.RoomTypes.Add(new RoomTypeRow
+                {
+                    TenantId = type.TenantId.Value, Id = type.Id, Code = type.Code, Name = type.Name, MaxOccupancy = type.MaxOccupancy, Currency = type.NightlyRate.Currency,
+                    NightlyRate = type.NightlyRate.Amount, TaxRatePercent = type.TaxRatePercent, Active = type.Active,
+                });
+            }
+            else if (type.PendingChanges.Count > 0)
+            {
+                (existing.Name, existing.MaxOccupancy, existing.Active) = (type.Name, type.MaxOccupancy, type.Active);
+                existing.Touch++;
+            }
+
             PublishChanges(type.TenantId, "RoomType", type.Id, type.PendingChanges);
             type.ClearPendingChanges();
         }
@@ -322,6 +394,7 @@ internal sealed partial class HotelUnitOfWork
         {
             var row = existing ?? db.Rooms.Add(new RoomRow { TenantId = room.TenantId.Value, Id = room.Id, Number = room.Number, Floor = room.Floor, RoomTypeId = room.RoomTypeId }).Entity;
             tracked.Rooms[room] = row;
+            (row.Number, row.Floor, row.Active) = (room.Number, room.Floor, room.Active);
             row.Status = room.Status.ToString();
             row.StatusBy = room.StatusBy?.Value;
             if (room.PendingChanges.Count > 0)
@@ -388,6 +461,8 @@ internal sealed partial class HotelUnitOfWork
             {
                 TenantId = reservation.TenantId.Value, Id = reservation.Id, RoomTypeId = reservation.RoomTypeId, Arrival = reservation.Arrival, Departure = reservation.Departure,
                 Adults = reservation.Adults, Currency = reservation.Currency, NightlyRate = reservation.NightlyRate.Amount, TaxRatePercent = reservation.TaxRatePercent,
+                RatePlanId = reservation.RatePlanId, TotalAmount = reservation.TotalAmount,
+                Nights = reservation.NightRates.Select(n => new ReservationNightRow { TenantId = reservation.TenantId.Value, ReservationId = reservation.Id, Night = n.Night, Amount = n.Amount }).ToList(),
                 Source = reservation.Source.ToString(), RequestedBy = reservation.RequestedBy.Value, CreatedAt = reservation.CreatedAt,
                 CreateTerminal = first?.Terminal ?? string.Empty, CreateReasonCode = first?.Reason.Value ?? string.Empty, CreateCorrelationId = first?.CorrelationId ?? Guid.Empty,
             }).Entity;

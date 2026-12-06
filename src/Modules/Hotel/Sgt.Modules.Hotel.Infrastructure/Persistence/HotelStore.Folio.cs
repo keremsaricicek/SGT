@@ -35,6 +35,24 @@ internal sealed class FolioRepository(HotelDbContext db, TrackedHotel tracked) :
 
     public void Add(Folio folio) => tracked.Folios[folio] = null;
 
+    public async Task<IReadOnlyList<Folio>> ListByReservation(TenantId tenantId, Guid reservationId, CancellationToken ct)
+    {
+        var result = new List<Folio>();
+        var known = tracked.Folios.Keys.Where(f => f.TenantId == tenantId && f.ReservationId == reservationId).ToList();
+        result.AddRange(known);
+        var ids = known.Select(f => f.Id).ToList();
+        var rows = await db.Folios.AsSplitQuery().Include(f => f.Entries).Include(f => f.Reversals)
+            .Where(f => f.TenantId == tenantId.Value && f.ReservationId == reservationId && !ids.Contains(f.Id)).ToListAsync(ct);
+        foreach (var row in rows)
+        {
+            var folio = ToDomain(row);
+            tracked.Folios[folio] = row;
+            result.Add(folio);
+        }
+
+        return result.OrderBy(f => f.Window).ToList();
+    }
+
     public async Task<Guid?> FolioOfSource(TenantId tenantId, Guid sourceId, CancellationToken ct) =>
         await db.FolioEntries.AsNoTracking().Where(e => e.TenantId == tenantId.Value && e.SourceId == sourceId).Select(e => (Guid?)e.FolioId).FirstOrDefaultAsync(ct);
 
@@ -43,13 +61,14 @@ internal sealed class FolioRepository(HotelDbContext db, TrackedHotel tracked) :
         r.Entries.OrderBy(e => e.At).ThenBy(e => e.ReversesEntryId != null).Select(e => new FolioEntry(
             e.Id, Enum.Parse<FolioEntryKind>(e.Kind), Enum.Parse<EntryDirection>(e.Direction), Money.Of(e.Amount, r.Currency), e.TaxRatePercent, e.Description, e.NightDate, e.SourceId,
             e.ReversesEntryId, e.IsDeposit, e.OriginalCurrency is { } oc ? Money.Of(e.OriginalAmount!.Value, oc) : null, e.Rate, e.PlayerId,
-            new AuditContext(new UserId(e.ActorId), e.Terminal, ReasonCode.Of(e.ReasonCode), e.CorrelationId), e.At)),
+            new AuditContext(new UserId(e.ActorId), e.Terminal, ReasonCode.Of(e.ReasonCode), e.CorrelationId), e.At, e.TransferredFromEntryId)),
         r.Reversals.OrderBy(x => x.RequestedAt).Select(x => FolioReversalRequest.Restore(
             x.Id, x.EntryId, x.Note, FourEyesDecision.Restore(new UserId(x.RequestedBy), Enum.Parse<DecisionStatus>(x.Status), x.DecidedBy is { } d ? new UserId(d) : null, x.DecidedAt),
             x.RequestedAt, new AuditContext(new UserId(x.RequestedBy), x.RequestTerminal, ReasonCode.Of(x.RequestReasonCode), x.RequestCorrelationId),
             x.DecidedBy is { } who && x.DecisionTerminal is { } t && x.DecisionReasonCode is { } rc && x.DecisionCorrelationId is { } cid
                 ? new AuditContext(new UserId(who), t, ReasonCode.Of(rc), cid)
-                : null)));
+                : null)),
+        r.ReservationId, r.Window, r.Label);
 }
 
 internal sealed class TaxSettingsRepository(HotelDbContext db, TrackedHotel tracked) : ITaxSettingsRepository
@@ -106,6 +125,7 @@ internal sealed partial class HotelUnitOfWork
             var row = existing ?? db.Folios.Add(new FolioRow
             {
                 TenantId = folio.TenantId.Value, Id = folio.Id, Currency = folio.Currency, OpenedBy = folio.OpenedBy.Value, OpenedAt = folio.OpenedAt,
+                ReservationId = folio.ReservationId, Window = folio.Window, Label = folio.Label,
             }).Entity;
             tracked.Folios[folio] = row;
             row.Status = folio.Status.ToString();
@@ -124,7 +144,7 @@ internal sealed partial class HotelUnitOfWork
                 {
                     TenantId = folio.TenantId.Value, Id = e.Id, FolioId = folio.Id, Kind = e.Kind.ToString(), Direction = e.Direction.ToString(), Amount = e.Amount.Amount,
                     TaxRatePercent = e.TaxRatePercent, Description = e.Description, NightDate = e.NightDate, SourceId = e.SourceId, ReversesEntryId = e.ReversesEntryId,
-                    IsDeposit = e.IsDeposit, OriginalCurrency = e.Original?.Currency, OriginalAmount = e.Original?.Amount, Rate = e.Rate, PlayerId = e.PlayerId,
+                    IsDeposit = e.IsDeposit, OriginalCurrency = e.Original?.Currency, OriginalAmount = e.Original?.Amount, Rate = e.Rate, PlayerId = e.PlayerId, TransferredFromEntryId = e.TransferredFromEntryId,
                     ActorId = e.Audit.Actor.Value, Terminal = e.Audit.Terminal, ReasonCode = e.Audit.Reason.Value, CorrelationId = e.Audit.CorrelationId, At = e.At,
                 });
             }
@@ -180,7 +200,7 @@ internal sealed partial class HotelUnitOfWork
                 c.Id, c.Audit.CorrelationId, c.At, folio.TenantId, c.Audit, folio.Id, c.Kind, entry?.Id, entry?.Kind.ToString(), folio.Currency,
                 entry?.Amount.Amount ?? 0m, entry is null ? 0m : entry.Tax, entry?.PlayerId, c.Detail, origin?.IsDeposit ?? false, origin?.SourceId,
                 (origin?.Original ?? origin?.Amount)?.Currency, (origin?.Original ?? origin?.Amount)?.Amount ?? 0m));
-            if (entry is null || entry.IsCharge || entry.Kind == FolioEntryKind.Comp)
+            if (entry is null || entry.IsCharge || entry.Kind is FolioEntryKind.Comp or FolioEntryKind.CityLedger)
             {
                 continue;
             }

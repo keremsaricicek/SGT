@@ -13,6 +13,7 @@ public sealed class ReservationTests
     private readonly FakeRooms _rooms = new();
     private readonly FakeGuests _guests = new();
     private readonly FakeReservations _reservations = new();
+    private readonly FakeRatePlans _plans = new();
     private readonly FakeUnitOfWork _uow = new();
     private readonly FixedClock _clock = new();
 
@@ -47,7 +48,7 @@ public sealed class ReservationTests
     }
 
     private Task<Result<Guid>> Reserve(Guid typeId, int fromOffset = 0, int nights = 2, Guid? guest = null, Guid? id = null, int adults = 1, UserId? actor = null) =>
-        new CreateReservationHandler(_reservations, _types, _guests, Guard(), _clock, _uow).Handle(
+        new CreateReservationHandler(_reservations, _types, _guests, Guard(), new Sgt.Modules.Hotel.Application.Pricing.StayPricer(_plans), _clock, _uow).Handle(
             new CreateReservationCommand(T.Tenant, id ?? Guid.NewGuid(), typeId, T.Today.AddDays(fromOffset), T.Today.AddDays(fromOffset + nights), adults, guest, T.Audit(actor)), default);
 
     [Fact]

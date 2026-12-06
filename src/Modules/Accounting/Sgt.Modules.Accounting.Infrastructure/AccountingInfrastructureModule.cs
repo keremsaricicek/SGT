@@ -65,6 +65,7 @@ public static class AccountingInfrastructureModule
         AddConsumer<FbCompRedeemedV1, FbCompPostingConsumer>(services);
         AddConsumer<FbRoomChargeRequestedV1, FbRoomChargePostingConsumer>(services);
         AddConsumer<HotelFolioChangedV1, HotelFolioPostingConsumer>(services);
+        AddConsumer<HotelCityLedgerChangedV1, HotelCityLedgerPostingConsumer>(services);
         AddConsumer<FbRoomChargeRejectedV1, FbRoomChargeRejectedPostingConsumer>(services);
         AddConsumer<FbPaymentCorrectedV1, FbPaymentCorrectedPostingConsumer>(services);
         AddConsumer<PayrollPaidV1, PayrollPaidPostingConsumer>(services);

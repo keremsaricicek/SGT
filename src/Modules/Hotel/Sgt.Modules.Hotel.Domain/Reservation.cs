@@ -66,6 +66,17 @@ public sealed class Reservation
 
     public decimal TaxRatePercent { get; }
 
+    /// <summary>Fiyatın geldiği fiyat planı (Spec 059); yoksa oda tipi taban fiyatı.</summary>
+    public Guid? RatePlanId { get; private set; }
+
+    /// <summary>Konaklamanın brüt toplamı (anlık görüntü; gece fiyatlarının toplamı).</summary>
+    public decimal TotalAmount { get; private set; }
+
+    /// <summary>Gece gece fiyat anlık görüntüsü; boşsa her gece <see cref="NightlyRate"/>. Yalnız tek kayıt okumalarında (Get) yüklenir.</summary>
+    public IReadOnlyList<NightRate> NightRates => _nightRates;
+
+    private readonly List<NightRate> _nightRates = [];
+
     public ReservationSource Source { get; }
 
     public ReservationStatus Status { get; private set; }
@@ -101,9 +112,12 @@ public sealed class Reservation
 
     public IReadOnlyList<HotelChange> PendingChanges => _pending;
 
+    /// <summary>Bir gecenin ücreti: anlık görüntüde varsa o gecenin fiyatı, yoksa gecelik fiyat.</summary>
+    public decimal RateForNight(DateOnly night) => _nightRates.Find(n => n.Night == night)?.Amount ?? NightlyRate.Amount;
+
     public static Result<Reservation> Request(
         Guid id, TenantId tenantId, RoomType roomType, DateOnly arrival, DateOnly departure, int adults, ReservationSource source, Guid? guestId, Guid? playerId,
-        DateOnly today, AuditContext audit, DateTimeOffset at)
+        DateOnly today, AuditContext audit, DateTimeOffset at, StayQuote? quote = null)
     {
         ArgumentNullException.ThrowIfNull(roomType);
         ArgumentNullException.ThrowIfNull(audit);
@@ -123,8 +137,23 @@ public sealed class Reservation
             return HotelErrors.SourcePlayerRequired;
         }
 
+        if (quote is not null && (quote.Currency != roomType.NightlyRate.Currency || quote.Nights.Count != nights || quote.Nights[0].Night != arrival))
+        {
+            return HotelErrors.InvalidStay;
+        }
+
         var status = source == ReservationSource.FrontDesk ? ReservationStatus.Approved : ReservationStatus.Requested;
-        var r = new Reservation(id, tenantId, roomType.Id, arrival, departure, adults, roomType.NightlyRate, roomType.TaxRatePercent, source, status, audit.Actor, at, guestId, playerId);
+        var rate = quote is null ? roomType.NightlyRate : Money.Of(quote.FirstNight, quote.Currency);
+        var r = new Reservation(id, tenantId, roomType.Id, arrival, departure, adults, rate, roomType.TaxRatePercent, source, status, audit.Actor, at, guestId, playerId)
+        {
+            RatePlanId = quote?.RatePlanId,
+            TotalAmount = quote?.Total ?? decimal.Round(roomType.NightlyRate.Amount * nights, 2),
+        };
+        if (quote is not null)
+        {
+            r._nightRates.AddRange(quote.Nights);
+        }
+
         if (status == ReservationStatus.Requested)
         {
             r.Decision = FourEyesDecision.Request(audit.Actor);
@@ -137,18 +166,28 @@ public sealed class Reservation
     public static Reservation Restore(
         Guid id, TenantId tenantId, Guid roomTypeId, DateOnly arrival, DateOnly departure, int adults, Money nightlyRate, decimal taxRatePercent, ReservationSource source,
         ReservationStatus status, UserId requestedBy, DateTimeOffset createdAt, Guid? guestId, Guid? playerId, Guid? roomId, FourEyesDecision? decision,
-        DateTimeOffset? checkedInAt, DateTimeOffset? checkedOutAt) =>
-        new(id, tenantId, roomTypeId, arrival, departure, adults, nightlyRate, taxRatePercent, source, status, requestedBy, createdAt, guestId, playerId)
+        DateTimeOffset? checkedInAt, DateTimeOffset? checkedOutAt, Guid? ratePlanId = null, decimal? totalAmount = null, IEnumerable<NightRate>? nightRates = null)
+    {
+        var r = new Reservation(id, tenantId, roomTypeId, arrival, departure, adults, nightlyRate, taxRatePercent, source, status, requestedBy, createdAt, guestId, playerId)
         {
             RoomId = roomId,
             Decision = decision,
             CheckedInAt = checkedInAt,
             CheckedOutAt = checkedOutAt,
+            RatePlanId = ratePlanId,
+            TotalAmount = totalAmount ?? decimal.Round(nightlyRate.Amount * (departure.DayNumber - arrival.DayNumber), 2),
         };
+        if (nightRates is not null)
+        {
+            r._nightRates.AddRange(nightRates);
+        }
+
+        return r;
+    }
 
     /// <summary>Aynı içerikli istek mi (idempotent tekrar için).</summary>
-    public bool Matches(Guid roomTypeId, DateOnly arrival, DateOnly departure, int adults, ReservationSource source, Guid? guestId, Guid? playerId) =>
-        RoomTypeId == roomTypeId && Arrival == arrival && Departure == departure && Adults == adults && Source == source && GuestId == guestId && PlayerId == playerId;
+    public bool Matches(Guid roomTypeId, DateOnly arrival, DateOnly departure, int adults, ReservationSource source, Guid? guestId, Guid? playerId, Guid? ratePlanId = null) =>
+        RoomTypeId == roomTypeId && Arrival == arrival && Departure == departure && Adults == adults && Source == source && GuestId == guestId && PlayerId == playerId && RatePlanId == ratePlanId;
 
     /// <summary>Başka bir kullanıcı karar verir. Onayın müsaitlik yeniden kontrolü handler'dadır.</summary>
     public Result Decide(bool approve, AuditContext audit, DateTimeOffset at)
@@ -228,6 +267,25 @@ public sealed class Reservation
 
         Status = ReservationStatus.NoShow;
         _pending.Add(HotelChange.Of("NoShow", Id.ToString(), audit, at));
+        return Result.Success();
+    }
+
+    /// <summary>Gece denetiminde (Spec 060): iş günü kapanırken girişi yapılmamış, giriş günü ≤ iş günü olan Onaylı rezervasyon No-show olur.</summary>
+    public Result MarkNoShowAtAudit(DateOnly businessDate, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (Status != ReservationStatus.Approved)
+        {
+            return HotelErrors.InvalidStatus;
+        }
+
+        if (businessDate < Arrival)
+        {
+            return HotelErrors.NoShowTooEarly;
+        }
+
+        Status = ReservationStatus.NoShow;
+        _pending.Add(HotelChange.Of("NoShow", $"gece denetimi {businessDate:yyyy-MM-dd}", audit, at));
         return Result.Success();
     }
 

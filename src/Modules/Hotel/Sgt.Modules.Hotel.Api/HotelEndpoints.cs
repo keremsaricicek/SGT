@@ -19,7 +19,7 @@ public sealed record RegisterGuestRequest(
     Guid GuestId, string FirstName, string LastName, string Nationality, DateOnly? BirthDate, string DocumentType, string DocumentNumber, string? Phone, string ReasonCode);
 
 /// <summary>ReservationId idempotency anahtarıdır. Resepsiyon rezervasyonu doğrudan Onaylı açılır.</summary>
-public sealed record CreateReservationRequest(Guid ReservationId, Guid RoomTypeId, DateOnly Arrival, DateOnly Departure, int Adults, Guid? GuestId, string ReasonCode);
+public sealed record CreateReservationRequest(Guid ReservationId, Guid RoomTypeId, DateOnly Arrival, DateOnly Departure, int Adults, Guid? GuestId, string ReasonCode, Guid? RatePlanId = null);
 
 public sealed record ReservationDecisionRequest(bool Approve, string ReasonCode);
 
@@ -43,6 +43,7 @@ public static partial class HotelEndpoints
         MapFolios(api);
         MapOperations(api);
         MapCasino(api);
+        MapBilling(api);
         return app;
     }
 
@@ -107,7 +108,7 @@ public static partial class HotelEndpoints
     {
         api.MapPost("/reservations", async (CreateReservationRequest b, IRequestContext r, ICommandHandler<CreateReservationCommand, Guid> h, CancellationToken ct) =>
             await WithReason(b.ReasonCode, r, async a => (await h.Handle(
-                new CreateReservationCommand(r.TenantId, b.ReservationId, b.RoomTypeId, b.Arrival, b.Departure, b.Adults, b.GuestId, a), ct))
+                new CreateReservationCommand(r.TenantId, b.ReservationId, b.RoomTypeId, b.Arrival, b.Departure, b.Adults, b.GuestId, a, b.RatePlanId), ct))
                 .ToHttp(id => Results.Created($"/api/v1/hotel/reservations/{id}", new CreatedId(id)))))
             .RequirePermission("hotel.reservations:create").ProducesCreatedCommand();
 

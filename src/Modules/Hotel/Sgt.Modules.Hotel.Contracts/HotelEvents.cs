@@ -133,3 +133,44 @@ public sealed record FbRoomChargeRejectedV1(
 {
     public string Summary => $"Reddedilen F&B oda hesabı {TabId}: {Amount} {Currency}";
 }
+
+/// <summary>
+/// Cari hesap (city ledger) adımı (Spec 062). Change: Defined, Transferred (folio bakiyesi cariye aktarıldı: şirketten alacak doğar, misafir folio alacağı kapanır),
+/// Settled (şirket ödedi: Method Card/BankTransfer; şirketten alacak kapanır). Tutar hesap para biriminde ve pozitiftir; Defined için 0.
+/// Muhasebe tüketicisi Transferred/Settled ile yevmiye üretir. FolioId yalnız Transferred'da dolu; EntryId defter satırının kimliğidir.
+/// </summary>
+public sealed record HotelCityLedgerChangedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid AccountId,
+    string Change,
+    Guid? EntryId,
+    Guid? FolioId,
+    string? Method,
+    string Currency,
+    decimal Amount,
+    string Detail) : IAuditableEvent
+{
+    public string Summary => $"Cari hesap {AccountId}: {Change} {Detail}".TrimEnd();
+}
+
+/// <summary>Fatura veya makbuz kesildi (Spec 061). Kind: Invoice, Receipt. Tutarlar brüt/vergi, belge para biriminde. Unvan kişisel veri olabileceğinden olayda taşınmaz.</summary>
+public sealed record HotelInvoiceIssuedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid InvoiceId,
+    string Kind,
+    string Number,
+    Guid FolioId,
+    string Currency,
+    decimal Gross,
+    decimal Tax) : IAuditableEvent
+{
+    public string Summary => $"Otel {Kind} {Number}: {Gross} {Currency}";
+}

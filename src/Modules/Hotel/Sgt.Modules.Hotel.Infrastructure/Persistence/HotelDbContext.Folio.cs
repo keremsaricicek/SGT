@@ -16,7 +16,9 @@ internal sealed partial class HotelDbContext
         {
             e.ToTable("folios");
             e.HasKey(f => new { f.TenantId, f.Id });
-            e.HasOne<ReservationRow>().WithOne().HasForeignKey<FolioRow>(f => new { f.TenantId, f.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ReservationRow>().WithMany().HasForeignKey(f => new { f.TenantId, f.ReservationId }).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(f => new { f.TenantId, f.ReservationId, f.Window }).IsUnique().HasDatabaseName("ux_folios_reservation_window");
+            e.Property(f => f.Label).HasMaxLength(50);
             e.Property(f => f.Currency).HasColumnType("char(3)");
             e.Property(f => f.Status).HasMaxLength(10);
             e.Property(f => f.DebitTotal).HasPrecision(18, 2);
@@ -35,6 +37,7 @@ internal sealed partial class HotelDbContext
             e.HasIndex(x => new { x.TenantId, x.FolioId, x.NightDate }).IsUnique().HasFilter("night_date IS NOT NULL").HasDatabaseName("ux_folio_entries_night_once");
             e.HasIndex(x => new { x.TenantId, x.SourceId }).IsUnique().HasFilter("source_id IS NOT NULL").HasDatabaseName("ux_folio_entries_source_once");
             e.HasIndex(x => new { x.TenantId, x.PlayerId }).HasFilter("player_id IS NOT NULL");
+            e.HasIndex(x => new { x.TenantId, x.TransferredFromEntryId }).IsUnique().HasFilter("transferred_from_entry_id IS NOT NULL").HasDatabaseName("ux_folio_entries_transfer_once");
             e.Property(x => x.Kind).HasMaxLength(14);
             e.Property(x => x.Direction).HasMaxLength(6);
             e.Property(x => x.Amount).HasPrecision(18, 2);
@@ -86,6 +89,12 @@ internal sealed class FolioRow
     public string Currency { get; set; } = string.Empty;
 
     public string Status { get; set; } = string.Empty;
+
+    public Guid ReservationId { get; set; }
+
+    public int Window { get; set; } = 1;
+
+    public string? Label { get; set; }
 
     public Guid OpenedBy { get; set; }
 
@@ -142,6 +151,9 @@ internal sealed class FolioEntryRow
     public decimal? Rate { get; set; }
 
     public Guid? PlayerId { get; set; }
+
+    /// <summary>Aktarımla gelen kalemde kaynak kalem (tek seferlik; Spec 062).</summary>
+    public Guid? TransferredFromEntryId { get; set; }
 
     public Guid ActorId { get; set; }
 

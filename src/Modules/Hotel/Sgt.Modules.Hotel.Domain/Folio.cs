@@ -21,6 +21,9 @@ public enum FolioEntryKind
     Card,
     BankTransfer,
     Comp,
+
+    /// <summary>Folio bakiyesinin cari hesaba (şirket) aktarılması (Spec 062). Ödeme türüdür; yalnız cari aktarım komutuyla yazılır, kasa hareketi üretmez.</summary>
+    CityLedger,
 }
 
 public enum EntryDirection
@@ -45,7 +48,7 @@ public static class FolioKinds
 /// </summary>
 public sealed record FolioEntry(
     Guid Id, FolioEntryKind Kind, EntryDirection Direction, Money Amount, decimal TaxRatePercent, string Description, DateOnly? NightDate, Guid? SourceId, Guid? ReversesEntryId,
-    bool IsDeposit, Money? Original, decimal? Rate, Guid? PlayerId, AuditContext Audit, DateTimeOffset At)
+    bool IsDeposit, Money? Original, decimal? Rate, Guid? PlayerId, AuditContext Audit, DateTimeOffset At, Guid? TransferredFromEntryId = null)
 {
     public bool IsReversal => ReversesEntryId is not null;
 
@@ -119,9 +122,12 @@ public sealed class Folio
     private readonly List<FolioEntry> _newEntries = [];
     private readonly List<HotelChange> _pending = [];
 
-    private Folio(Guid id, TenantId tenantId, string currency, FolioStatus status, UserId openedBy, DateTimeOffset openedAt)
+    private Folio(Guid id, TenantId tenantId, string currency, FolioStatus status, UserId openedBy, DateTimeOffset openedAt, Guid? reservationId = null, int window = 1, string? label = null)
     {
         Id = id;
+        ReservationId = reservationId ?? id;
+        Window = window;
+        Label = label;
         TenantId = tenantId;
         Currency = currency;
         Status = status;
@@ -132,6 +138,15 @@ public sealed class Folio
     public Guid Id { get; }
 
     public TenantId TenantId { get; }
+
+    /// <summary>Folionun ait olduğu konaklama; ana folioda (pencere 1) folio kimliğiyle aynıdır.</summary>
+    public Guid ReservationId { get; }
+
+    /// <summary>Pencere numarası: 1 ana folio, 2–4 bölünmüş folio (Spec 062).</summary>
+    public int Window { get; }
+
+    /// <summary>Bölünmüş folionun etiketi (ör. "Şirket"); kişisel veri yazılmaz.</summary>
+    public string? Label { get; }
 
     public string Currency { get; }
 
@@ -165,19 +180,21 @@ public sealed class Folio
 
     public decimal TaxTotal => _entries.Sum(e => e.Tax);
 
-    public static Folio Open(Guid id, TenantId tenantId, string currency, AuditContext audit, DateTimeOffset at)
+    public const int MaxWindows = 4;
+
+    public static Folio Open(Guid id, TenantId tenantId, string currency, AuditContext audit, DateTimeOffset at, Guid? reservationId = null, int window = 1, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(audit);
-        var folio = new Folio(id, tenantId, currency, FolioStatus.Open, audit.Actor, at);
-        folio._pending.Add(HotelChange.Of("Opened", $"{currency}", audit, at));
+        var folio = new Folio(id, tenantId, currency, FolioStatus.Open, audit.Actor, at, reservationId, window, label);
+        folio._pending.Add(HotelChange.Of("Opened", window == 1 ? $"{currency}" : $"{currency} pencere {window} {label}", audit, at));
         return folio;
     }
 
     public static Folio Restore(
         Guid id, TenantId tenantId, string currency, FolioStatus status, UserId openedBy, DateTimeOffset openedAt, DateTimeOffset? closedAt, UserId? closedBy,
-        IEnumerable<FolioEntry> entries, IEnumerable<FolioReversalRequest> reversals)
+        IEnumerable<FolioEntry> entries, IEnumerable<FolioReversalRequest> reversals, Guid? reservationId = null, int window = 1, string? label = null)
     {
-        var folio = new Folio(id, tenantId, currency, status, openedBy, openedAt) { ClosedAt = closedAt, ClosedBy = closedBy };
+        var folio = new Folio(id, tenantId, currency, status, openedBy, openedAt, reservationId, window, label) { ClosedAt = closedAt, ClosedBy = closedBy };
         folio._entries.AddRange(entries);
         folio._reversals.AddRange(reversals);
         return folio;
@@ -240,7 +257,7 @@ public sealed class Folio
             return HotelErrors.FolioClosed;
         }
 
-        if (!Enum.IsDefined(method) || !FolioKinds.IsPayment(method))
+        if (!Enum.IsDefined(method) || !FolioKinds.IsPayment(method) || method == FolioEntryKind.CityLedger)
         {
             return HotelErrors.InvalidEntryKind;
         }
@@ -280,7 +297,7 @@ public sealed class Folio
             return HotelErrors.EntryNotFound;
         }
 
-        if (entry.IsReversal || _entries.Exists(e => e.ReversesEntryId == entryId) || _reversals.Exists(r => r.EntryId == entryId && r.Decision.IsPending))
+        if (entry.IsReversal || entry.Kind == FolioEntryKind.CityLedger || _entries.Exists(e => e.ReversesEntryId == entryId) || _reversals.Exists(r => r.EntryId == entryId && r.Decision.IsPending))
         {
             return HotelErrors.EntryNotReversible;
         }
@@ -317,13 +334,91 @@ public sealed class Folio
             var reversal = original with
             {
                 Id = Guid.NewGuid(), Direction = original.Direction == EntryDirection.Debit ? EntryDirection.Credit : EntryDirection.Debit, ReversesEntryId = original.Id,
-                NightDate = null, SourceId = null, IsDeposit = false, Audit = audit, At = at,
+                NightDate = null, SourceId = null, IsDeposit = false, TransferredFromEntryId = null, Audit = audit, At = at,
             };
             Append(reversal, original.IsCharge ? "ChargeReversed" : "PaymentReversed", $"{original.Kind} {original.Amount.Amount} {Currency} kalem {original.Id}");
         }
 
         _pending.Add(HotelChange.Of(approve ? "ReversalApproved" : "ReversalRejected", $"{requestId} kalem {request.EntryId}", audit, at));
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Kalemi başka folioya aktarmanın çıkış yarısı (Spec 062): orijinale bağlı, karşı yönde satır (tek seferlik; DB tekil indeksi). Satış kaynaklı (SourceId), ters kayıt,
+    /// zaten düzeltilmiş/aktarılmış ve bekleyen düzeltmesi olan kalem aktarılamaz. Gelir tanıması orijinal kalemde kalır (muhasebe aktarımı ayrıca saymaz).
+    /// </summary>
+    public Result<FolioEntry> TransferOut(Guid outEntryId, Guid entryId, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (!IsOpen)
+        {
+            return HotelErrors.FolioClosed;
+        }
+
+        var original = FindEntry(entryId);
+        if (original is null)
+        {
+            return HotelErrors.EntryNotFound;
+        }
+
+        if (!original.IsCharge || original.IsReversal || original.SourceId is not null || _entries.Exists(e => e.ReversesEntryId == entryId)
+            || _reversals.Exists(r => r.EntryId == entryId && r.Decision.IsPending))
+        {
+            return HotelErrors.TransferNotAllowed;
+        }
+
+        var outEntry = original with
+        {
+            Id = outEntryId, Direction = EntryDirection.Credit, ReversesEntryId = original.Id, NightDate = null, SourceId = null, IsDeposit = false, TransferredFromEntryId = null,
+            Audit = audit, At = at,
+        };
+        Append(outEntry, "ChargeTransferredOut", $"{original.Kind} {original.Amount.Amount} {Currency} kalem {original.Id}");
+        return outEntry;
+    }
+
+    /// <summary>Aktarımın giriş yarısı: kaynak kalemle aynı tür, tutar ve vergi oranıyla borç satırı; kaynak kaleme bağlıdır (tek seferlik).</summary>
+    public Result<FolioEntry> ReceiveTransfer(Guid entryId, FolioEntry source, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(audit);
+        if (!IsOpen)
+        {
+            return HotelErrors.FolioClosed;
+        }
+
+        if (source.Amount.Currency != Currency)
+        {
+            return HotelErrors.TransferTargetInvalid;
+        }
+
+        var text = source.Description.Length > MaxDescription ? source.Description[..MaxDescription] : source.Description;
+        var entry = new FolioEntry(entryId, source.Kind, EntryDirection.Debit, source.Amount, source.TaxRatePercent, text, null, null, null, false, null, null, null, audit, at, source.Id);
+        Append(entry, "ChargeTransferredIn", $"{source.Kind} {source.Amount.Amount} {Currency} kalem {source.Id}");
+        return entry;
+    }
+
+    /// <summary>Kalan borcu cari hesaba aktarır (Spec 062): bakiye tutarında CityLedger ödeme satırı; kasa hareketi değildir. Bakiye borçlu olmalıdır.</summary>
+    public Result<FolioEntry> TransferToCityLedger(Guid entryId, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (!IsOpen)
+        {
+            return HotelErrors.FolioClosed;
+        }
+
+        if (_reversals.Exists(r => r.Decision.IsPending))
+        {
+            return HotelErrors.ReversalPending;
+        }
+
+        if (Balance <= 0m)
+        {
+            return HotelErrors.CityLedgerNothingToTransfer;
+        }
+
+        var entry = new FolioEntry(entryId, FolioEntryKind.CityLedger, EntryDirection.Credit, Money.Of(Balance, Currency), 0m, "Cari hesap", null, null, null, false, null, null, null, audit, at);
+        Append(entry, "CityLedgerTransferred", $"{Balance} {Currency}");
+        return entry;
     }
 
     /// <summary>Folio'yu kapatır: bakiye sıfır ve bekleyen düzeltme yok (Spec 042 KK7).</summary>

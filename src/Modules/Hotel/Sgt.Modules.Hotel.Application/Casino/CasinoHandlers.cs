@@ -84,6 +84,11 @@ public sealed class RequestCasinoReservationHandler(
             return HotelErrors.RoomTypeNotFound;
         }
 
+        if (!type.Active)
+        {
+            return HotelErrors.RoomTypeInactive;
+        }
+
         var status = await players.GetStatus(command.TenantId, command.PlayerId, ct);
         if (status is null)
         {

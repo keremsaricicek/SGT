@@ -42,7 +42,7 @@ public sealed class DefineRoomTypeHandler(IRoomTypeRepository types, IClock cloc
 
 public sealed record ListRoomTypesQuery(TenantId TenantId);
 
-public sealed record RoomTypeView(Guid Id, string Code, string Name, int MaxOccupancy, string Currency, decimal NightlyRate, decimal TaxRatePercent);
+public sealed record RoomTypeView(Guid Id, string Code, string Name, int MaxOccupancy, string Currency, decimal NightlyRate, decimal TaxRatePercent, bool Active);
 
 public sealed class ListRoomTypesHandler(IRoomTypeRepository types) : IQueryHandler<ListRoomTypesQuery, IReadOnlyList<RoomTypeView>>
 {
@@ -50,7 +50,7 @@ public sealed class ListRoomTypesHandler(IRoomTypeRepository types) : IQueryHand
     {
         ArgumentNullException.ThrowIfNull(query);
         return (await types.List(query.TenantId, ct))
-            .Select(t => new RoomTypeView(t.Id, t.Code, t.Name, t.MaxOccupancy, t.NightlyRate.Currency, t.NightlyRate.Amount, t.TaxRatePercent)).ToList();
+            .Select(t => new RoomTypeView(t.Id, t.Code, t.Name, t.MaxOccupancy, t.NightlyRate.Currency, t.NightlyRate.Amount, t.TaxRatePercent, t.Active)).ToList();
     }
 }
 
@@ -94,13 +94,13 @@ public sealed class DefineRoomHandler(IRoomRepository rooms, IRoomTypeRepository
 
 public sealed record ListRoomsQuery(TenantId TenantId, Guid? RoomTypeId);
 
-public sealed record RoomView(Guid Id, string Number, int Floor, Guid RoomTypeId, string Status);
+public sealed record RoomView(Guid Id, string Number, int Floor, Guid RoomTypeId, string Status, bool Active);
 
 public sealed class ListRoomsHandler(IRoomRepository rooms) : IQueryHandler<ListRoomsQuery, IReadOnlyList<RoomView>>
 {
     public async Task<IReadOnlyList<RoomView>> Handle(ListRoomsQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return (await rooms.List(query.TenantId, query.RoomTypeId, ct)).Select(r => new RoomView(r.Id, r.Number, r.Floor, r.RoomTypeId, r.Status.ToString())).ToList();
+        return (await rooms.List(query.TenantId, query.RoomTypeId, ct)).Select(r => new RoomView(r.Id, r.Number, r.Floor, r.RoomTypeId, r.Status.ToString(), r.Active)).ToList();
     }
 }

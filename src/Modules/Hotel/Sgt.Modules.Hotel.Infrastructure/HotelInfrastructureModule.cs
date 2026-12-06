@@ -4,7 +4,10 @@ using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.CasinoPlayer.Contracts;
 using Sgt.Modules.FoodBeverage.Contracts;
+using Sgt.Modules.Hotel.Application.Billing;
 using Sgt.Modules.Hotel.Application.Casino;
+using Sgt.Modules.Hotel.Application.CityLedger;
+using Sgt.Modules.Hotel.Application.Pricing;
 using Sgt.Modules.Hotel.Application.Folios;
 using Sgt.Modules.Loyalty.Contracts;
 using Sgt.Modules.Hotel.Application.Guests;
@@ -34,6 +37,8 @@ public static class HotelInfrastructureModule
         services.AddIntegrationEventType<HotelPaymentReceivedV1>();
         services.AddIntegrationEventType<HotelPaymentRefundedV1>();
         services.AddIntegrationEventType<FbRoomChargeRejectedV1>();
+        services.AddIntegrationEventType<HotelCityLedgerChangedV1>();
+        services.AddIntegrationEventType<HotelInvoiceIssuedV1>();
 
         services.AddScoped<TrackedHotel>();
         services.AddScoped<IRoomTypeRepository, RoomTypeRepository>();
@@ -58,6 +63,12 @@ public static class HotelInfrastructureModule
         services.AddScoped<IServiceResourceRepository, ServiceResourceRepository>();
         services.AddScoped<IServiceBookingRepository, ServiceBookingRepository>();
         services.AddScoped<FolioAccess>();
+        services.AddScoped<StayPricer>();
+        services.AddScoped<IRatePlanRepository, RatePlanRepository>();
+        services.AddScoped<INightAuditRepository, NightAuditRepository>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+        services.AddScoped<IInvoiceNumbering, InvoiceNumbering>();
+        services.AddScoped<ICityLedgerRepository, CityLedgerRepository>();
         services.AddScoped<CurrencyConverter>();
 
         services.AddScoped<ICommandHandler<DefineRoomTypeCommand, Guid>, DefineRoomTypeHandler>();
@@ -107,6 +118,30 @@ public static class HotelInfrastructureModule
         services.AddScoped<ICommandHandler<BookServiceCommand, Guid>, BookServiceHandler>();
         services.AddScoped<ICommandHandler<BookingTransitionCommand>, BookingTransitionHandler>();
         services.AddScoped<IQueryHandler<ListServiceBookingsQuery, Result<ServiceBookingPage>>, ListServiceBookingsHandler>();
+
+        services.AddScoped<ICommandHandler<UpdateRoomTypeCommand>, UpdateRoomTypeHandler>();
+        services.AddScoped<ICommandHandler<SetRoomTypeActiveCommand>, SetRoomTypeActiveHandler>();
+        services.AddScoped<ICommandHandler<UpdateRoomCommand>, UpdateRoomHandler>();
+        services.AddScoped<ICommandHandler<SetRoomActiveCommand>, SetRoomActiveHandler>();
+        services.AddScoped<ICommandHandler<DefineRatePlanCommand, Guid>, DefineRatePlanHandler>();
+        services.AddScoped<ICommandHandler<AddRateSeasonCommand, Guid>, AddRateSeasonHandler>();
+        services.AddScoped<ICommandHandler<SetRatePlanActiveCommand>, SetRatePlanActiveHandler>();
+        services.AddScoped<IQueryHandler<ListRatePlansQuery, IReadOnlyList<RatePlanView>>, ListRatePlansHandler>();
+        services.AddScoped<IQueryHandler<QuoteStayQuery, Result<StayQuoteView>>, QuoteStayHandler>();
+        services.AddScoped<ICommandHandler<RunNightAuditCommand, NightAuditView>, RunNightAuditHandler>();
+        services.AddScoped<IQueryHandler<ListNightAuditsQuery, IReadOnlyList<NightAuditView>>, ListNightAuditsHandler>();
+        services.AddScoped<ICommandHandler<IssueInvoiceCommand, IssuedInvoice>, IssueInvoiceHandler>();
+        services.AddScoped<ICommandHandler<IssueReceiptCommand, IssuedInvoice>, IssueReceiptHandler>();
+        services.AddScoped<IQueryHandler<GetInvoiceQuery, InvoiceView?>, GetInvoiceHandler>();
+        services.AddScoped<IQueryHandler<ListInvoicesQuery, InvoicePage>, ListInvoicesHandler>();
+        services.AddScoped<ICommandHandler<OpenSplitFolioCommand, Guid>, OpenSplitFolioHandler>();
+        services.AddScoped<ICommandHandler<TransferChargeCommand>, TransferChargeHandler>();
+        services.AddScoped<IQueryHandler<ListReservationFoliosQuery, IReadOnlyList<FolioSummaryView>>, ListReservationFoliosHandler>();
+        services.AddScoped<ICommandHandler<DefineCityLedgerAccountCommand, Guid>, DefineCityLedgerAccountHandler>();
+        services.AddScoped<ICommandHandler<TransferFolioToCityLedgerCommand, decimal>, TransferFolioToCityLedgerHandler>();
+        services.AddScoped<ICommandHandler<SettleCityLedgerCommand, decimal>, SettleCityLedgerHandler>();
+        services.AddScoped<IQueryHandler<ListCityLedgerQuery, IReadOnlyList<CityLedgerAccountView>>, ListCityLedgerHandler>();
+        services.AddScoped<IQueryHandler<GetCityLedgerQuery, CityLedgerDetailView?>, GetCityLedgerHandler>();
         return services;
     }
 
