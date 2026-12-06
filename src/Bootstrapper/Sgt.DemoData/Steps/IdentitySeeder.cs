@@ -1,5 +1,6 @@
 using Sgt.BuildingBlocks;
 using Sgt.Modules.Identity.Application.Panel;
+using Sgt.Modules.Identity.Application.Ports;
 using Sgt.Modules.Identity.Application.Roles.CreateDefaultRoles;
 using Sgt.Modules.Identity.Application.Roles.CreateRole;
 using Sgt.Modules.Identity.Application.Roles.GrantRolePermission;
@@ -13,7 +14,7 @@ namespace Sgt.DemoData.Steps;
 /// Demo kullanıcıları ve rolleri (Spec 012 KK6). Varsayılan roller (casino müdürü, pit boss, slot müdürü) hazır şablondan,
 /// "Kasiyer" ve "Host" rolleri ekran yetkileriyle oluşturulur. Tüm yönetim komutlarının aktörü süper admindir.
 /// </summary>
-public sealed class IdentitySeeder(DemoCommands commands) : IDemoStep
+public sealed class IdentitySeeder(DemoCommands commands, IScreenCatalog screens) : IDemoStep
 {
     /// <summary>Görme yetkisi önce verilir (Spec 003 KK1); liste bu sırayı korur.</summary>
     private static readonly Dictionary<string, string[]> CustomRoles = new(StringComparer.Ordinal)
@@ -34,6 +35,8 @@ public sealed class IdentitySeeder(DemoCommands commands) : IDemoStep
             "loyalty.points:view", "loyalty.comp:view", "loyalty.comp:request", "loyalty.comp:give", "loyalty.host_portfolio:view",
         ],
     };
+
+    public const string GeneralManagerRole = "Genel Müdür (Demo)";
 
     private static UserId Admin => DemoUsers.SuperAdmin.Id;
 
@@ -73,6 +76,22 @@ public sealed class IdentitySeeder(DemoCommands commands) : IDemoStep
             await commands.Do<ICommandHandler<AssignRoleCommand>>(
                 "rol ataması", h => h.Handle(new AssignRoleCommand(run.Tenant, user.Id, roles[user.Role!], run.Audit(Admin)), ct));
         }
+
+        // Gezilebilir demo: casino müdürüne ek olarak tüm ekranları (üç ürün) kapsayan rol verilir.
+        if (!roles.TryGetValue(GeneralManagerRole, out var generalId))
+        {
+            generalId = await commands.Ask<ICommandHandler<CreateRoleCommand, RoleId>, RoleId>(
+                "rol", h => h.Handle(new CreateRoleCommand(run.Tenant, GeneralManagerRole, run.Audit(Admin)), ct));
+            foreach (var permission in screens.All.SelectMany(s => s.AllPermissions()))
+            {
+                var code = permission.ToString();
+                await commands.Do<ICommandHandler<GrantRolePermissionCommand>>(
+                    "rol yetkisi", h => h.Handle(new GrantRolePermissionCommand(run.Tenant, generalId, code, run.Audit(Admin)), ct));
+            }
+        }
+
+        await commands.Do<ICommandHandler<AssignRoleCommand>>(
+            "rol ataması", h => h.Handle(new AssignRoleCommand(run.Tenant, DemoUsers.CasinoManager.Id, generalId, run.Audit(Admin)), ct));
     }
 
     private async Task<Dictionary<string, RoleId>> RoleIds(DemoRun run, CancellationToken ct) =>
