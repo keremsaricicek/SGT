@@ -13578,6 +13578,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr/employees/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    cursor?: string;
+                    limit?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageOfEmployeeLookupItem"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr/employees/{employeeId}": {
         parameters: {
             query?: never;
@@ -21572,7 +21620,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["AdjustmentRequest"];
+                    "application/json": components["schemas"]["SlotAdjustmentRequest"];
                 };
             };
             responses: {
@@ -23406,6 +23454,13 @@ export interface components {
             lastName: string;
             status: string;
         };
+        EmployeeLookupItem: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            firstName: string;
+            lastName: string;
+        };
         EmployeeView: {
             /** Format: uuid */
             id: string;
@@ -24346,6 +24401,10 @@ export interface components {
         };
         PageOfEmployeeListItem: {
             items: components["schemas"]["EmployeeListItem"][];
+            nextCursor: null | string;
+        };
+        PageOfEmployeeLookupItem: {
+            items: components["schemas"]["EmployeeLookupItem"][];
             nextCursor: null | string;
         };
         PageOfGamingBanView: {
@@ -25544,6 +25603,24 @@ export interface components {
             endsAt: string;
             area: string;
             status: string;
+        };
+        SlotAdjustmentRequest: {
+            assetNumber: string;
+            /** Format: date */
+            businessDate: string;
+            /** Format: double */
+            coinIn: number | string;
+            /** Format: double */
+            coinOut: number | string;
+            /** Format: double */
+            jackpot: number | string;
+            /** Format: int64 */
+            gamesPlayed: number | string;
+            note: string;
+            reference: string;
+            reasonCode: string;
+            /** Format: double */
+            drop?: null | number | string;
         };
         SlotCurrencyTotals: {
             currency: string;
