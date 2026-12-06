@@ -15,6 +15,7 @@ sıradaki iş A aşaması (mobil, demo ortamı). Çalışma dalı `faz0/proje-pa
 
 ## Proje sahibiyle çalışma
 
+- **Cevaplar kısa olur (sahip kuralı, 06.12.2026):** çok uzun yazılmaz; madde madde, en fazla birkaç satır.
 - Sahip kod bilmez: sade, kısa Türkçe. Token tasarrufu en önemli konu: ara rapor yazılmaz, "durum ne" denince kısa rapor.
 - Teknik koordinatör sensin: kararları kendin ver, yalnızca gerçekten sahibe ait kararları sor (açıklar `docs/kararlar.md` sonunda).
 - Her aşama sonunda denenebilir demo; UI işi ekran görüntüsüyle (Playwright) doğrulanmadan bitmiş sayılmaz.
