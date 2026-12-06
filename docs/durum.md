@@ -1,4 +1,4 @@
-# Devir notu (05.12.2026)
+# Devir notu (06.12.2026)
 
 Yeni oturum önce bunu, sonra `CLAUDE.md` ve `docs/kararlar.md` bölüm 9a–9g'yi okur. Başka belge okumaz.
 
@@ -23,6 +23,11 @@ logo (`design/marka/`), kararlar belgesi, skill'ler (find-skills, security-audit
 - Bitti: İK, otel (folio, casino comp), asistan, raporlar, web ekranları; finans + veri denetimleri yapıldı, bulgular kapatıldı (`docs/denetim/2026-12-05-*`), ADR-0010 (anonimleştirme/saklama/yedek). Tam test yeşil.
 - Açık: otel/İK anonimleştirme kodu yok (ADR'de plan); reddedilen eşleşmeyen F&B kaleminin `fb.room_charge` alacağı kapanmıyor; web'de bazı UUID gösterimi + "ada göre seç" uçları; 2 eski Designer.cs.
 - Sıradaki: uçtan uca demo, mobil/Windows güncelleme, raporlar/NEXIO, altyapı (izleme, yedek, anahtar yenileme, k6).
+
+## Eklenen (06.12.2026)
+- Bitti: S Slot (sunucu + web + veri denetimi + düzeltmeler, spec 051), S Plus↔S Vista akıcı geçiş (tek oturum, çapraz bağlantı), seçim/lisans uçları, İK çalışan arama, tam demo (`build/demo.sh`, `docs/demo-kilavuzu.md`, Showcase tohumu, Playwright 36/36). Tam test yeşil.
+- Açık: demo Docker/Keycloak ile kendi makinede doğrulanmadı; demo senaryosu yalnız gezip okuyor; 4 muhasebe kalemi askıda (eşleme yok); F&B/otel/İK demo kayıtları 7 güne yayılmıyor; Slot ara migration Designer dosyaları eski (yalnız görsel); mobil/Windows güncellenmedi; Slot finans denetimi (drop alanı olayda yok) yapılmadı.
+- Sıradaki: mobil + Windows, rapor/NEXIO, altyapı (izleme, yedek, anahtar yenileme, k6), teknik lider onayı.
 
 ## Hız ve hak kuralları (05.12.2026, sahip)
 - Ekran/web ve tekrarlayan işler **Haiku**; kod, para ve güvenlik işleri **Sonnet**. Her ajan dar tek iş (tek modül/ekran grubu).
