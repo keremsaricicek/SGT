@@ -29,6 +29,9 @@ logo (`design/marka/`), kararlar belgesi, skill'ler (find-skills, security-audit
 - Açık: demo Docker/Keycloak ile kendi makinede doğrulanmadı; demo senaryosu yalnız gezip okuyor; 4 muhasebe kalemi askıda (eşleme yok); F&B/otel/İK demo kayıtları 7 güne yayılmıyor; Slot ara migration Designer dosyaları eski (yalnız görsel); mobil/Windows güncellenmedi; Slot finans denetimi (drop alanı olayda yok) yapılmadı.
 - Sıradaki: mobil + Windows, rapor/NEXIO, altyapı (izleme, yedek, anahtar yenileme, k6), teknik lider onayı.
 
+## Plan (06.12.2026)
+- Tam uygulama planı: `docs/SGT-tam-uygulama-plani.md` (T0–T8, ~60 iş paketi). Uygulama Sonnet, basit/tekrarlayan işler Haiku; plan danışmanı Opus (Fable hakkı bitmişti). Sahip kararları (8) planın 4. bölümünde, varsayılanlarla ilerlenir.
+
 ## Hız ve hak kuralları (05.12.2026, sahip)
 - Ekran/web ve tekrarlayan işler **Haiku**; kod, para ve güvenlik işleri **Sonnet**. Her ajan dar tek iş (tek modül/ekran grubu).
 - Paralel ajan: eko mod 2 (sahip "hak bitmiyorsa 4" diyebilir). Sınır dolunca ajanlar `SendMessage` ile devam ettirilir.
