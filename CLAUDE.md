@@ -30,6 +30,7 @@ dotnet test tests/Modules/Finance/Sgt.Modules.Finance.Tests --filter "FullyQuali
 dotnet run --project src/Bootstrapper/Sgt.Api            # lokal API (Development: migrate + seed); /health
 dotnet run --project src/Bootstrapper/Sgt.Api -- --migrate   # yalnızca migration (üretim yolu, ADR-0007)
 build/new-module.sh <Modül>                              # modül iskeleti; sonra ModuleCatalog'a ekle
+build/new-slice.sh <Modül> <Özellik> <Ad>                # dilim iskeleti (komut, doğrulayıcı, handler, endpoint, test)
 dotnet ef migrations add <Ad> -p src/Modules/<M>/Sgt.Modules.<M>.Infrastructure -o Persistence/Migrations
 SGT_UPDATE_OPENAPI=1 dotnet test tests/Api/Sgt.Api.Tests --filter OpenApiContractTests   # bilinçli API değişikliği
 ```
