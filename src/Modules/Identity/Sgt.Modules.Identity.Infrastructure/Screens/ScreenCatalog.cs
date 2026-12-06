@@ -109,7 +109,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("accounting.reversal", Product.SPlus, ["request", "approve"]),
         new("accounting.mapping", Product.SPlus, ["propose", "approve"]),
         new("accounting.suspense", Product.SPlus, ["reprocess"]),
-        new("accounting.period", Product.SPlus, ["close"]),
+        new("accounting.period", Product.SPlus, ["close", "reopen", "reopen_approve"]),
         new("accounting.trial_balance", Product.SPlus, []),
         new("accounting.balance_sheet", Product.SPlus, []),
         new("accounting.income_statement", Product.SPlus, []),

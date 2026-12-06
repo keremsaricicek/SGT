@@ -1,26 +1,19 @@
-using System.Globalization;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.Hotel.Application.Casino;
 using Sgt.Modules.Hotel.Application.Folios;
 using Sgt.Modules.Hotel.Application.Guests;
-using Sgt.Modules.Hotel.Application.Operations;
 using Sgt.Modules.Hotel.Application.Reservations;
-using Sgt.Modules.Hotel.Application.Setup;
 using Sgt.Modules.Loyalty.Application.DirectComps;
 
 namespace Sgt.DemoData.Steps;
 
 /// <summary>
-/// S Vista: oda tipleri, 12 oda, misafirler (oyuncularla aynı kişiler, belge eşleşmesiyle bağlı) ve konaklamalar.
-/// Casino host'u bir oyuncu için oda comp'u verir ve rezervasyon ister; müdür onaylar; giriş, gece ücreti, F&amp;B oda hesabı ve comp ödemesi folioya işler.
+/// S Vista: misafirler (oyuncularla aynı kişiler, belge eşleşmesiyle bağlı) ve konaklamalar. Oda tipleri, odalar ve temizlik
+/// kurulumda (<see cref="HotelDesk"/>) yazılır. Casino host'u bir oyuncu için oda comp'u verir ve rezervasyon ister; müdür onaylar;
+/// giriş, gece ücreti, F&amp;B oda hesabı ve comp ödemesi folioya işler.
 /// </summary>
 public sealed class HotelSeeder(DemoCommands commands, FoodBeverageDesk fb, DemoOutbox outbox) : IDemoStep
 {
-    private static readonly (string Code, string Name, int Occupancy, decimal Rate)[] Types =
-    [
-        ("STD", "Standart Oda", 2, 3_200m), ("DLX", "Deluxe Oda", 3, 4_800m), ("STE", "Suit", 4, 8_500m),
-    ];
-
     public int Order => 80;
 
     public string Name => "S Vista oteli";
@@ -28,31 +21,11 @@ public sealed class HotelSeeder(DemoCommands commands, FoodBeverageDesk fb, Demo
     public async Task Run(DemoRun run, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var typeIds = new List<Guid>();
-        foreach (var (code, name, occupancy, rate) in Types)
+        var typeIds = run.RoomTypes;
+        var rooms = run.Rooms;
+        if (rooms.Count == 0 || typeIds.Count == 0)
         {
-            typeIds.Add(await commands.Ask<ICommandHandler<DefineRoomTypeCommand, Guid>, Guid>(
-                "oda tipi", h => h.Handle(new DefineRoomTypeCommand(run.Tenant, run.NextGuid(), code, name, occupancy, "TRY", rate, 10m, run.Audit(DemoUsers.CasinoManager.Id)), ct)));
-        }
-
-        var rooms = new List<Guid>();
-        for (var i = 0; i < 12; i++)
-        {
-            var floor = (i / 4) + 1;
-            var number = string.Create(CultureInfo.InvariantCulture, $"{floor}{(i % 4) + 1:D2}");
-            var id = run.NextGuid();
-            rooms.Add(id);
-            await commands.Ask<ICommandHandler<DefineRoomCommand, Guid>, Guid>(
-                "oda", h => h.Handle(new DefineRoomCommand(run.Tenant, id, number, floor, typeIds[i < 6 ? 0 : i < 10 ? 1 : 2], run.Audit(DemoUsers.CasinoManager.Id)), ct));
-        }
-
-        // Temizlik: başlat, bitir (kat görevlisi), denetle (farklı kullanıcı).
-        foreach (var room in rooms)
-        {
-            foreach (var (action, user) in new[] { (HousekeepingAction.Start, DemoUsers.Cashier), (HousekeepingAction.Finish, DemoUsers.Cashier), (HousekeepingAction.Inspect, DemoUsers.CasinoManager) })
-            {
-                await commands.Do<ICommandHandler<HousekeepingCommand>>("temizlik", h => h.Handle(new HousekeepingCommand(run.Tenant, room, action, run.Audit(user.Id)), ct));
-            }
+            throw new DemoSeedException("S Vista odaları kurulumda yazılmamış (OperationsSetupSeeder).");
         }
 
         var players = run.Players.Where(p => !p.IsRestricted).Skip(1).Take(5).ToList();

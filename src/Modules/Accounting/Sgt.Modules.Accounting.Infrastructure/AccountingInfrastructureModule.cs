@@ -41,6 +41,7 @@ public static class AccountingInfrastructureModule
         services.AddScoped<IMappingRepository, MappingRepository>();
         services.AddScoped<ISuspenseRepository, SuspenseRepository>();
         services.AddScoped<IPeriodRepository, PeriodRepository>();
+        services.AddScoped<IPeriodReopeningRepository, PeriodReopeningRepository>();
         services.AddScoped<IAccountingOutbox, AccountingOutbox>();
         services.AddScoped<IAccountingInbox, AccountingInbox>();
         services.AddScoped<IAccountingUnitOfWork, AccountingUnitOfWork>();
@@ -88,7 +89,11 @@ public static class AccountingInfrastructureModule
 
         services.AddScoped<ICommandHandler<ReprocessSuspenseCommand, ReprocessSummary>, ReprocessSuspenseHandler>();
         services.AddScoped<IQueryHandler<ListSuspenseQuery, Result<SuspensePage>>, ListSuspenseHandler>();
+        services.AddScoped<ICommandHandler<ApplyDefaultMappingsCommand, DefaultMappingsResult>, ApplyDefaultMappingsHandler>();
         services.AddScoped<ICommandHandler<ClosePeriodCommand, Guid>, ClosePeriodHandler>();
+        services.AddScoped<ICommandHandler<RequestPeriodReopeningCommand, Guid>, RequestPeriodReopeningHandler>();
+        services.AddScoped<ICommandHandler<DecidePeriodReopeningCommand>, DecidePeriodReopeningHandler>();
+        services.AddScoped<IQueryHandler<ListReopeningsQuery, Result<ReopeningPage>>, ListReopeningsHandler>();
         services.AddScoped<IQueryHandler<ListPeriodsQuery, Result<PeriodPage>>, ListPeriodsHandler>();
 
         services.AddScoped<IQueryHandler<TrialBalanceQuery, Result<TrialBalance>>, TrialBalanceHandler>();

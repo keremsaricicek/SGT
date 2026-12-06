@@ -32,6 +32,9 @@ public static class AccountingErrors
     public static readonly Error CannotReverseReversal = new("Accounting.CannotReverseReversal", "Ters kayıt tekrar ters çevrilemez.");
 
     public static readonly Error PeriodAlreadyClosed = new("Accounting.PeriodAlreadyClosed", "Dönem zaten kapatılmış.", ErrorKind.Conflict);
+    public static readonly Error PeriodNotClosed = new("Accounting.PeriodNotClosed", "Dönem kapalı değil (hiç kapatılmamış ya da zaten yeniden açılmış).", ErrorKind.Conflict);
+    public static readonly Error PendingReopeningExists = new("Accounting.PendingReopeningExists", "Bu dönem için karar bekleyen bir yeniden açma talebi var.", ErrorKind.Conflict);
+    public static readonly Error ReopeningNotFound = new("Accounting.ReopeningNotFound", "Dönem yeniden açma talebi bulunamadı.", ErrorKind.NotFound);
     public static readonly Error InvalidPeriod = new("Accounting.InvalidPeriod", "Dönem (yıl 2000-2100, ay 1-12) geçersiz.");
 
     public static readonly Error UnknownSourceKey = new("Accounting.UnknownSourceKey", "Bilinmeyen kaynak anahtarı.");

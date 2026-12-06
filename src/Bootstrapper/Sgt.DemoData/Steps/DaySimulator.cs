@@ -7,9 +7,10 @@ namespace Sgt.DemoData.Steps;
 /// Geçmiş günlerin hareketi (Spec 012 KK3–KK4). Her gün, KKTC yerel saatiyle:
 /// 09:00 kurlar · 10:00 kasa vardiyası · 11:30 masalar açılır ·
 /// 12:30–23:15 oyuncu oturumları (döviz, çip satışı, rating, çip bozdurma) · 23:30 masalar kapanır · 23:40 vardiya kapanır ·
+/// son yedi günde ayrıca F&amp;B adisyonu, oda temizliği ve personel vardiyası (<see cref="WeekRecords"/>) ·
 /// ardından gün sonu (<see cref="DayClosing"/>).
 /// </summary>
-public sealed class DaySimulator(RateBoard rates, CageDesk cage, PitDesk pit, DayClosing closing) : IDemoStep
+public sealed class DaySimulator(RateBoard rates, CageDesk cage, PitDesk pit, DayClosing closing, WeekRecords week) : IDemoStep
 {
     private const double OpenTableShare = 0.7;
     private const double ExchangeShare = 0.4;
@@ -88,6 +89,14 @@ public sealed class DaySimulator(RateBoard rates, CageDesk cage, PitDesk pit, Da
         }
 
         plan.At(At(23, 40), ct => cage.CloseShift(run, shift.Id, ct));
+
+        // Son yedi gün: F&B adisyonu, oda temizliği ve personel vardiyası (Spec 056).
+        var dayIndex = WeekRecords.Window(run.Timeline).ToList().IndexOf(day);
+        if (dayIndex >= 0)
+        {
+            week.Plan(run, day, dayIndex, plan);
+        }
+
         var compCount = ratedBefore.Count == 0 ? 0 : Math.Max(1, RatingsPerDay(run) / RatingsPerComp);
         var compPlayers = Enumerable.Range(0, compCount).Select(_ => run.Pick(ratedBefore)).ToList();
         closing.Schedule(run, day, plan, compPlayers, drain);

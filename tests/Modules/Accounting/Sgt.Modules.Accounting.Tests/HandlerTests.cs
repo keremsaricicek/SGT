@@ -18,6 +18,7 @@ internal sealed class World
     public FakeAccounts Accounts { get; } = new();
     public FakeJournals Journals { get; } = new();
     public FakePeriods Periods { get; } = new();
+    public FakeReopenings Reopenings { get; }
     public FakeReversals Reversals { get; } = new();
     public FakeMappings Mappings { get; } = new();
     public FakeSuspense Suspense { get; } = new();
@@ -29,6 +30,7 @@ internal sealed class World
 
     public World()
     {
+        Reopenings = new FakeReopenings(Periods);
         Accounts.Seed(("100", AccountKind.Asset), ("120", AccountKind.Asset), ("391", AccountKind.Liability), ("600", AccountKind.Income), ("770", AccountKind.Expense));
     }
 

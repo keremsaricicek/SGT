@@ -25,6 +25,8 @@ public sealed class AccountingDbContext(DbContextOptions<AccountingDbContext> op
 
     internal DbSet<PeriodLockRow> PeriodLocks => Set<PeriodLockRow>();
 
+    internal DbSet<PeriodReopeningRow> PeriodReopenings => Set<PeriodReopeningRow>();
+
     internal DbSet<PeriodBalanceRow> PeriodBalances => Set<PeriodBalanceRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -129,6 +131,17 @@ public sealed class AccountingDbContext(DbContextOptions<AccountingDbContext> op
             e.HasIndex(p => new { p.TenantId, p.Year, p.Month }).IsUnique();
             e.Property(p => p.Terminal).HasMaxLength(100);
             e.Property(p => p.ReasonCode).HasMaxLength(50);
+        });
+
+        // Yeniden açma talebi (dört göz). Kilit silinmez; onaylı talep dönemi etkin açık yapar. Aynı döneme tek bekleyen talep, tek onaylı açma.
+        modelBuilder.Entity<PeriodReopeningRow>(e =>
+        {
+            e.ToTable("period_reopenings");
+            e.HasKey(r => new { r.TenantId, r.Id });
+            e.HasIndex(r => new { r.TenantId, r.RequestedAt, r.Id });
+            e.HasIndex(r => new { r.TenantId, r.Year, r.Month }).IsUnique().HasFilter("status IN ('Pending','Approved')").HasDatabaseName("ux_period_reopenings_one_active");
+            e.Property(r => r.Year).HasColumnName("year");
+            ConfigureDecision(e);
         });
 
         // Dönem kapanışında üretilen, hesap + para birimi bazında ayın NET hareketi (append-only; tetikleyici/FK migration'da). Raporların açılış bakiyesi buradan okunur.
@@ -268,6 +281,13 @@ internal sealed class ReversalRow : DecisionRow
     public DateOnly EntryDate { get; set; }
 
     public Guid? ReversalJournalId { get; set; }
+}
+
+internal sealed class PeriodReopeningRow : DecisionRow
+{
+    public int Year { get; set; }
+
+    public int Month { get; set; }
 }
 
 internal sealed class MappingProposalRow : DecisionRow

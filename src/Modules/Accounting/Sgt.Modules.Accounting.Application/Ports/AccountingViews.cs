@@ -38,3 +38,8 @@ public sealed record PeriodPage(IReadOnlyList<PeriodView> Items, string? NextCur
 
 /// <summary>NextCursor doluysa daha fazla açık askı kaydı vardır; aynı komut imleçle tekrar çağrılır (çözülemeyen kayıtlar sırayı bloke etmez).</summary>
 public sealed record ReprocessSummary(int Attempted, int Resolved, int StillOpen, string? NextCursor = null);
+
+public sealed record ReopeningView(
+    Guid Id, int Year, int Month, string Status, DateTimeOffset RequestedAt, Guid RequestedBy, string ReasonCode, Guid? DecidedBy, DateTimeOffset? DecidedAt);
+
+public sealed record ReopeningPage(IReadOnlyList<ReopeningView> Items, string? NextCursor);

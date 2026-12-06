@@ -13,7 +13,7 @@ public sealed class FoodBeverageSeeder(FoodBeverageDesk desk, DemoCommands comma
     public async Task Run(DemoRun run, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(run);
-        await desk.Define(run, ct);
+        // Menü ve satış yerleri kurulumda (OperationsSetupSeeder) yazılır; burada yalnız bugünün adisyonları.
         var players = run.Players.Where(p => !p.IsRestricted).ToList();
         for (var i = 0; i < 8; i++)
         {

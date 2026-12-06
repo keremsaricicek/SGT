@@ -26,6 +26,9 @@ public sealed record DemoPlayer(Guid Id, string Nationality, bool IsRestricted)
 
 public sealed record DemoTable(Guid Id, string Code, string Currency, decimal MinBet, decimal MaxBet);
 
+/// <summary>Kurulumda işe alınan personel; Department vardiya alanı olarak kullanılır.</summary>
+public sealed record DemoStaff(Guid Id, string Department);
+
 public sealed record DemoMeterReading(DateTimeOffset At, decimal CoinIn, decimal CoinOut, decimal Jackpot, long GamesPlayed);
 
 /// <summary>Slot makinesi ve son okunan kümülatif sayaçları.</summary>
@@ -104,6 +107,14 @@ public sealed class DemoRun
     public List<DemoTable> Tables { get; } = [];
 
     public List<DemoSlot> Slots { get; } = [];
+
+    /// <summary>Kurulumda açılan oda tipleri ve odalar (kurulum adımı yazar; S Vista ve günlük kayıtlar okur).</summary>
+    public List<Guid> RoomTypes { get; } = [];
+
+    public List<Guid> Rooms { get; } = [];
+
+    /// <summary>Kurulumda işe alınan personel (günlük vardiya kayıtları için).</summary>
+    public List<DemoStaff> Staff { get; } = [];
 
     /// <summary>Yabancı para orta kurları (1 birim = ? TRY); günlük hafif dalgalanır.</summary>
     public Dictionary<string, decimal> MidRates { get; } = new(StringComparer.Ordinal)

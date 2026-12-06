@@ -95,8 +95,27 @@ public interface ISuspenseRepository
     Task<IReadOnlyList<SuspenseItem>> List(TenantId tenantId, SuspensePageRequest page, CancellationToken ct);
 }
 
+public sealed record ReopeningPageRequest(DecisionStatus? Status, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);
+
+public interface IPeriodReopeningRepository
+{
+    Task<PeriodReopening?> Get(TenantId tenantId, Guid id, CancellationToken ct);
+
+    void Add(PeriodReopening reopening);
+
+    void SaveDecision(PeriodReopening reopening);
+
+    Task<bool> HasPending(TenantId tenantId, int year, int month, CancellationToken ct);
+
+    /// <summary>Dönem için onaylanmış yeniden açma var mı (etkin açık).</summary>
+    Task<bool> IsReopened(TenantId tenantId, int year, int month, CancellationToken ct);
+
+    Task<IReadOnlyList<PeriodReopening>> List(TenantId tenantId, ReopeningPageRequest page, CancellationToken ct);
+}
+
 public interface IPeriodRepository
 {
+    /// <summary>Kilitli VE yeniden açılmamış (etkin kapalı).</summary>
     Task<bool> IsClosed(TenantId tenantId, DateOnly date, CancellationToken ct);
 
     Task<bool> Exists(TenantId tenantId, int year, int month, CancellationToken ct);

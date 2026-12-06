@@ -97,7 +97,9 @@ internal sealed class FakePeriods : IPeriodRepository
 {
     public List<PeriodLock> Locks { get; } = [];
 
-    public Task<bool> IsClosed(TenantId tenantId, DateOnly date, CancellationToken ct) => Task.FromResult(Locks.Any(l => l.Covers(date)));
+    public HashSet<(int Year, int Month)> Reopened { get; } = [];
+
+    public Task<bool> IsClosed(TenantId tenantId, DateOnly date, CancellationToken ct) => Task.FromResult(Locks.Any(l => l.Covers(date)) && !Reopened.Contains((date.Year, date.Month)));
 
     public Task<bool> Exists(TenantId tenantId, int year, int month, CancellationToken ct) => Task.FromResult(Locks.Any(l => l.Year == year && l.Month == month));
 
@@ -107,6 +109,32 @@ internal sealed class FakePeriods : IPeriodRepository
 
     public Task<IReadOnlyList<PeriodLock>> List(TenantId tenantId, int? beforeKey, int take, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PeriodLock>>(Locks.Where(l => beforeKey is null || (l.Year * 100) + l.Month < beforeKey).OrderByDescending(l => (l.Year * 100) + l.Month).Take(take).ToList());
+}
+
+internal sealed class FakeReopenings(FakePeriods periods) : IPeriodReopeningRepository
+{
+    public Dictionary<Guid, PeriodReopening> Items { get; } = [];
+
+    public Task<PeriodReopening?> Get(TenantId tenantId, Guid id, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(id));
+
+    public void Add(PeriodReopening reopening) => Items[reopening.Id] = reopening;
+
+    public void SaveDecision(PeriodReopening reopening)
+    {
+        Items[reopening.Id] = reopening;
+        if (reopening.Decision.Status == DecisionStatus.Approved)
+        {
+            periods.Reopened.Add((reopening.Year, reopening.Month));
+        }
+    }
+
+    public Task<bool> HasPending(TenantId tenantId, int year, int month, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Any(r => r.Year == year && r.Month == month && r.Decision.IsPending));
+
+    public Task<bool> IsReopened(TenantId tenantId, int year, int month, CancellationToken ct) => Task.FromResult(periods.Reopened.Contains((year, month)));
+
+    public Task<IReadOnlyList<PeriodReopening>> List(TenantId tenantId, ReopeningPageRequest page, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<PeriodReopening>>(Items.Values.Where(r => page.Status is null || r.Decision.Status == page.Status).Take(page.Take).ToList());
 }
 
 internal sealed class FakeReversals : IReversalRepository

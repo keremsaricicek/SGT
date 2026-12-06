@@ -18,6 +18,8 @@ internal sealed class TrackedAccounting
 
     public Dictionary<Guid, MappingProposalRow> Proposals { get; } = [];
 
+    public Dictionary<Guid, PeriodReopeningRow> Reopenings { get; } = [];
+
     public Dictionary<Guid, SuspenseRow> Suspense { get; } = [];
 
     public Dictionary<string, AccountRow> Accounts { get; } = [];
@@ -372,7 +374,9 @@ internal sealed class PeriodRepository(AccountingDbContext db, TrackedAccounting
     public Task<bool> IsClosed(TenantId tenantId, DateOnly date, CancellationToken ct)
     {
         var (year, month) = (date.Year, date.Month);
-        return db.PeriodLocks.AsNoTracking().AnyAsync(p => p.TenantId == tenantId.Value && p.Year == year && p.Month == month, ct);
+        return db.PeriodLocks.AsNoTracking().AnyAsync(
+            p => p.TenantId == tenantId.Value && p.Year == year && p.Month == month
+                && !db.PeriodReopenings.Any(r => r.TenantId == p.TenantId && r.Year == p.Year && r.Month == p.Month && r.Status == "Approved"), ct);
     }
 
     public Task<bool> Exists(TenantId tenantId, int year, int month, CancellationToken ct) =>
@@ -404,6 +408,58 @@ internal sealed class PeriodRepository(AccountingDbContext db, TrackedAccounting
     }
 
     private static PeriodLock ToDomain(PeriodLockRow r) => new(r.Id, new TenantId(r.TenantId), r.Year, r.Month, AuditMapping.ToAudit(r), r.LockedAt);
+}
+
+internal sealed class PeriodReopeningRepository(AccountingDbContext db, TrackedAccounting tracked) : IPeriodReopeningRepository
+{
+    public async Task<PeriodReopening?> Get(TenantId tenantId, Guid id, CancellationToken ct)
+    {
+        var row = await db.PeriodReopenings.SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Id == id, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        tracked.Reopenings[row.Id] = row;
+        return ToDomain(row);
+    }
+
+    public void Add(PeriodReopening reopening)
+    {
+        var row = new PeriodReopeningRow { TenantId = reopening.TenantId.Value, Id = reopening.Id, Year = reopening.Year, Month = reopening.Month, RequestedAt = reopening.RequestedAt };
+        AuditMapping.Copy(reopening.RequestAudit, row);
+        AuditMapping.CopyDecision(reopening.Decision, reopening.DecisionAudit, row);
+        db.PeriodReopenings.Add(row);
+    }
+
+    public void SaveDecision(PeriodReopening reopening) => AuditMapping.CopyDecision(reopening.Decision, reopening.DecisionAudit, tracked.Reopenings[reopening.Id]);
+
+    public Task<bool> HasPending(TenantId tenantId, int year, int month, CancellationToken ct) =>
+        db.PeriodReopenings.AsNoTracking().AnyAsync(r => r.TenantId == tenantId.Value && r.Year == year && r.Month == month && r.Status == "Pending", ct);
+
+    public Task<bool> IsReopened(TenantId tenantId, int year, int month, CancellationToken ct) =>
+        db.PeriodReopenings.AsNoTracking().AnyAsync(r => r.TenantId == tenantId.Value && r.Year == year && r.Month == month && r.Status == "Approved", ct);
+
+    public async Task<IReadOnlyList<PeriodReopening>> List(TenantId tenantId, ReopeningPageRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var query = db.PeriodReopenings.AsNoTracking().Where(r => r.TenantId == tenantId.Value);
+        if (page.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(r => r.Status == name);
+        }
+
+        if (page.BeforeAt is { } at && page.BeforeId is { } id)
+        {
+            query = query.Where(r => r.RequestedAt < at || (r.RequestedAt == at && r.Id.CompareTo(id) < 0));
+        }
+
+        return (await query.OrderByDescending(r => r.RequestedAt).ThenByDescending(r => r.Id).Take(page.Take).ToListAsync(ct)).Select(ToDomain).ToList();
+    }
+
+    private static PeriodReopening ToDomain(PeriodReopeningRow r) =>
+        PeriodReopening.Restore(r.Id, new TenantId(r.TenantId), r.Year, r.Month, AuditMapping.ToAudit(r), r.RequestedAt, AuditMapping.FourEyes(r), AuditMapping.Decision(r));
 }
 
 internal sealed class AccountingOutbox(AccountingDbContext db, IntegrationEventSerializer serializer) : IAccountingOutbox
@@ -578,7 +634,8 @@ internal sealed class ReportReader(AccountingDbContext db) : IReportReader
         NpgsqlConnection connection, IDbContextTransaction transaction, TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(
-            "SELECT year, month FROM accounting.period_locks WHERE tenant_id = @tenant ORDER BY year, month", connection, (NpgsqlTransaction)transaction.GetDbTransaction());
+            "SELECT l.year, l.month FROM accounting.period_locks l WHERE l.tenant_id = @tenant "
+            + "AND NOT EXISTS (SELECT 1 FROM accounting.period_reopenings r WHERE r.tenant_id = l.tenant_id AND r.year = l.year AND r.month = l.month AND r.status = 'Approved') ORDER BY l.year, l.month", connection, (NpgsqlTransaction)transaction.GetDbTransaction());
         command.Parameters.AddWithValue("tenant", tenantId.Value);
         var months = new List<(int, int)>();
         await using var reader = await command.ExecuteReaderAsync(ct);

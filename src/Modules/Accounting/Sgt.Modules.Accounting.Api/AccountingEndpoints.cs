@@ -33,6 +33,8 @@ public sealed record ReprocessSuspenseRequest(DateOnly? EntryDate, string Reason
 
 public sealed record ClosePeriodRequest(Guid RequestId, string ReasonCode);
 
+public sealed record ReopenPeriodRequest(Guid RequestId, string ReasonCode);
+
 public static class AccountingEndpoints
 {
     public static IEndpointRouteBuilder MapAccountingEndpoints(this IEndpointRouteBuilder app)
@@ -41,7 +43,9 @@ public static class AccountingEndpoints
         MapChart(api);
         MapJournals(api);
         MapMappings(api);
+        MapDefaultMappings(api);
         MapSuspenseAndPeriods(api);
+        MapPeriodReopenings(api);
         MapReports(api);
         return app;
     }
@@ -132,6 +136,31 @@ public static class AccountingEndpoints
             await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new DecideMappingCommand(request.TenantId, proposalId, body.Approve, audit), ct)).ToHttp()))
             .RequirePermission("accounting.mapping:approve").ProducesNoContentCommand();
     }
+
+    private static void MapPeriodReopenings(RouteGroupBuilder api)
+    {
+        api.MapGet("/period-reopenings", async (string? status, string? cursor, int? limit, IRequestContext request, IQueryHandler<ListReopeningsQuery, Result<ReopeningPage>> handler, CancellationToken ct) =>
+            ParseStatus(status, out var parsed)
+                ? (await handler.Handle(new ListReopeningsQuery(request.TenantId, parsed, cursor, limit ?? 50), ct)).ToHttp(Results.Ok)
+                : Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçersiz durum."))
+            .RequirePermission("accounting.period:view").Produces<ReopeningPage>(StatusCodes.Status200OK).ProducesQueryProblems();
+
+        api.MapPost("/periods/{year:int}/{month:int}/reopen-requests", async (int year, int month, ReopenPeriodRequest body, IRequestContext request,
+            ICommandHandler<RequestPeriodReopeningCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RequestPeriodReopeningCommand(request.TenantId, body.RequestId, year, month, audit), ct))
+                .ToHttp(id => Results.Created($"/api/v1/accounting/period-reopenings/{id}", new CreatedId(id)))))
+            .RequirePermission("accounting.period:reopen").ProducesCreatedCommand();
+
+        api.MapPost("/period-reopenings/{requestId:guid}/decision", async (Guid requestId, DecisionRequest body, IRequestContext request, ICommandHandler<DecidePeriodReopeningCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new DecidePeriodReopeningCommand(request.TenantId, requestId, body.Approve, audit), ct)).ToHttp()))
+            .RequirePermission("accounting.period:reopen_approve").ProducesNoContentCommand();
+    }
+
+    private static void MapDefaultMappings(RouteGroupBuilder api) =>
+        api.MapPost("/mappings/apply-defaults", async (ReasonRequest body, IRequestContext request, ICommandHandler<ApplyDefaultMappingsCommand, DefaultMappingsResult> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new ApplyDefaultMappingsCommand(request.TenantId, audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("accounting.mapping:approve").Produces<DefaultMappingsResult>(StatusCodes.Status200OK).ProducesCommandProblems();
 
     private static void MapSuspenseAndPeriods(RouteGroupBuilder api)
     {

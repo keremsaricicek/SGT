@@ -26,6 +26,7 @@ public sealed class AccountingMigrationTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_trigger WHERE tgname = 'journals_complete' AND tgdeferrable"));
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_trigger WHERE tgname = 'journals_period_open'"));
         Assert.Equal(3L, await Scalar("SELECT count(*) FROM pg_trigger WHERE tgname IN ('reversal_requests_guard', 'mapping_proposals_guard', 'suspense_items_guard')"));
+        Assert.Equal(2L, await Scalar("SELECT count(*) FROM pg_trigger WHERE tgname IN ('period_reopenings_guard', 'period_reopenings_no_delete')"));
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'accounting' AND indexname = 'ux_journals_one_reversal'"));
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM pg_indexes WHERE schemaname = 'accounting' AND indexname = 'ux_journals_source_once'"));
     }
