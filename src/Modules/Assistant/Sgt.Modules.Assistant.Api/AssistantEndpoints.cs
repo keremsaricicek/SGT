@@ -15,6 +15,8 @@ public sealed record ChatRequest(Guid? SessionId, string? Message);
 
 public sealed record ConfirmResponse(Guid ResultId);
 
+public sealed record HistoryReasonBody(string ReasonCode);
+
 public sealed record StayRequestBody(Guid RequestId, Guid PlayerId, DateOnly CheckIn, DateOnly CheckOut, int Guests, string? Note, string? ReasonCode);
 
 public sealed record StayDecisionBody(bool Approve, string? ReasonCode);
@@ -69,6 +71,12 @@ public static class AssistantEndpoints
             (await handler.Handle(new PurgeHistoryCommand(request.TenantId), ct)).ToHttp(Results.Ok))
             .RequirePermission("assistant.history:purge")
             .Produces<PurgeHistoryResult>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapPost("/retention/run", async (HistoryReasonBody body, IRequestContext request, ICommandHandler<RunRetentionCommand, RunRetentionResult> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new RunRetentionCommand(request.TenantId, audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("assistant.history:destroy")
+            .Produces<RunRetentionResult>(StatusCodes.Status200OK)
             .ProducesCommandProblems();
 
         var stays = api.MapGroup("/stay-requests");

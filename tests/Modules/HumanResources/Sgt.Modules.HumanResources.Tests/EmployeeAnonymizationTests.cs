@@ -31,14 +31,14 @@ public sealed class EmployeeAnonymizationTests
     private readonly FakeUnitOfWork _uow = new();
     private readonly FixedClock _clock = new();
 
-    private Employee Terminated(DateOnly? on = null, bool terminate = true)
+    private Employee Terminated(DateOnly? on = null, bool terminate = true, DateTimeOffset? recordedAt = null)
     {
-        var employee = Employee.Hire(new EmployeeId(Guid.NewGuid()), T.Tenant, EmployeeNumber.FromSequence(1), T.Details().Normalize(T.Today).Value, new DateOnly(2010, 1, 1), T.Today, T.Audit(), T.Now).Value;
-        if (terminate)
-        {
-            Assert.True(employee.Terminate(on ?? new DateOnly(2015, 6, 1)).IsSuccess);
-        }
-
+        var details = T.Details().Normalize(T.Today).Value;
+        var id = new EmployeeId(Guid.NewGuid());
+        var hired = Employee.Hire(id, T.Tenant, EmployeeNumber.FromSequence(1), details, new DateOnly(2010, 1, 1), T.Today, T.Audit(), T.Now).Value;
+        var employee = terminate
+            ? Employee.Restore(id, T.Tenant, hired.Number, details, hired.HireDate, EmployeeStatus.Terminated, on ?? new DateOnly(2015, 6, 1), null, hired.CreatedAudit, T.Now, null, recordedAt ?? new DateTimeOffset(2015, 6, 2, 9, 0, 0, TimeSpan.Zero))
+            : hired;
         _employees.Add(employee);
         return employee;
     }
@@ -63,6 +63,29 @@ public sealed class EmployeeAnonymizationTests
         Assert.Equal(HrErrors.RetentionNotConfigured, (await Request(old, years: null)).Error);
         Assert.True((await Request(old)).IsSuccess);
         Assert.False(old.IsAnonymized);
+    }
+
+    [Fact]
+    public async Task Retention_starts_at_the_later_of_the_entered_date_and_the_server_recorded_time()
+    {
+        // Geçmişe tarihli girilen iş sonu (2015) ama sunucuda bugün kaydedildi: süre bugünden başlar.
+        var backdated = Terminated(new DateOnly(2015, 1, 1), recordedAt: T.Now);
+
+        Assert.Equal(T.Today, backdated.RetentionStart);
+        Assert.Equal(HrErrors.RetentionNotElapsed, (await Request(backdated)).Error);
+        Assert.Equal(new DateOnly(2015, 6, 2), Terminated().RetentionStart);
+    }
+
+    [Fact]
+    public void Termination_rejects_future_and_too_old_dates_and_records_the_server_time()
+    {
+        Employee Fresh() => Employee.Hire(new EmployeeId(Guid.NewGuid()), T.Tenant, EmployeeNumber.FromSequence(1), T.Details().Normalize(T.Today).Value, new DateOnly(2010, 1, 1), T.Today, T.Audit(), T.Now).Value;
+
+        Assert.Equal(HrErrors.InvalidDate, Fresh().Terminate(T.Today.AddDays(1), T.Today, T.Now).Error);
+        Assert.Equal(HrErrors.InvalidDate, Fresh().Terminate(T.Today.AddDays(-(Employee.MaxBackdateDays + 1)), T.Today, T.Now).Error);
+        var ok = Fresh();
+        Assert.True(ok.Terminate(T.Today.AddDays(-Employee.MaxBackdateDays), T.Today, T.Now).IsSuccess);
+        Assert.Equal(T.Now, ok.TerminatedRecordedAt);
     }
 
     [Fact]

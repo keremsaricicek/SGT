@@ -28,7 +28,7 @@ internal static class AnonymizationRules
             return HrErrors.RetentionNotConfigured;
         }
 
-        if (employee.IsActive || employee.TerminationDate is not { } terminated)
+        if (employee.IsActive || employee.RetentionStart is not { } terminated)
         {
             return HrErrors.AnonymizationNotAllowed;
         }
@@ -75,7 +75,8 @@ public sealed class RequestEmployeeAnonymizationHandler(
 
 /// <summary>İkinci kişi karar verir; onayda süre/durum yeniden denetlenir ve personel kaydı tek işlemde anonimleşir. Bordro, sözleşme ve izin kayıtları silinmez.</summary>
 public sealed class DecideEmployeeAnonymizationHandler(
-    IEmployeeRepository employees, IEmployeeAnonymizationRepository requests, HrRetentionOptions options, IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock)
+    IEmployeeRepository employees, IEmployeeAnonymizationRepository requests, HrRetentionOptions options, IEmployeeDataEraser eraser, IEmployeeDocumentStore documents,
+    IHrOutbox outbox, IHrUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<DecideEmployeeAnonymizationCommand>
 {
     public async Task<Result> Handle(DecideEmployeeAnonymizationCommand command, CancellationToken ct)
@@ -94,6 +95,7 @@ public sealed class DecideEmployeeAnonymizationHandler(
         }
 
         var at = clock.UtcNow;
+        IReadOnlyList<string> files = [];
         if (command.Approve)
         {
             var employee = await employees.Get(command.TenantId, command.EmployeeId, ct);
@@ -115,6 +117,7 @@ public sealed class DecideEmployeeAnonymizationHandler(
             }
 
             employees.Save(employee);
+            files = await eraser.Schedule(command.TenantId, command.EmployeeId, ct);
             outbox.Add(Staff.Changed(employee, command.Audit, at, employee.Id.Value, "EmployeeAnonymized", "ANON"));
         }
 
@@ -126,6 +129,13 @@ public sealed class DecideEmployeeAnonymizationHandler(
 
         requests.SaveDecision(request);
         await unitOfWork.Commit(ct);
+
+        // Belge dosyaları veritabanı işlemi başarıyla bittikten sonra diskten silinir (şifreli içerik; metaveri zaten maskelendi).
+        foreach (var key in files)
+        {
+            await documents.Delete(key, ct);
+        }
+
         return Result.Success();
     }
 }

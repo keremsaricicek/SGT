@@ -11,7 +11,7 @@ public sealed class WorkforceTests
         var employee = Employee.Hire(new EmployeeId(Guid.NewGuid()), T.Tenant, EmployeeNumber.FromSequence(1), T.Details().Normalize(T.Today).Value, new DateOnly(2026, 1, 1), T.Today, T.Audit(), T.Now).Value;
         if (terminated)
         {
-            employee.Terminate(T.Today);
+            employee.Terminate(T.Today, T.Today, T.Now);
         }
 
         return employee;

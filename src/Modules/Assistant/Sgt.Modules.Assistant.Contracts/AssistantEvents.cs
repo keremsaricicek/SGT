@@ -64,3 +64,19 @@ public sealed record StayRequestApprovedV1(
     DateOnly CheckIn,
     DateOnly CheckOut,
     int Guests) : IIntegrationEvent;
+
+/// <summary>
+/// Belge imha / maskeleme işi çalıştı (Spec 054 KK3, ADR-0010): karar verilmiş konaklama taleplerinin notu ve süresi dolan araç çağrısı özetleri maskelendi.
+/// Kişisel veri taşımaz (yalnız sayılar).
+/// </summary>
+public sealed record AssistantRetentionRunV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    int StayNotesMasked,
+    int ToolCallsMasked) : IAuditableEvent
+{
+    public string Summary => $"Asistan saklama işi: {StayNotesMasked} konaklama notu, {ToolCallsMasked} araç çağrısı maskelendi";
+}

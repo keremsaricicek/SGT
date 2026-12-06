@@ -46,6 +46,8 @@ public static class HumanResourcesInfrastructureModule
         services.AddScoped<ICredentialRepository, CredentialRepository>();
         services.AddScoped<IHrOutbox, HrOutbox>();
         services.AddScoped<IHrReportQuery, HrReportQuery>();
+        services.AddScoped<PendingErasures>();
+        services.AddScoped<IEmployeeDataEraser, EmployeeDataEraser>();
         services.AddScoped<IHrUnitOfWork, HrUnitOfWork>();
         services.AddScoped<IHiringGuard, BlacklistHiringGuard>();
         services.AddSingleton<IEmployeeDocumentStore>(new FileSystemEmployeeDocumentStore(DocumentRootPolicy.Resolve(documentRoot, allowTemporaryDocumentRoot)));

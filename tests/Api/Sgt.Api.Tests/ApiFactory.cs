@@ -102,6 +102,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("CasinoPlayer:DocumentRoot", Path.Combine(Path.GetTempPath(), "sgt-test-documents", Guid.NewGuid().ToString("N")));
         builder.UseSetting("HumanResources:SimulatedCardReader", "true");
         builder.UseSetting("HumanResources:AnonymizationRetentionYears", "5");
+        builder.UseSetting("Assistant:ToolCallRetentionMonths", "13");
         builder.UseSetting("HumanResources:DocumentRoot", Path.Combine(Path.GetTempPath(), "sgt-test-hr-documents", Guid.NewGuid().ToString("N")));
         builder.UseSetting("Security:PersonalDataKey", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("Security:AccountingIdKey", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));

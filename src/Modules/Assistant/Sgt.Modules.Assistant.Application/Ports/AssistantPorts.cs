@@ -156,8 +156,21 @@ public interface IWorkItemRepository
     Task<IReadOnlyList<WorkItemView>> List(TenantId tenantId, WorkItemFilter filter, CancellationToken ct);
 }
 
-/// <summary>Asistan ayarları (yapılandırmadan): geçmiş saklama süresi.</summary>
-public sealed record AssistantSettings(int HistoryRetentionDays = 30)
+/// <summary>Asistan ayarları (yapılandırmadan): geçmiş saklama süresi; konaklama notu maskeleme süresi (ADR-0010: 24 ay); araç çağrısı özeti süresi sahip onayına tabidir, boşsa maskeleme kapalıdır.</summary>
+public sealed record AssistantSettings(int HistoryRetentionDays = 30, int StayNoteRetentionMonths = 24, int? ToolCallRetentionMonths = null)
 {
     public const int PurgeBatchSize = 500;
+}
+
+/// <summary>
+/// Saklama süresi dolan serbest metin ve parametre özetlerini maskeler (Spec 054 KK3). Satır silinmez; yalnız ilgili alan geri döndürülemez biçimde değişir.
+/// Her çağrı en çok <paramref name="batch"/> satır işler ve işlenen sayıyı döner; maskelenmiş satır bir daha seçilmez (tekrar çalıştırma etkisiz).
+/// </summary>
+public interface IRetentionMasker
+{
+    /// <summary>Karar verilmiş (Pending olmayan) ve <paramref name="cutoff"/> öncesi talep edilmiş konaklama taleplerinin notunu maskeler.</summary>
+    Task<int> MaskStayNotes(TenantId tenantId, DateTimeOffset cutoff, int batch, CancellationToken ct);
+
+    /// <summary><paramref name="cutoff"/> öncesi araç çağrılarının argüman özetini maskeler.</summary>
+    Task<int> MaskToolCallArguments(TenantId tenantId, DateTimeOffset cutoff, int batch, CancellationToken ct);
 }

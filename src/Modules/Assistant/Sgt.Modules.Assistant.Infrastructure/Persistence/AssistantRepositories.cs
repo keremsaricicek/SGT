@@ -317,3 +317,28 @@ internal sealed class DesignTimeFactory : Microsoft.EntityFrameworkCore.Design.I
             .UseSnakeCaseNamingConvention()
             .Options);
 }
+
+/// <summary>
+/// Saklama maskeleme (Spec 054 KK3). Tek SQL ifadesi, kimlik kümesiyle sınırlı parti; maskelenmiş satırlar (masked_at dolu) bir daha seçilmez.
+/// UPDATE yalnız bu alanlara tetikleyiciyle açıktır; satır silinmez.
+/// </summary>
+internal sealed class RetentionMasker(AssistantDbContext db, IClock clock) : IRetentionMasker
+{
+    public const string MaskedNote = "[anonim]";
+
+    public Task<int> MaskStayNotes(TenantId tenantId, DateTimeOffset cutoff, int batch, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($@"
+UPDATE assistant.stay_requests SET note = {MaskedNote}, note_masked_at = {clock.UtcNow}
+WHERE (tenant_id, id) IN (
+    SELECT tenant_id, id FROM assistant.stay_requests
+    WHERE tenant_id = {tenantId.Value} AND status <> 'Pending' AND note_masked_at IS NULL AND decided_at < {cutoff}
+    ORDER BY decided_at, id LIMIT {batch})", ct);
+
+    public Task<int> MaskToolCallArguments(TenantId tenantId, DateTimeOffset cutoff, int batch, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($@"
+UPDATE assistant.tool_calls SET arguments_digest = repeat('0', 64), arguments_masked_at = {clock.UtcNow}
+WHERE (tenant_id, id) IN (
+    SELECT tenant_id, id FROM assistant.tool_calls
+    WHERE tenant_id = {tenantId.Value} AND arguments_masked_at IS NULL AND at < {cutoff}
+    ORDER BY at, id LIMIT {batch})", ct);
+}

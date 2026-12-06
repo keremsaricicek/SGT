@@ -5,6 +5,32 @@ using Sgt.Modules.HumanResources.Domain;
 
 namespace Sgt.Modules.HumanResources.Infrastructure.Persistence;
 
+internal sealed class EmployeeDataEraser(HrDbContext db, PendingErasures pending) : IEmployeeDataEraser
+{
+    public const string MaskedText = "[anonim]";
+
+    public async Task<IReadOnlyList<string>> Schedule(TenantId tenantId, EmployeeId employeeId, CancellationToken ct)
+    {
+        var keys = await db.Documents.AsNoTracking().Where(d => d.TenantId == tenantId.Value && d.EmployeeId == employeeId.Value).Select(d => d.StorageKey).ToListAsync(ct);
+        pending.Items.Add((tenantId.Value, employeeId.Value));
+        return keys;
+    }
+
+    /// <summary>Tetikleyiciler bu güncellemelere yalnız ilgili personel anonimleşmişse izin verir (aynı işlemde).</summary>
+    public static async Task Run(HrDbContext db, Guid tenant, Guid employee, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($@"
+UPDATE hr.candidates SET first_name = 'ANON', last_name = 'ANON-' || left(replace(id::text, '-', ''), 8), contact_encrypted = NULL
+WHERE tenant_id = {tenant} AND hired_employee_id = {employee} AND first_name <> 'ANON'", ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($@"
+UPDATE hr.employee_documents SET file_name = 'ANON-' || left(replace(id::text, '-', ''), 8)
+WHERE tenant_id = {tenant} AND employee_id = {employee} AND file_name NOT LIKE 'ANON-%'", ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE hr.performance_reviews SET comment = {MaskedText} WHERE tenant_id = {tenant} AND employee_id = {employee} AND comment <> {MaskedText}", ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE hr.discipline_records SET description = {MaskedText} WHERE tenant_id = {tenant} AND employee_id = {employee} AND description <> {MaskedText}", ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE hr.staff_gaming_bans SET reason = {MaskedText} WHERE tenant_id = {tenant} AND employee_id = {employee} AND reason <> {MaskedText}", ct);
+    }
+}
+
 internal sealed class EmployeeAnonymizationRepository(HrDbContext db) : IEmployeeAnonymizationRepository
 {
     private readonly Dictionary<Guid, EmployeeAnonymizationRow> _tracked = [];
@@ -98,6 +124,7 @@ internal sealed class EmployeeRepository(HrDbContext db, IPersonalDataProtector 
         row.TerminationDate = e.TerminationDate;
         row.LinkedPlayerId = e.LinkedPlayerId;
         row.AnonymizedAt = e.AnonymizedAt;
+        row.TerminatedRecordedAt = e.TerminatedRecordedAt;
     }
 
     public async Task<IReadOnlyDictionary<EmployeeId, string>> ActiveNumbers(TenantId tenantId, IReadOnlyCollection<EmployeeId> ids, CancellationToken ct)
@@ -223,7 +250,7 @@ internal sealed class EmployeeRepository(HrDbContext db, IPersonalDataProtector 
             new EmployeeDetails(
                 r.FirstName, r.LastName, r.BirthDate, r.Nationality, Enum.Parse<IdentityDocumentType>(r.DocumentType),
                 protector.Unprotect(r.DocumentEncrypted), r.PhoneEncrypted is null ? null : protector.Unprotect(r.PhoneEncrypted)),
-            r.HireDate, Enum.Parse<EmployeeStatus>(r.Status), r.TerminationDate, r.LinkedPlayerId, AuditMapping.ToAudit(r), r.CreatedAt, r.AnonymizedAt);
+            r.HireDate, Enum.Parse<EmployeeStatus>(r.Status), r.TerminationDate, r.LinkedPlayerId, AuditMapping.ToAudit(r), r.CreatedAt, r.AnonymizedAt, r.TerminatedRecordedAt);
 
     private static EmploymentContract ToDomain(ContractRow r) =>
         EmploymentContract.Restore(

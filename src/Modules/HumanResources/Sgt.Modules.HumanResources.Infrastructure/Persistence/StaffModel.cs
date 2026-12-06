@@ -133,6 +133,8 @@ internal sealed class EmployeeRow : AuditedRow
 
     public DateTimeOffset? AnonymizedAt { get; set; }
 
+    public DateTimeOffset? TerminatedRecordedAt { get; set; }
+
     public uint Version { get; set; }
 }
 

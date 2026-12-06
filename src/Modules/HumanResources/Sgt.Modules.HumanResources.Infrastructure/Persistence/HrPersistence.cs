@@ -46,14 +46,31 @@ internal sealed class HrOutbox(HrDbContext db, IntegrationEventSerializer serial
 /// Tek SaveChanges (kendi transaction'ı): kayıtlar + denetim olayları birlikte yazılır. Eşzamanlı değişiklik (xmin) veya aynı kimlik/anahtarla yarışan
 /// ikinci yazım (tekillik ihlali) 409'a çevrilir; hiçbir şey yazılmaz.
 /// </summary>
-internal sealed class HrUnitOfWork(HrDbContext db) : IHrUnitOfWork
+/// <summary>İstek kapsamında kaydedilen personel veri maskelemeleri; Commit'te SaveChanges'ten sonra aynı işlemde çalışır.</summary>
+internal sealed class PendingErasures
+{
+    public List<(Guid TenantId, Guid EmployeeId)> Items { get; } = [];
+}
+
+internal sealed class HrUnitOfWork(HrDbContext db, PendingErasures erasures) : IHrUnitOfWork
 {
     public async Task Commit(CancellationToken ct)
     {
         var transaction = db.Database.CurrentTransaction;
         try
         {
+            if (erasures.Items.Count > 0 && transaction is null)
+            {
+                transaction = await db.Database.BeginTransactionAsync(ct);
+            }
+
             await db.SaveChangesAsync(ct);
+            foreach (var (tenant, employee) in erasures.Items)
+            {
+                await EmployeeDataEraser.Run(db, tenant, employee, ct);
+            }
+
+            erasures.Items.Clear();
             if (transaction is not null)
             {
                 await transaction.CommitAsync(ct);

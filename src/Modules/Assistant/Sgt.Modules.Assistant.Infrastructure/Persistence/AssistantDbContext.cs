@@ -152,6 +152,9 @@ internal sealed class ToolCallRow
     public string ArgumentsDigest { get; set; } = string.Empty;
 
     public DateTimeOffset At { get; set; }
+
+    /// <summary>Saklama süresi dolunca özet maskelenir (Spec 054); satır kalır.</summary>
+    public DateTimeOffset? ArgumentsMaskedAt { get; set; }
 }
 
 internal sealed class ProposalRow
@@ -221,6 +224,9 @@ internal sealed class StayRequestRow
     public string? DecisionReasonCode { get; set; }
 
     public Guid? DecisionCorrelationId { get; set; }
+
+    /// <summary>Karar verilmiş talebin notu saklama süresi dolunca maskelenir (Spec 054); satır kalır.</summary>
+    public DateTimeOffset? NoteMaskedAt { get; set; }
 
     public uint Version { get; set; }
 }

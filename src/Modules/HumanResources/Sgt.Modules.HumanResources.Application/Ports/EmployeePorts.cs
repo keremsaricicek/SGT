@@ -115,3 +115,14 @@ public interface IEmployeeAnonymizationRepository
 
     Task<IReadOnlyList<EmployeeAnonymization>> ListForEmployee(TenantId tenantId, EmployeeId employeeId, CancellationToken ct);
 }
+
+/// <summary>
+/// Personel anonimleştirmesinde, aynı işlemde çalışana bağlı kişisel veriyi maskeler (Spec 054 KK2): işe alınan aday satırları (ad, iletişim), belge dosya adı,
+/// serbest metinler (performans yorumu, disiplin açıklaması, oyun yasağı nedeni). Satır silinmez. BİLEREK KALANLAR (yasal saklama/değer kaydı): sözleşme, bordro
+/// (satır, avans, kesinti, tronc, koşu), devam, izin, mesai, nitelik, kart ve geçmiş denetim olayları; bunlar yalnız personel kimliği ve numarasıyla ilişkilidir.
+/// </summary>
+public interface IEmployeeDataEraser
+{
+    /// <summary>Maskelemeyi unit of work'ün Commit'ine ekler (anonimleşen personel satırıyla aynı işlem) ve diskten silinecek belge dosyası anahtarlarını döner.</summary>
+    Task<IReadOnlyList<string>> Schedule(TenantId tenantId, EmployeeId employeeId, CancellationToken ct);
+}

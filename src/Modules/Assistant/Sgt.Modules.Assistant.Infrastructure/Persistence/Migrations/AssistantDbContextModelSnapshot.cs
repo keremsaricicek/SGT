@@ -296,6 +296,10 @@ namespace Sgt.Modules.Assistant.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("note");
 
+                    b.Property<DateTimeOffset?>("NoteMaskedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("note_masked_at");
+
                     b.Property<Guid>("PlayerId")
                         .HasColumnType("uuid")
                         .HasColumnName("player_id");
@@ -367,6 +371,10 @@ namespace Sgt.Modules.Assistant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("arguments_digest");
+
+                    b.Property<DateTimeOffset?>("ArgumentsMaskedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("arguments_masked_at");
 
                     b.Property<DateTimeOffset>("At")
                         .HasColumnType("timestamp with time zone")

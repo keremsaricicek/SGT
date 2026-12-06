@@ -109,7 +109,10 @@ builder.Services.AddLoyaltyModule(connectionString);
 builder.Services.AddFoodBeverageModule(connectionString);
 builder.Services.AddReportingModule(connectionString);
 // Casino asistanı: model yerel çalışır (dış servis yok); geçmiş saklama süresi Assistant:HistoryRetentionDays (vars. 30).
-builder.Services.AddAssistantModule(connectionString, builder.Configuration.GetValue<int?>("Assistant:HistoryRetentionDays"));
+builder.Services.AddAssistantModule(
+    connectionString, builder.Configuration.GetValue<int?>("Assistant:HistoryRetentionDays"),
+    stayNoteRetentionMonths: builder.Configuration.GetValue<int?>("Assistant:StayNoteRetentionMonths"),
+    toolCallRetentionMonths: builder.Configuration.GetValue<int?>("Assistant:ToolCallRetentionMonths"));
 builder.Services.AddAccountingModule(connectionString, builder.Configuration["Security:AccountingIdKey"]);
 // İK belge kökü de zorunlu yapılandırmadır (CasinoPlayer kalıbı); yalnız geliştirmede ve yalnız-migration çalışmasında geçici dizin.
 builder.Services.AddHumanResourcesModule(

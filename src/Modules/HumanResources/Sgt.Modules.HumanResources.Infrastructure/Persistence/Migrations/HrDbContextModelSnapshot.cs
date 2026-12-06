@@ -1321,6 +1321,10 @@ namespace Sgt.Modules.HumanResources.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("terminal");
 
+                    b.Property<DateTimeOffset?>("TerminatedRecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terminated_recorded_at");
+
                     b.Property<DateOnly?>("TerminationDate")
                         .HasColumnType("date")
                         .HasColumnName("termination_date");

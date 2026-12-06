@@ -7,9 +7,10 @@ public sealed class Employee
 {
     private Employee(
         EmployeeId id, TenantId tenantId, EmployeeNumber number, EmployeeDetails details, DateOnly hireDate, EmployeeStatus status,
-        DateOnly? terminationDate, Guid? linkedPlayerId, AuditContext createdAudit, DateTimeOffset createdAt, DateTimeOffset? anonymizedAt = null)
+        DateOnly? terminationDate, Guid? linkedPlayerId, AuditContext createdAudit, DateTimeOffset createdAt, DateTimeOffset? anonymizedAt = null, DateTimeOffset? terminatedRecordedAt = null)
     {
         AnonymizedAt = anonymizedAt;
+        TerminatedRecordedAt = terminatedRecordedAt;
         Id = id;
         TenantId = tenantId;
         Number = number;
@@ -48,6 +49,16 @@ public sealed class Employee
 
     public bool IsAnonymized => AnonymizedAt is not null;
 
+    /// <summary>İşten çıkışın SUNUCUDA kaydedildiği an (kullanıcı tarihi değil). Saklama süresi için güvenilir taban.</summary>
+    public DateTimeOffset? TerminatedRecordedAt { get; private set; }
+
+    /// <summary>Saklama süresinin başladığı gün: girilen iş sonu tarihi ile kayıt günün büyüğü (geçmişe tarihli çıkışla süre kısaltılamaz).</summary>
+    public DateOnly? RetentionStart =>
+        TerminationDate is { } t ? (TerminatedRecordedAt is { } r && DateOnly.FromDateTime(r.UtcDateTime) > t ? DateOnly.FromDateTime(r.UtcDateTime) : t) : null;
+
+    /// <summary>İşten çıkış tarihi bugünden en fazla bu kadar gün geriye yazılabilir.</summary>
+    public const int MaxBackdateDays = 366;
+
     /// <summary>Anonim kayıtta doğum tarihi yerine yazılan sabit değer (sütun boş bırakılamaz).</summary>
     public static readonly DateOnly AnonymousBirthDate = new(1900, 1, 1);
 
@@ -68,8 +79,8 @@ public sealed class Employee
 
     public static Employee Restore(
         EmployeeId id, TenantId tenantId, EmployeeNumber number, EmployeeDetails details, DateOnly hireDate, EmployeeStatus status,
-        DateOnly? terminationDate, Guid? linkedPlayerId, AuditContext createdAudit, DateTimeOffset createdAt, DateTimeOffset? anonymizedAt = null) =>
-        new(id, tenantId, number, details, hireDate, status, terminationDate, linkedPlayerId, createdAudit, createdAt, anonymizedAt);
+        DateOnly? terminationDate, Guid? linkedPlayerId, AuditContext createdAudit, DateTimeOffset createdAt, DateTimeOffset? anonymizedAt = null, DateTimeOffset? terminatedRecordedAt = null) =>
+        new(id, tenantId, number, details, hireDate, status, terminationDate, linkedPlayerId, createdAudit, createdAt, anonymizedAt, terminatedRecordedAt);
 
     public Result EnsureActive() => IsActive ? Result.Success() : HrErrors.EmployeeTerminated;
 
@@ -86,20 +97,21 @@ public sealed class Employee
         return Result.Success();
     }
 
-    public Result Terminate(DateOnly date)
+    public Result Terminate(DateOnly date, DateOnly today, DateTimeOffset recordedAt)
     {
         if (!IsActive)
         {
             return HrErrors.AlreadyTerminated;
         }
 
-        if (date < HireDate)
+        if (date < HireDate || date > today || date < today.AddDays(-MaxBackdateDays))
         {
             return HrErrors.InvalidDate;
         }
 
         Status = EmployeeStatus.Terminated;
         TerminationDate = date;
+        TerminatedRecordedAt = recordedAt;
         return Result.Success();
     }
 
@@ -117,7 +129,7 @@ public sealed class Employee
             return Result.Success();
         }
 
-        if (IsActive || TerminationDate is not { } terminated)
+        if (IsActive || RetentionStart is not { } terminated)
         {
             return HrErrors.AnonymizationNotAllowed;
         }

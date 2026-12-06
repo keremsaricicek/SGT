@@ -145,7 +145,7 @@ public sealed class TerminateEmployeeHandler(IEmployeeRepository employees, IHrO
             return HrErrors.EmployeeNotFound;
         }
 
-        var result = employee.Terminate(command.Date);
+        var result = employee.Terminate(command.Date, clock.LocalToday(), clock.UtcNow);
         if (result.IsFailure)
         {
             return result;

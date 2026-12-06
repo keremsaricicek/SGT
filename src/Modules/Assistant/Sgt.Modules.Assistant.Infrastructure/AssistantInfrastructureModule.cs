@@ -18,7 +18,7 @@ namespace Sgt.Modules.Assistant.Infrastructure;
 /// <summary>Casino asistanı (Spec 048-050). Model yerel çalışır; hiçbir dış servis çağrısı yoktur.</summary>
 public static class AssistantInfrastructureModule
 {
-    public static IServiceCollection AddAssistantModule(this IServiceCollection services, string connectionString, int? historyRetentionDays = null)
+    public static IServiceCollection AddAssistantModule(this IServiceCollection services, string connectionString, int? historyRetentionDays = null, int? stayNoteRetentionMonths = null, int? toolCallRetentionMonths = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddDbContext<AssistantDbContext>(o => o
@@ -30,7 +30,9 @@ public static class AssistantInfrastructureModule
         services.AddIntegrationEventType<StayRequestChangedV1>();
         services.AddIntegrationEventType<StayRequestApprovedV1>();
 
-        services.AddSingleton(new AssistantSettings(historyRetentionDays is > 0 ? historyRetentionDays.Value : 30));
+        services.AddSingleton(new AssistantSettings(historyRetentionDays is > 0 ? historyRetentionDays.Value : 30, stayNoteRetentionMonths is > 0 ? stayNoteRetentionMonths.Value : 24, toolCallRetentionMonths is > 0 ? toolCallRetentionMonths : null));
+        services.AddIntegrationEventType<AssistantRetentionRunV1>();
+        services.AddScoped<IRetentionMasker, RetentionMasker>();
         services.AddSingleton<IRateLimiter, SlidingWindowRateLimiter>();
         services.AddSingleton<ILocalModel, RuleBasedLocalModel>();
 
@@ -61,6 +63,7 @@ public static class AssistantInfrastructureModule
         services.AddScoped<ICommandHandler<DeleteSessionCommand>, DeleteSessionHandler>();
         services.AddScoped<ICommandHandler<AskByVoiceCommand, AssistantReply>, AskByVoiceHandler>();
         services.AddScoped<ICommandHandler<PurgeHistoryCommand, PurgeHistoryResult>, PurgeHistoryHandler>();
+        services.AddScoped<ICommandHandler<RunRetentionCommand, RunRetentionResult>, RunRetentionHandler>();
         services.AddScoped<ICommandHandler<ConfirmActionCommand, Guid>, ConfirmActionHandler>();
         services.AddScoped<ICommandHandler<CancelActionCommand>, CancelActionHandler>();
         services.AddScoped<ICommandHandler<CreateStayRequestCommand, Guid>>(sp => sp.GetRequiredService<CreateStayRequestHandler>());
