@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Sgt.DemoData;
+using Sgt.DemoData.Steps;
 using Sgt.Modules.Identity.Application.Menu;
 using Sgt.Modules.Identity.Application.Panel;
 
@@ -22,7 +23,11 @@ public sealed class DemoUsersTests(DemoSeedFixture fx)
             Assert.Equal(demo.DisplayName, user.DisplayName);
             var access = await fx.Query<GetUserAccessQuery, UserAccessView?>(new GetUserAccessQuery(ApiFactory.Tenant, demo.Id));
             var role = Assert.Single(roles, r => r.Name == demo.Role);
-            Assert.Equal([role.Id], access!.RoleIds);
+            // Casino müdürü ayrıca tüm ekranları kapsayan gezinti rolünü taşır (gezilebilir demo).
+            var expected = demo == DemoUsers.CasinoManager
+                ? new[] { role.Id, Assert.Single(roles, r => r.Name == IdentitySeeder.GeneralManagerRole).Id }
+                : [role.Id];
+            Assert.Equal(expected.Order(), access!.RoleIds.Order());
         }
     }
 

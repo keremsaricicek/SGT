@@ -53,7 +53,6 @@ public sealed class FoodBeverageDesk(DemoCommands commands)
         var view = await commands.Query<GetTabQuery, TabView?>(new GetTabQuery(run.Tenant, tab), ct) ?? throw new DemoSeedException("Adisyon okunamadı.");
         var payment = new PaymentLine(run.NextGuid(), method, view.Total, method == "Comp" ? player : null, roomReference);
         await commands.Do<ICommandHandler<CloseTabCommand>>("adisyon kapama", h => h.Handle(new CloseTabCommand(run.Tenant, tab, [payment], run.Audit(DemoUsers.Cashier.Id)), ct));
-        run.Clock.Advance(TimeSpan.FromMinutes(7));
         return view.Total;
     }
 }

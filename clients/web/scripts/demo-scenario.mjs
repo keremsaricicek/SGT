@@ -59,7 +59,7 @@ const playerId = stay.playerId;
 const checks = [];
 const check = (name, ok, detail = "") => {
   checks.push({ name, ok, detail });
-  console.log(`${ok ? "OK  " : "HATA"} ${name}${detail ? ` — ${detail}` : ""}`);
+  process.stdout.write(`${ok ? "OK  " : "HATA"} ${name}${detail ? ` — ${detail}` : ""}` + "\n");
 };
 
 const browser = await chromium.launch();
@@ -195,5 +195,5 @@ await run("dark", true);
 await run("light", true);
 await browser.close();
 const failed = checks.filter((c) => !c.ok);
-console.log(`\n${checks.length - failed.length}/${checks.length} kontrol geçti. Görüntüler: ${OUT}`);
+process.stdout.write(`\n${checks.length - failed.length}/${checks.length} kontrol geçti. Görüntüler: ${OUT}` + "\n");
 process.exit(failed.length === 0 ? 0 : 1);

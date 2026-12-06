@@ -37,4 +37,4 @@ createServer((req, res) => {
   }
   res.statusCode = 404;
   res.end();
-}).listen(PORT, "127.0.0.1", () => console.log(`Sahte OIDC: ${ISSUER}`));
+}).listen(PORT, "127.0.0.1", () => process.stdout.write(`Sahte OIDC: ${ISSUER}` + "\n"));
