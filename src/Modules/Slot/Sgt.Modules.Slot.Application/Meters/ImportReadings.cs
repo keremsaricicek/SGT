@@ -118,6 +118,21 @@ internal readonly record struct CsvRecord(int Line, IReadOnlyList<string>? Cells
 /// <summary>Bellekte ikinci bir kopya/liste üretmeden, tırnaklı alanları destekleyen satır satır CSV okuyucu. Bozuk satırda Cells null döner.</summary>
 internal static class CsvRecords
 {
+    /// <summary>Tek hücre üst sınırı (not 500 + pay); aşan satır hatalı sayılır, bellek/süre sınırlı kalır.</summary>
+    public const int MaxCellLength = 1000;
+
+    private static void Append(StringBuilder sb, char c, ref bool valid)
+    {
+        if (sb.Length < MaxCellLength)
+        {
+            sb.Append(c);
+        }
+        else
+        {
+            valid = false;
+        }
+    }
+
     public static IEnumerable<CsvRecord> Read(string text)
     {
         var i = 0;
@@ -129,6 +144,7 @@ internal static class CsvRecords
             var valid = true;
             var sb = new StringBuilder();
             var quoted = false;
+            var cellHasContent = false;
             var recordDone = false;
             while (!recordDone)
             {
@@ -173,12 +189,12 @@ internal static class CsvRecords
                         line++;
                     }
 
-                    sb.Append(c);
+                    Append(sb, c, ref valid);
                     i++;
                     continue;
                 }
 
-                if (c == '"' && sb.ToString().Trim().Length == 0)
+                if (c == '"' && !cellHasContent)
                 {
                     sb.Clear();
                     quoted = true;
@@ -190,6 +206,7 @@ internal static class CsvRecords
                 {
                     cells.Add(sb.ToString().Trim());
                     sb.Clear();
+                    cellHasContent = false;
                     i++;
                     if (c == '\n')
                     {
@@ -205,7 +222,8 @@ internal static class CsvRecords
                     continue;
                 }
 
-                sb.Append(c);
+                cellHasContent |= !char.IsWhiteSpace(c);
+                Append(sb, c, ref valid);
                 i++;
             }
 

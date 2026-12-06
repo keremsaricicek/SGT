@@ -63,6 +63,21 @@ public sealed class SlotAuditFixTests
     }
 
     [Fact]
+    public async Task Csv_quote_stuffed_cell_is_a_row_error_and_parses_in_linear_time()
+    {
+        _w.AddMachine();
+        var stuffed = string.Concat(Enumerable.Repeat("a\"", 1_000_000)); // ~2 MB, 1 milyon tırnak
+        var csv = Header + $"SS-001,{_w.Clock.UtcNow.AddHours(-2):O},1,1,0,1,r-1,{stuffed}\n";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var report = (await Import(csv)).Value;
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3), $"yavaş: {watch.Elapsed}");
+        Assert.Equal(0, report.Imported);
+        Assert.Equal("Slot.InvalidCsvRow", Assert.Single(report.Errors).Code);
+    }
+
+    [Fact]
     public async Task Csv_unterminated_quote_is_a_row_error()
     {
         _w.AddMachine();
