@@ -16,9 +16,10 @@ import { OperationDialog, OperationForm } from "@/shared/ui/OperationForm";
 import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { createHrService } from "../api/hrService";
 import type { BlacklistView, GamingBanView } from "../api/hrService";
-import { useBlacklist, useGamingBans } from "../hooks/useHr";
+import { useBlacklist, useGamingBans, useEmployeeNames } from "../hooks/useHr";
 import { SCREEN_BLACKLIST, SCREEN_GAMING_BAN } from "./screens";
 import { IDENTITY_DOCUMENT_TYPES } from "./EmployeesPage";
+import { EmployeePicker } from "./EmployeePicker";
 
 function BlacklistForm({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) {
   const { t } = useI18n();
@@ -65,7 +66,7 @@ function BanEmployeeForm({ onCancel, onDone }: { onCancel: () => void; onDone: (
           : null
       }
     >
-      <TextField label={t("hr.employee.id")} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required autoComplete="off" />
+      <EmployeePicker value={employeeId} onChange={setEmployeeId} required />
       <TextField label={t("hr.ban.reason")} value={reason} onChange={(e) => setReason(e.target.value)} required />
     </OperationForm>
   );
@@ -73,6 +74,7 @@ function BanEmployeeForm({ onCancel, onDone }: { onCancel: () => void; onDone: (
 
 function BansContent() {
   const { t, locale } = useI18n();
+  const nameOf = useEmployeeNames();
   const [token, setToken] = useState(0);
   const [dialog, setDialog] = useState<"blacklist" | "ban" | null>(null);
   const blacklist = useBlacklist(token);
@@ -113,7 +115,7 @@ function BansContent() {
           loading={bans.loading}
           rowKey={(x) => x.id}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "reason", header: t("hr.ban.reason"), className: "wrap", cell: (x) => x.reason },
             { key: "at", header: t("common.time"), cell: (x) => formatDate(locale, x.addedAt) },
             {

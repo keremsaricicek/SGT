@@ -16,9 +16,10 @@ import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { StatusBadge } from "@/shared/ui/status";
 import { createHrService } from "../api/hrService";
 import type { TroncShareView, TroncView } from "../api/hrService";
-import { useTronc, useTroncPool } from "../hooks/useHr";
+import { useTronc, useTroncPool, useEmployeeNames } from "../hooks/useHr";
 import { HR_STATUSES } from "./LeavesPage";
 import { SCREEN_TRONC } from "./screens";
+import { EmployeePicker } from "./EmployeePicker";
 
 interface ParticipantRow {
   readonly key: number;
@@ -36,7 +37,7 @@ function ParticipantsEditor({ rows, onChange }: { rows: ParticipantRow[]; onChan
     <>
       {rows.map((r) => (
         <div key={r.key} className="grid-filter">
-          <TextField label={t("hr.employee.id")} value={r.employeeId} onChange={(e) => update(r.key, { employeeId: e.target.value })} required autoComplete="off" />
+          <EmployeePicker value={r.employeeId} onChange={(id) => update(r.key, { employeeId: id })} required />
           <TextField label={t("hr.tronc.weight")} type="number" min={0} step="any" value={r.weight} onChange={(e) => update(r.key, { weight: e.target.value })} required />
           <Button size="small" variant="ghost" onClick={() => onChange(rows.filter((x) => x.key !== r.key))}>{t("hr.tronc.participant.remove")}</Button>
         </div>
@@ -86,6 +87,7 @@ function CreateTroncForm({ onCancel, onDone }: { onCancel: () => void; onDone: (
 
 function SharesSection({ poolId, token }: { poolId: string; token: number }) {
   const { t } = useI18n();
+  const nameOf = useEmployeeNames();
   const pool = useTroncPool(poolId, token);
   const view: TroncView | undefined = pool.data;
   return (
@@ -97,7 +99,7 @@ function SharesSection({ poolId, token }: { poolId: string; token: number }) {
           rows={view.shares}
           rowKey={(x) => x.employeeId}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "weight", header: t("hr.tronc.weight"), align: "end", cell: (x) => String(x.weight) },
             { key: "amount", header: t("common.amount"), align: "end", cell: (x) => `${view.currency} ${x.amount}` },
           ]}

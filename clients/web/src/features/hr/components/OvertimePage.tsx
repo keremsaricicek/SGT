@@ -16,9 +16,10 @@ import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { StatusBadge } from "@/shared/ui/status";
 import { createHrService } from "../api/hrService";
 import type { OvertimeView } from "../api/hrService";
-import { useOvertime } from "../hooks/useHr";
+import { useOvertime, useEmployeeNames } from "../hooks/useHr";
 import { HR_STATUSES } from "./LeavesPage";
 import { SCREEN_OVERTIME } from "./screens";
+import { EmployeePicker } from "./EmployeePicker";
 
 function RequestOvertimeForm({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) {
   const { t } = useI18n();
@@ -38,7 +39,7 @@ function RequestOvertimeForm({ onCancel, onDone }: { onCancel: () => void; onDon
           : null;
       }}
     >
-      <TextField label={t("hr.employee.id")} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required autoComplete="off" />
+      <EmployeePicker value={employeeId} onChange={setEmployeeId} required />
       <TextField label={t("hr.overtime.workDate")} type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} required />
       <TextField label={t("hr.overtime.minutes")} type="number" min={1} step={1} value={minutes} onChange={(e) => setMinutes(e.target.value)} required />
     </OperationForm>
@@ -47,6 +48,7 @@ function RequestOvertimeForm({ onCancel, onDone }: { onCancel: () => void; onDon
 
 function OvertimeContent() {
   const { t, locale } = useI18n();
+  const nameOf = useEmployeeNames();
   const [status, setStatus] = useState("Pending");
   const [token, setToken] = useState(0);
   const [open, setOpen] = useState(false);
@@ -77,7 +79,7 @@ function OvertimeContent() {
           loading={list.loading}
           rowKey={(x) => x.id}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "date", header: t("hr.overtime.workDate"), cell: (x) => formatDate(locale, x.workDate) },
             { key: "min", header: t("hr.overtime.minutes"), align: "end", cell: (x) => String(x.minutes) },
             { key: "status", header: t("common.status"), cell: (x) => <StatusBadge status={x.status} /> },

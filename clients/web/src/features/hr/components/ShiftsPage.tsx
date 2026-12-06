@@ -17,8 +17,9 @@ import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { StatusBadge } from "@/shared/ui/status";
 import { createHrService } from "../api/hrService";
 import type { AttendanceView, ShiftView } from "../api/hrService";
-import { useAttendance, useShifts } from "../hooks/useHr";
+import { useAttendance, useShifts, useEmployeeNames } from "../hooks/useHr";
 import { SCREEN_SHIFTS } from "./screens";
+import { EmployeePicker } from "./EmployeePicker";
 
 function PlanShiftForm({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) {
   const { t } = useI18n();
@@ -40,7 +41,7 @@ function PlanShiftForm({ onCancel, onDone }: { onCancel: () => void; onDone: () 
           : null;
       }}
     >
-      <TextField label={t("hr.employee.id")} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required autoComplete="off" />
+      <EmployeePicker value={employeeId} onChange={setEmployeeId} required />
       <TextField label={t("common.from")} type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
       <TextField label={t("common.to")} type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} required />
       <TextField label={t("hr.shift.area")} value={area} onChange={(e) => setArea(e.target.value)} required />
@@ -50,6 +51,7 @@ function PlanShiftForm({ onCancel, onDone }: { onCancel: () => void; onDone: () 
 
 function ShiftsContent() {
   const { t, locale } = useI18n();
+  const nameOf = useEmployeeNames();
   const [from, setFrom] = useState(todayLocal());
   const [to, setTo] = useState(todayLocal());
   const [employeeId, setEmployeeId] = useState("");
@@ -72,7 +74,7 @@ function ShiftsContent() {
         <div className="grid-filter">
           <TextField label={t("common.from")} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           <TextField label={t("common.to")} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          <TextField label={t("hr.employee.id")} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} autoComplete="off" />
+          <EmployeePicker value={employeeId} onChange={setEmployeeId} allowAll />
         </div>
         <DataGrid<ShiftView>
           label={t("screen.hr.shifts")}
@@ -80,7 +82,7 @@ function ShiftsContent() {
           loading={shifts.loading}
           rowKey={(x) => x.id}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "start", header: t("hr.shift.start"), cell: (x) => formatDateTime(locale, x.startsAt) },
             { key: "end", header: t("hr.shift.end"), cell: (x) => formatDateTime(locale, x.endsAt) },
             { key: "area", header: t("hr.shift.area"), cell: (x) => x.area },
@@ -105,7 +107,7 @@ function ShiftsContent() {
           loading={attendance.loading}
           rowKey={(x) => x.id}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "at", header: t("common.time"), cell: (x) => formatDateTime(locale, x.at) },
             { key: "dir", header: t("hr.attendance.direction"), cell: (x) => label(t, `hr.attendance.dir.${x.direction}`) },
             { key: "src", header: t("hr.attendance.source"), cell: (x) => label(t, `hr.attendance.src.${x.source}`) },

@@ -20,6 +20,8 @@ import type { AdvanceView, DeductionView, PayrollLineView, PayrollRunView } from
 import { useCursorList } from "@/shared/hooks/useCursorList";
 import { SCREEN_ADVANCES, SCREEN_DEDUCTIONS, SCREEN_PAYROLL } from "./screens";
 import { HR_STATUSES } from "./LeavesPage";
+import { EmployeePicker } from "./EmployeePicker";
+import { useEmployeeNames } from "../hooks/useHr";
 
 function AdvanceForm({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) {
   const { t } = useI18n();
@@ -51,7 +53,7 @@ function AdvanceForm({ onCancel, onDone }: { onCancel: () => void; onDone: () =>
           : null;
       }}
     >
-      <TextField label={t("hr.employee.id")} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required autoComplete="off" />
+      <EmployeePicker value={employeeId} onChange={setEmployeeId} required />
       <TextField label={t("common.amount")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
       <TextField label={t("hr.advance.installments")} inputMode="numeric" value={installments} onChange={(e) => setInstallments(e.target.value)} required />
       <TextField label={t("hr.period.year")} inputMode="numeric" value={firstYear} onChange={(e) => setFirstYear(e.target.value)} required />
@@ -82,7 +84,7 @@ function DeductionForm({ onCancel, onDone }: { onCancel: () => void; onDone: () 
           : null;
       }}
     >
-      <TextField label={t("hr.employee.id")} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required autoComplete="off" />
+      <EmployeePicker value={employeeId} onChange={setEmployeeId} required />
       <SelectField label={t("common.currency")} value={currency} onChange={(e) => setCurrency(e.target.value)} required>
         {CURRENCIES.map((c) => (
           <option key={c}>{c}</option>
@@ -141,6 +143,7 @@ function LinesDialog({ run, onClose }: { run: PayrollRunView | null; onClose: ()
 
 function CompensationContent() {
   const { t, locale } = useI18n();
+  const nameOf = useEmployeeNames();
   const [advStatus, setAdvStatus] = useState("Pending");
   const [token, setToken] = useState(0);
   const [dialog, setDialog] = useState<"advance" | "deduction" | "run" | null>(null);
@@ -205,7 +208,7 @@ function CompensationContent() {
           loading={advances.loading}
           rowKey={(x) => x.id}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "amount", header: t("common.amount"), align: "end", cell: (x) => <><span className="muted">{x.currency}</span> <Amount value={x.amount} /></> },
             { key: "inst", header: t("hr.advance.installments"), align: "end", cell: (x) => x.installments },
             { key: "status", header: t("common.status"), cell: (x) => <StatusBadge status={x.status} /> },
@@ -234,7 +237,7 @@ function CompensationContent() {
           loading={deductions.loading}
           rowKey={(x) => x.id}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "label", header: t("hr.deduction.label"), cell: (x) => x.label },
             { key: "amount", header: t("common.amount"), align: "end", cell: (x) => <><span className="muted">{x.currency}</span> <Amount value={x.amount} /></> },
             { key: "status", header: t("common.status"), cell: (x) => <StatusBadge status={x.status} /> },

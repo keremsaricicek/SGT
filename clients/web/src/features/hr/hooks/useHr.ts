@@ -61,3 +61,17 @@ export function useTronc(status: string, token: number) {
 export function useTroncPool(poolId: string | null, token: number) {
   return useApiQuery(poolId ? `hr/tronc/${poolId}#${token}` : null, (api) => createHrService(api).troncPool(poolId ?? ""));
 }
+
+const DIRECTORY_SIZE = 200;
+
+/** Tablolarda kimlik yerine "sicil · ad soyad" göstermek için aktif personel dizini (en çok 200 kayıt). */
+export function useEmployeeNames(): (employeeId: string) => string {
+  const dir = useApiQuery("hr/employees/lookup#directory", (api) => createHrService(api).lookupEmployees("", DIRECTORY_SIZE));
+  const map = new Map((dir.data ?? []).map((e) => [e.id, `${e.number} · ${e.firstName} ${e.lastName}`]));
+  return (employeeId) => map.get(employeeId) ?? "—";
+}
+
+/** Seçim kutusu için arama sonuçları (arama metni boşsa ilk kayıtlar). */
+export function useEmployeeLookup(term: string) {
+  return useApiQuery(`hr/employees/lookup?${term}`, (api) => createHrService(api).lookupEmployees(term, 20));
+}

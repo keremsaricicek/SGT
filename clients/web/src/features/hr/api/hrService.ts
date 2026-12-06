@@ -10,6 +10,7 @@ function cursorPage<T>(page: Page<T>): CursorPage<T> {
 }
 
 export type EmployeeListItem = Schemas["EmployeeListItem"];
+export type EmployeeLookupItem = Schemas["EmployeeLookupItem"];
 export type EmployeeView = Schemas["EmployeeView"];
 export type LeaveView = Schemas["LeaveView"];
 export type ShiftView = Schemas["ShiftView"];
@@ -35,6 +36,8 @@ export type HireCandidateBody = Schemas["HireCandidateRequest"];
 /** İK (Casino personeli) uçları: personel, özlük, izin, vardiya, avans/kesinti, bordro, performans, disiplin, aday, yasaklar. */
 export interface HrService {
   employees(filter: { status?: string; q?: string }, cursor: string | null): Promise<CursorPage<EmployeeListItem>>;
+  /** Seçim araması: yalnız aktif personel, ad ya da sicil başlangıcı; en çok `limit` kayıt. */
+  lookupEmployees(term: string, limit: number): Promise<EmployeeLookupItem[]>;
   hire(body: Schemas["HireEmployeeRequest"]): Promise<void>;
   terminate(employeeId: string, date: string, reasonCode: string): Promise<void>;
   employee(employeeId: string): Promise<EmployeeView>;
@@ -102,6 +105,12 @@ export function createHrService(api: SgtApi): HrService {
         client.GET("/api/v1/hr/employees", { params: { query: q({ status, q: term, cursor, limit: HR_PAGE_SIZE }) as never } }),
       );
       return cursorPage(r);
+    },
+    async lookupEmployees(term, limit) {
+      const r = await api.data<Page<EmployeeLookupItem>>(
+        client.GET("/api/v1/hr/employees/lookup", { params: { query: q({ q: term.trim(), limit }) as never } }),
+      );
+      return r.items;
     },
     hire: (body) => api.done(client.POST("/api/v1/hr/employees", { body })),
     terminate: (employeeId, date, reasonCode) =>

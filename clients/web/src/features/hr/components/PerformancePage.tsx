@@ -18,6 +18,8 @@ import { createHrService } from "../api/hrService";
 import type { DisciplineView, PerformanceView } from "../api/hrService";
 import { SCREEN_DISCIPLINE, SCREEN_PERFORMANCE } from "./screens";
 import { todayLocal } from "@/shared/format/format";
+import { EmployeePicker } from "./EmployeePicker";
+import { useEmployeeNames } from "../hooks/useHr";
 
 export const DISCIPLINE_KINDS = ["Verbal", "Written", "Final", "Suspension"] as const;
 
@@ -41,7 +43,7 @@ function PerformanceForm({ onCancel, onDone }: { onCancel: () => void; onDone: (
           : null;
       }}
     >
-      <TextField label={t("hr.employee.id")} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required autoComplete="off" />
+      <EmployeePicker value={employeeId} onChange={setEmployeeId} required />
       <TextField label={t("common.from")} type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} required />
       <TextField label={t("common.to")} type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} required />
       <TextField label={t("hr.performance.score")} inputMode="numeric" value={score} onChange={(e) => setScore(e.target.value)} required />
@@ -68,7 +70,7 @@ function DisciplineForm({ onCancel, onDone }: { onCancel: () => void; onDone: ()
           : null
       }
     >
-      <TextField label={t("hr.employee.id")} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required autoComplete="off" />
+      <EmployeePicker value={employeeId} onChange={setEmployeeId} required />
       <SelectField label={t("hr.discipline.kind")} value={kind} onChange={(e) => setKind(e.target.value)} required>
         {DISCIPLINE_KINDS.map((k) => (
           <option key={k} value={k}>{label(t, `hr.discipline.kind.${k}`)}</option>
@@ -82,6 +84,7 @@ function DisciplineForm({ onCancel, onDone }: { onCancel: () => void; onDone: ()
 
 function PerformanceContent() {
   const { t, locale } = useI18n();
+  const nameOf = useEmployeeNames();
   const [token, setToken] = useState(0);
   const [dialog, setDialog] = useState<"performance" | "discipline" | null>(null);
   const perf = useCursorList<PerformanceView>(`hr/performance#${token}`, (api, cursor) => createHrService(api).performance("", cursor));
@@ -97,7 +100,7 @@ function PerformanceContent() {
           loading={perf.loading}
           rowKey={(x) => x.id}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "period", header: t("hr.period.title"), cell: (x) => `${formatDate(locale, x.periodStart)} – ${formatDate(locale, x.periodEnd)}` },
             { key: "score", header: t("hr.performance.score"), align: "end", cell: (x) => x.score },
             { key: "comment", header: t("common.note"), className: "wrap", cell: (x) => x.comment },
@@ -112,7 +115,7 @@ function PerformanceContent() {
           loading={discipline.loading}
           rowKey={(x) => x.id}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "kind", header: t("hr.discipline.kind"), cell: (x) => label(t, `hr.discipline.kind.${x.kind}`) },
             { key: "date", header: t("common.date"), cell: (x) => formatDate(locale, x.date) },
             { key: "desc", header: t("common.note"), className: "wrap", cell: (x) => x.description },

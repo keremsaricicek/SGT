@@ -15,6 +15,17 @@ describe("HrService", () => {
     expect(page.nextCursor).toBe("abc");
   });
 
+  it("çalışan seçim araması arama metnini ve sınırı iletir, boş metni göndermez", async () => {
+    const item = { id: ID, number: "E0001", firstName: "Deniz", lastName: "Örnek" };
+    const fake = fakeFetch([{ method: "GET", path: "/api/v1/hr/employees/lookup", body: { items: [item], nextCursor: null } }]);
+    const svc = createHrService(testApi(fake.fetch));
+    expect(await svc.lookupEmployees(" Den ", 20)).toEqual([item]);
+    expect(fake.requests[0]?.url.searchParams.get("q")).toBe("Den");
+    expect(fake.requests[0]?.url.searchParams.get("limit")).toBe("20");
+    await svc.lookupEmployees("", 20);
+    expect(fake.requests[1]?.url.searchParams.has("q")).toBe(false);
+  });
+
   it("bordro onayı ve ödemesi ayrı uçlara gider (dört göz)", async () => {
     const fake = fakeFetch([
       { method: "POST", path: `/api/v1/hr/payroll/runs/${ID}/decision` },

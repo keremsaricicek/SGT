@@ -17,8 +17,9 @@ import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { StatusBadge } from "@/shared/ui/status";
 import { createHrService } from "../api/hrService";
 import type { LeaveView } from "../api/hrService";
-import { useLeaves } from "../hooks/useHr";
+import { useLeaves, useEmployeeNames } from "../hooks/useHr";
 import { SCREEN_LEAVE } from "./screens";
+import { EmployeePicker } from "./EmployeePicker";
 
 export const LEAVE_KINDS = ["Annual", "Sick", "Unpaid", "Other"] as const;
 export const HR_STATUSES = ["Pending", "Approved", "Rejected"] as const;
@@ -41,7 +42,7 @@ function RequestLeaveForm({ onCancel, onDone }: { onCancel: () => void; onDone: 
           : null
       }
     >
-      <TextField label={t("hr.employee.id")} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required autoComplete="off" />
+      <EmployeePicker value={employeeId} onChange={setEmployeeId} required />
       <SelectField label={t("hr.leave.kind")} value={kind} onChange={(e) => setKind(e.target.value)} required>
         {LEAVE_KINDS.map((k) => (
           <option key={k} value={k}>{t(`hr.leave.kind.${k}`)}</option>
@@ -55,6 +56,7 @@ function RequestLeaveForm({ onCancel, onDone }: { onCancel: () => void; onDone: 
 
 function LeavesContent() {
   const { t, locale } = useI18n();
+  const nameOf = useEmployeeNames();
   const [status, setStatus] = useState("Pending");
   const [token, setToken] = useState(0);
   const [open, setOpen] = useState(false);
@@ -85,7 +87,7 @@ function LeavesContent() {
           loading={list.loading}
           rowKey={(x) => x.id}
           columns={[
-            { key: "emp", header: t("hr.employee.id"), cell: (x) => x.employeeId.slice(0, 8) },
+            { key: "emp", header: t("hr.employee.pick"), cell: (x) => nameOf(x.employeeId) },
             { key: "kind", header: t("hr.leave.kind"), cell: (x) => label(t, `hr.leave.kind.${x.kind}`) },
             { key: "start", header: t("common.from"), cell: (x) => formatDate(locale, x.startDate) },
             { key: "end", header: t("common.to"), cell: (x) => formatDate(locale, x.endDate) },
