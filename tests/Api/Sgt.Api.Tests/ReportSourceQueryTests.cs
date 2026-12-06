@@ -186,8 +186,8 @@ public sealed class ReportSourceQueryTests(ApiFactory api) : IClassFixture<ApiFa
         var (e1, e2, e3) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var run = Guid.NewGuid();
         string Employee(Guid id, int seq, string hire, string? terminated) =>
-            $"INSERT INTO hr.employees (id, tenant_id, sequence, number, first_name, last_name, birth_date, nationality, document_type, document_blind_index, document_encrypted, status, hire_date, termination_date, created_at, actor_id, terminal, reason_code, correlation_id) " +
-            $"VALUES ('{id}', '{tenant}', {seq}, 'E-{seq}', 'A', 'B', '1990-01-01', 'TR', 'NationalId', '{Guid.NewGuid()}', 'x', '{(terminated is null ? "Active" : "Terminated")}', '{hire}', {(terminated is null ? "NULL" : Q(terminated))}, now(), gen_random_uuid(), 'T', 'R', gen_random_uuid());";
+            $"INSERT INTO hr.employees (id, tenant_id, sequence, number, first_name, last_name, birth_date, nationality, document_type, document_blind_index, document_encrypted, status, hire_date, termination_date, terminated_recorded_at, created_at, actor_id, terminal, reason_code, correlation_id) " +
+            $"VALUES ('{id}', '{tenant}', {seq}, 'E-{seq}', 'A', 'B', '1990-01-01', 'TR', 'NationalId', '{Guid.NewGuid()}', 'x', '{(terminated is null ? "Active" : "Terminated")}', '{hire}', {(terminated is null ? "NULL" : Q(terminated))}, {(terminated is null ? "NULL" : "now()")}, now(), gen_random_uuid(), 'T', 'R', gen_random_uuid());";
         string Contract(Guid e, string dept, string start) =>
             $"INSERT INTO hr.contracts (id, tenant_id, employee_id, position, department, kind, start_date, currency, monthly_gross, created_at, actor_id, terminal, reason_code, correlation_id) " +
             $"VALUES (gen_random_uuid(), '{tenant}', '{e}', 'P', '{dept}', 'Permanent', '{start}', 'TRY', 1000, now(), gen_random_uuid(), 'T', 'R', gen_random_uuid());";

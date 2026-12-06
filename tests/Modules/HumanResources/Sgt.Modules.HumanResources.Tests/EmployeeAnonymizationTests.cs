@@ -25,6 +25,34 @@ public sealed class EmployeeAnonymizationTests
             Task.FromResult<IReadOnlyList<EmployeeAnonymization>>(Items.Values.Where(r => r.EmployeeId == employeeId).ToList());
     }
 
+    private sealed class FakeEraser : IEmployeeDataEraser
+    {
+        public List<EmployeeId> Scheduled { get; } = [];
+
+        public Task<IReadOnlyList<string>> Schedule(TenantId tenantId, EmployeeId employeeId, CancellationToken ct)
+        {
+            Scheduled.Add(employeeId);
+            return Task.FromResult<IReadOnlyList<string>>(["doc-key-1"]);
+        }
+    }
+
+    private sealed class FakeStore : IEmployeeDocumentStore
+    {
+        public List<string> Deleted { get; } = [];
+
+        public Task Save(string key, byte[] encryptedContent, CancellationToken ct) => Task.CompletedTask;
+
+        public Task<byte[]?> Read(string key, CancellationToken ct) => Task.FromResult<byte[]?>(null);
+
+        public Task Delete(string key, CancellationToken ct)
+        {
+            Deleted.Add(key);
+            return Task.CompletedTask;
+        }
+    }
+
+    private readonly FakeEraser _eraser = new();
+    private readonly FakeStore _store = new();
     private readonly FakeEmployees _employees = new();
     private readonly FakeRequests _requests = new();
     private readonly FakeOutbox _outbox = new();
@@ -48,7 +76,7 @@ public sealed class EmployeeAnonymizationTests
             .Handle(new RequestEmployeeAnonymizationCommand(T.Tenant, e.Id, id ?? Guid.NewGuid(), T.Audit(actor)), default);
 
     private Task<Result> Decide(Employee e, Guid request, bool approve = true, UserId? actor = null, int? years = 5) =>
-        new DecideEmployeeAnonymizationHandler(_employees, _requests, new HrRetentionOptions(years), _outbox, _uow, _clock)
+        new DecideEmployeeAnonymizationHandler(_employees, _requests, new HrRetentionOptions(years), _eraser, _store, _outbox, _uow, _clock)
             .Handle(new DecideEmployeeAnonymizationCommand(T.Tenant, e.Id, request, approve, T.Audit(actor)), default);
 
     [Fact]
@@ -118,6 +146,10 @@ public sealed class EmployeeAnonymizationTests
         Assert.Equal(nationality, employee.Details.Nationality);
         Assert.Contains(_outbox.Events.OfType<Sgt.Modules.HumanResources.Contracts.StaffChangedV1>(), e => e.Change == "EmployeeAnonymized");
         Assert.Equal(HrErrors.AlreadyAnonymized, (await Request(employee)).Error);
+
+        // İlişkili kişisel veri aynı onayda maskelenmek üzere kaydedildi ve belge dosyası işlem sonrası silindi; reddedilen/reddi sonrası değil.
+        Assert.Equal([employee.Id], _eraser.Scheduled);
+        Assert.Equal(["doc-key-1"], _store.Deleted);
     }
 
     [Fact]
@@ -132,6 +164,8 @@ public sealed class EmployeeAnonymizationTests
         Assert.Equal(HrErrors.RetentionNotElapsed, tooLong.Error);
         Assert.True(rejected.IsSuccess);
         Assert.False(employee.IsAnonymized);
+        Assert.Empty(_eraser.Scheduled);
+        Assert.Empty(_store.Deleted);
         Assert.True((await Request(employee)).IsSuccess);
     }
 
