@@ -13,6 +13,31 @@ public sealed class HrStaffApiTests(ApiFactory api) : IClassFixture<ApiFactory>
     private Task<HttpClient> Staff() => HrApi.UserWith(api, HrApi.Staff);
 
     [Fact]
+    public async Task Lookup_finds_by_name_or_number_pages_and_returns_only_name_and_number()
+    {
+        var staff = await Staff();
+        var (id, number, doc) = await HrApi.Hire(staff);
+        await HrApi.Hire(staff);
+        await HrApi.Hire(staff);
+
+        var byNumber = (await staff.GetFromJsonAsync<Page<EmployeeLookupItem>>($"/api/v1/hr/employees/lookup?q={number}"))!;
+        Assert.Contains(byNumber.Items, x => x.Id == id && x.Number == number);
+        var byName = (await staff.GetFromJsonAsync<Page<EmployeeLookupItem>>("/api/v1/hr/employees/lookup?q=Den&limit=2"))!;
+        Assert.Equal(2, byName.Items.Count);
+        Assert.NotNull(byName.NextCursor);
+        var next = (await staff.GetFromJsonAsync<Page<EmployeeLookupItem>>($"/api/v1/hr/employees/lookup?q=Den&limit=2&cursor={byName.NextCursor}"))!;
+        Assert.DoesNotContain(next.Items, x => byName.Items.Any(y => y.Id == x.Id));
+
+        var raw = await staff.GetStringAsync("/api/v1/hr/employees/lookup?q=Den&limit=1");
+        Assert.DoesNotContain(doc, raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("birthDate", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("status", raw, StringComparison.OrdinalIgnoreCase);
+
+        var nobody = await HrApi.UserWith(api);
+        Assert.Equal(HttpStatusCode.Forbidden, (await nobody.GetAsync("/api/v1/hr/employees/lookup?q=Den")).StatusCode);
+    }
+
+    [Fact]
     public async Task Hire_is_numbered_idempotent_masked_and_personal_data_is_encrypted_at_rest()
     {
         var staff = await Staff();

@@ -22,6 +22,9 @@ public interface IEmployeeRepository
 
     Task<bool> DocumentInUse(TenantId tenantId, IdentityDocumentType type, string documentNumber, EmployeeId? except, CancellationToken ct);
 
+    /// <summary>Seçim arama: aktif personel; ad/soyad başlangıcı veya personel numarası başlangıcı; sıraya göre imleçli; Take+1 satır döner.</summary>
+    Task<IReadOnlyList<EmployeeSummary>> Lookup(TenantId tenantId, string? term, long? afterSequence, int take, CancellationToken ct);
+
     /// <summary>Numaraya göre artan, imleçli; Take+1 satır döner; filtre SQL'de.</summary>
     Task<IReadOnlyList<EmployeeSummary>> List(TenantId tenantId, EmployeePageRequest page, CancellationToken ct);
 

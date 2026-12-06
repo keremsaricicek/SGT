@@ -88,6 +88,25 @@ internal sealed class EmployeeRepository(HrDbContext db, IPersonalDataProtector 
             r => r.TenantId == tenantId.Value && r.DocumentType == typeName && r.DocumentBlindIndex == blind && (exceptId == null || r.Id != exceptId), ct);
     }
 
+    public async Task<IReadOnlyList<EmployeeSummary>> Lookup(TenantId tenantId, string? term, long? afterSequence, int take, CancellationToken ct)
+    {
+        var query = db.Employees.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.Status == "Active");
+        if (!string.IsNullOrEmpty(term))
+        {
+            var pattern = Like.Prefix(term);
+            query = query.Where(r => EF.Functions.ILike(r.LastName, pattern, "\\") || EF.Functions.ILike(r.FirstName, pattern, "\\") || EF.Functions.ILike(r.Number, pattern, "\\"));
+        }
+
+        if (afterSequence is { } after)
+        {
+            query = query.Where(r => r.Sequence > after);
+        }
+
+        return await query.OrderBy(r => r.Sequence).Take(take)
+            .Select(r => new EmployeeSummary(r.Id, r.Number, r.FirstName, r.LastName, EmployeeStatus.Active, r.Sequence))
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<EmployeeSummary>> List(TenantId tenantId, EmployeePageRequest page, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(page);

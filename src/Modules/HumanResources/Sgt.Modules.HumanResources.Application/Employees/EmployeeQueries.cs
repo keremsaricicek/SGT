@@ -79,3 +79,28 @@ public sealed class ListEmployeesHandler(IEmployeeRepository employees) : IQuery
             rows.Count > limit ? items[^1].Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
     }
 }
+
+/// <summary>Seçim listesi için yalnız ad ve sicil numarası döner (kişisel veri yok).</summary>
+public sealed record EmployeeLookupItem(Guid Id, string Number, string FirstName, string LastName);
+
+public sealed record LookupEmployeesQuery(TenantId TenantId, string? Term, string? Cursor, int Limit);
+
+public sealed class LookupEmployeesHandler(IEmployeeRepository employees) : IQueryHandler<LookupEmployeesQuery, Result<Page<EmployeeLookupItem>>>
+{
+    public async Task<Result<Page<EmployeeLookupItem>>> Handle(LookupEmployeesQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var (after, valid) = Cursors.ParseNumber(query.Cursor);
+        if (!valid)
+        {
+            return HrErrors.InvalidPage;
+        }
+
+        var limit = Cursors.Limit(query.Limit);
+        var rows = await employees.Lookup(query.TenantId, query.Term?.Trim(), after, limit + 1, ct);
+        var items = rows.Take(limit).ToList();
+        return new Page<EmployeeLookupItem>(
+            items.Select(r => new EmployeeLookupItem(r.Id, r.Number, r.FirstName, r.LastName)).ToList(),
+            rows.Count > limit ? items[^1].Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
+    }
+}

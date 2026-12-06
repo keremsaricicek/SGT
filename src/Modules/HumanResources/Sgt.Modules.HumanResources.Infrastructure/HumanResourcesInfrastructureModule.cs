@@ -55,6 +55,7 @@ public static class HumanResourcesInfrastructureModule
         services.AddScoped<ICommandHandler<DefineContractCommand, Guid>, DefineContractHandler>();
         services.AddScoped<IQueryHandler<GetEmployeeQuery, EmployeeView?>, GetEmployeeHandler>();
         services.AddScoped<IQueryHandler<ListEmployeesQuery, Result<Page<EmployeeListItem>>>, ListEmployeesHandler>();
+        services.AddScoped<IQueryHandler<LookupEmployeesQuery, Result<Page<EmployeeLookupItem>>>, LookupEmployeesHandler>();
         services.AddScoped<IQueryHandler<ListContractsQuery, Result<IReadOnlyList<ContractView>>>, ListContractsHandler>();
 
         services.AddScoped<ICommandHandler<UploadEmployeeDocumentCommand, Guid>, UploadEmployeeDocumentHandler>();

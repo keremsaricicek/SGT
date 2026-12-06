@@ -79,6 +79,11 @@ public static partial class HumanResourcesEndpoints
         })
             .RequirePermission("hr.employees:view").Produces<Page<EmployeeListItem>>(StatusCodes.Status200OK).ProducesQueryProblems();
 
+        api.MapGet("/employees/lookup", async (string? q, string? cursor, int? limit, IRequestContext request,
+            IQueryHandler<LookupEmployeesQuery, Result<Page<EmployeeLookupItem>>> handler, CancellationToken ct) =>
+            (await handler.Handle(new LookupEmployeesQuery(request.TenantId, q, cursor, limit ?? 20), ct)).ToHttp(Results.Ok))
+            .RequirePermission("hr.employees:view").Produces<Page<EmployeeLookupItem>>(StatusCodes.Status200OK).ProducesQueryProblems();
+
         api.MapGet("/employees/{employeeId:guid}", async (Guid employeeId, IRequestContext request, IQueryHandler<GetEmployeeQuery, EmployeeView?> handler, CancellationToken ct) =>
             await handler.Handle(new GetEmployeeQuery(request.TenantId, new EmployeeId(employeeId)), ct) is { } view
                 ? Results.Ok(view)
