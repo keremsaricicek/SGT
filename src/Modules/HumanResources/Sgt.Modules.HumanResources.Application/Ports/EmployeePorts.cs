@@ -99,3 +99,19 @@ public interface IHrOutbox
 }
 
 public interface IHrUnitOfWork : IUnitOfWork;
+
+/// <summary>Yasal asgari saklama süresi (iş sonu tarihinden itibaren yıl); sahip kararıyla yapılandırılır, boşsa anonimleştirme reddedilir (Spec 054 KK2).</summary>
+public sealed record HrRetentionOptions(int? AnonymizationRetentionYears);
+
+public interface IEmployeeAnonymizationRepository
+{
+    Task<EmployeeAnonymization?> Get(TenantId tenantId, Guid id, CancellationToken ct);
+
+    Task<bool> HasPending(TenantId tenantId, EmployeeId employeeId, CancellationToken ct);
+
+    void Add(EmployeeAnonymization request);
+
+    void SaveDecision(EmployeeAnonymization request);
+
+    Task<IReadOnlyList<EmployeeAnonymization>> ListForEmployee(TenantId tenantId, EmployeeId employeeId, CancellationToken ct);
+}

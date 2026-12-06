@@ -5,6 +5,47 @@ using Sgt.Modules.HumanResources.Domain;
 
 namespace Sgt.Modules.HumanResources.Infrastructure.Persistence;
 
+internal sealed class EmployeeAnonymizationRepository(HrDbContext db) : IEmployeeAnonymizationRepository
+{
+    private readonly Dictionary<Guid, EmployeeAnonymizationRow> _tracked = [];
+
+    public async Task<EmployeeAnonymization?> Get(TenantId tenantId, Guid id, CancellationToken ct)
+    {
+        var row = await db.EmployeeAnonymizations.SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Id == id, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        _tracked[row.Id] = row;
+        return ToDomain(row);
+    }
+
+    public async Task<bool> HasPending(TenantId tenantId, EmployeeId employeeId, CancellationToken ct)
+    {
+        var tenant = tenantId.Value;
+        var employee = employeeId.Value;
+        return await db.EmployeeAnonymizations.AsNoTracking().AnyAsync(r => r.TenantId == tenant && r.EmployeeId == employee && r.Status == "Pending", ct)
+            || db.EmployeeAnonymizations.Local.Any(r => r.TenantId == tenant && r.EmployeeId == employee && r.Status == "Pending");
+    }
+
+    public void Add(EmployeeAnonymization request)
+    {
+        var row = new EmployeeAnonymizationRow { EmployeeId = request.EmployeeId.Value };
+        DecisionQuery.CopyNew(row, request);
+        db.EmployeeAnonymizations.Add(row);
+    }
+
+    public void SaveDecision(EmployeeAnonymization request) => AuditMapping.CopyDecision(request.Decision, request.DecisionAudit, _tracked[request.Id]);
+
+    public async Task<IReadOnlyList<EmployeeAnonymization>> ListForEmployee(TenantId tenantId, EmployeeId employeeId, CancellationToken ct) =>
+        (await db.EmployeeAnonymizations.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.EmployeeId == employeeId.Value).OrderBy(r => r.RequestedAt).ThenBy(r => r.Id).ToListAsync(ct))
+        .Select(ToDomain).ToList();
+
+    private static EmployeeAnonymization ToDomain(EmployeeAnonymizationRow r) =>
+        EmployeeAnonymization.Restore(r.Id, new TenantId(r.TenantId), new EmployeeId(r.EmployeeId), AuditMapping.ToAudit(r), r.RequestedAt, AuditMapping.FourEyes(r), AuditMapping.Decision(r));
+}
+
 internal sealed class EmployeeRepository(HrDbContext db, IPersonalDataProtector protector) : IEmployeeRepository
 {
     private readonly Dictionary<Guid, EmployeeRow> _tracked = [];
@@ -56,6 +97,7 @@ internal sealed class EmployeeRepository(HrDbContext db, IPersonalDataProtector 
         row.Status = e.Status.ToString();
         row.TerminationDate = e.TerminationDate;
         row.LinkedPlayerId = e.LinkedPlayerId;
+        row.AnonymizedAt = e.AnonymizedAt;
     }
 
     public async Task<IReadOnlyDictionary<EmployeeId, string>> ActiveNumbers(TenantId tenantId, IReadOnlyCollection<EmployeeId> ids, CancellationToken ct)
@@ -181,7 +223,7 @@ internal sealed class EmployeeRepository(HrDbContext db, IPersonalDataProtector 
             new EmployeeDetails(
                 r.FirstName, r.LastName, r.BirthDate, r.Nationality, Enum.Parse<IdentityDocumentType>(r.DocumentType),
                 protector.Unprotect(r.DocumentEncrypted), r.PhoneEncrypted is null ? null : protector.Unprotect(r.PhoneEncrypted)),
-            r.HireDate, Enum.Parse<EmployeeStatus>(r.Status), r.TerminationDate, r.LinkedPlayerId, AuditMapping.ToAudit(r), r.CreatedAt);
+            r.HireDate, Enum.Parse<EmployeeStatus>(r.Status), r.TerminationDate, r.LinkedPlayerId, AuditMapping.ToAudit(r), r.CreatedAt, r.AnonymizedAt);
 
     private static EmploymentContract ToDomain(ContractRow r) =>
         EmploymentContract.Restore(

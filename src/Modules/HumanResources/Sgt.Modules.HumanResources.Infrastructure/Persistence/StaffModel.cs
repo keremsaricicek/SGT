@@ -26,6 +26,16 @@ public sealed partial class HrDbContext
             e.Property(r => r.Version).IsRowVersion();
         });
 
+        modelBuilder.Entity<EmployeeAnonymizationRow>(e =>
+        {
+            e.ToTable("employee_anonymizations", t => t.HasCheckConstraint("ck_employee_anonymizations_status", "status IN ('Pending','Approved','Rejected')"));
+            e.HasKey(r => new { r.TenantId, r.Id });
+            e.HasIndex(r => new { r.TenantId, r.EmployeeId, r.RequestedAt });
+            e.HasIndex(r => new { r.TenantId, r.EmployeeId }).IsUnique().HasFilter("status IN ('Pending','Approved')").HasDatabaseName("ux_employee_anonymizations_one_active");
+            e.HasOne<EmployeeRow>().WithMany().HasForeignKey(r => new { r.TenantId, r.EmployeeId }).OnDelete(DeleteBehavior.Restrict);
+            ConfigureDecision(e);
+        });
+
         modelBuilder.Entity<ContractRow>(e =>
         {
             e.ToTable("contracts");
@@ -121,7 +131,14 @@ internal sealed class EmployeeRow : AuditedRow
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    public DateTimeOffset? AnonymizedAt { get; set; }
+
     public uint Version { get; set; }
+}
+
+internal sealed class EmployeeAnonymizationRow : DecisionRow
+{
+    public Guid EmployeeId { get; set; }
 }
 
 internal sealed class ContractRow : AuditedRow

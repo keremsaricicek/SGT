@@ -11,6 +11,12 @@ public static class HrErrors
     public static readonly Error InvalidDate = new("Hr.InvalidDate", "Tarih geçersiz.");
     public static readonly Error DocumentInUse = new("Hr.DocumentInUse", "Bu kimlik belgesiyle kayıtlı bir personel var.", ErrorKind.Conflict);
     public static readonly Error EmployeeNotFound = new("Hr.EmployeeNotFound", "Personel bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error AlreadyAnonymized = new("Hr.AlreadyAnonymized", "Personel zaten anonimleştirilmiş.", ErrorKind.Conflict);
+    public static readonly Error AnonymizationNotAllowed = new("Hr.AnonymizationNotAllowed", "Yalnız işten çıkmış personel anonimleştirilebilir.", ErrorKind.Conflict);
+    public static readonly Error RetentionNotElapsed = new("Hr.RetentionNotElapsed", "Yasal asgari saklama süresi dolmadı; personel anonimleştirilemez.", ErrorKind.Conflict);
+    public static readonly Error RetentionNotConfigured = new("Hr.RetentionNotConfigured", "Anonimleştirme saklama süresi yapılandırılmamış (HumanResources:AnonymizationRetentionYears).", ErrorKind.Conflict);
+    public static readonly Error AnonymizationNotFound = new("Hr.AnonymizationNotFound", "Anonimleştirme talebi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error AnonymizationExists = new("Hr.AnonymizationExists", "Bu personel için bekleyen bir anonimleştirme talebi var.", ErrorKind.Conflict);
     public static readonly Error EmployeeTerminated = new("Hr.EmployeeTerminated", "Personel işten çıkmış; yeni kayıt yazılamaz.", ErrorKind.Conflict);
     public static readonly Error AlreadyTerminated = new("Hr.AlreadyTerminated", "Personel zaten işten çıkmış.", ErrorKind.Conflict);
     public static readonly Error DuplicateRequestMismatch = new("Hr.DuplicateRequestMismatch", "Aynı istek kimliği farklı içerikle kullanılmış.", ErrorKind.Conflict);

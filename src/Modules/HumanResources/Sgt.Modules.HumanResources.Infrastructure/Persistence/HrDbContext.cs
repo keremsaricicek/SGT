@@ -13,6 +13,8 @@ public sealed partial class HrDbContext(DbContextOptions<HrDbContext> options) :
 
     internal DbSet<EmployeeRow> Employees => Set<EmployeeRow>();
 
+    internal DbSet<EmployeeAnonymizationRow> EmployeeAnonymizations => Set<EmployeeAnonymizationRow>();
+
     internal DbSet<ContractRow> Contracts => Set<ContractRow>();
 
     internal DbSet<EmployeeDocumentRow> Documents => Set<EmployeeDocumentRow>();

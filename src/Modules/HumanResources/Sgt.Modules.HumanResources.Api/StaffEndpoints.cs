@@ -21,6 +21,10 @@ public sealed record HireEmployeeRequest(
 
 public sealed record UpdateEmployeeRequest(string FirstName, string LastName, DateOnly BirthDate, string Nationality, string DocumentType, string DocumentNumber, string? Phone, string ReasonCode);
 
+public sealed record AnonymizationRequest(Guid RequestId, string ReasonCode);
+
+public sealed record AnonymizationDecisionRequest(bool Approve, string ReasonCode);
+
 public sealed record TerminateEmployeeRequest(DateOnly Date, string ReasonCode);
 
 public sealed record DefineContractRequest(Guid RequestId, ContractRequest Contract, string ReasonCode);
@@ -101,6 +105,21 @@ public static partial class HumanResourcesEndpoints
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new TerminateEmployeeCommand(request.TenantId, new EmployeeId(employeeId), body.Date, audit), ct)).ToHttp()))
             .RequirePermission("hr.employees:terminate").ProducesNoContentCommand();
+
+        api.MapPost("/employees/{employeeId:guid}/anonymizations", async (Guid employeeId, AnonymizationRequest body, IRequestContext request, ICommandHandler<RequestEmployeeAnonymizationCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RequestEmployeeAnonymizationCommand(request.TenantId, new EmployeeId(employeeId), body.RequestId, audit), ct))
+                    .ToHttp(id => Results.Created($"/api/v1/hr/employees/{employeeId}/anonymizations/{id}", new CreatedId(id)))))
+            .RequirePermission("hr.employees:anonymize_request").ProducesCreatedCommand();
+
+        api.MapGet("/employees/{employeeId:guid}/anonymizations", async (Guid employeeId, IRequestContext request, IQueryHandler<ListEmployeeAnonymizationsQuery, IReadOnlyList<EmployeeAnonymizationView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new ListEmployeeAnonymizationsQuery(request.TenantId, new EmployeeId(employeeId)), ct)))
+            .RequirePermission("hr.employees:view").Produces<IReadOnlyList<EmployeeAnonymizationView>>(StatusCodes.Status200OK).ProducesQueryProblems();
+
+        api.MapPost("/employees/{employeeId:guid}/anonymizations/{requestId:guid}/decision", async (Guid employeeId, Guid requestId, AnonymizationDecisionRequest body, IRequestContext request, ICommandHandler<DecideEmployeeAnonymizationCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new DecideEmployeeAnonymizationCommand(request.TenantId, new EmployeeId(employeeId), requestId, body.Approve, audit), ct)).ToHttp()))
+            .RequirePermission("hr.employees:anonymize_approve").ProducesNoContentCommand();
 
         api.MapPost("/employees/{employeeId:guid}/contracts", async (Guid employeeId, DefineContractRequest body, IRequestContext request, ICommandHandler<DefineContractCommand, Guid> handler, CancellationToken ct) =>
             ToData(body.Contract) is not { } contract ? Invalid("Contract.Kind")

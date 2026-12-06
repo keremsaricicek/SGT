@@ -7,8 +7,9 @@ public sealed class Employee
 {
     private Employee(
         EmployeeId id, TenantId tenantId, EmployeeNumber number, EmployeeDetails details, DateOnly hireDate, EmployeeStatus status,
-        DateOnly? terminationDate, Guid? linkedPlayerId, AuditContext createdAudit, DateTimeOffset createdAt)
+        DateOnly? terminationDate, Guid? linkedPlayerId, AuditContext createdAudit, DateTimeOffset createdAt, DateTimeOffset? anonymizedAt = null)
     {
+        AnonymizedAt = anonymizedAt;
         Id = id;
         TenantId = tenantId;
         Number = number;
@@ -42,6 +43,14 @@ public sealed class Employee
 
     public DateTimeOffset CreatedAt { get; }
 
+    /// <summary>Anonimleştirme anı (Spec 054); dolu ise kişisel alanlar geri döndürülemez biçimde değişmiştir. Bordro kalemleri personel kimliğiyle kalır.</summary>
+    public DateTimeOffset? AnonymizedAt { get; private set; }
+
+    public bool IsAnonymized => AnonymizedAt is not null;
+
+    /// <summary>Anonim kayıtta doğum tarihi yerine yazılan sabit değer (sütun boş bırakılamaz).</summary>
+    public static readonly DateOnly AnonymousBirthDate = new(1900, 1, 1);
+
     public bool IsActive => Status == EmployeeStatus.Active;
 
     public static Result<Employee> Hire(
@@ -59,8 +68,8 @@ public sealed class Employee
 
     public static Employee Restore(
         EmployeeId id, TenantId tenantId, EmployeeNumber number, EmployeeDetails details, DateOnly hireDate, EmployeeStatus status,
-        DateOnly? terminationDate, Guid? linkedPlayerId, AuditContext createdAudit, DateTimeOffset createdAt) =>
-        new(id, tenantId, number, details, hireDate, status, terminationDate, linkedPlayerId, createdAudit, createdAt);
+        DateOnly? terminationDate, Guid? linkedPlayerId, AuditContext createdAudit, DateTimeOffset createdAt, DateTimeOffset? anonymizedAt = null) =>
+        new(id, tenantId, number, details, hireDate, status, terminationDate, linkedPlayerId, createdAudit, createdAt, anonymizedAt);
 
     public Result EnsureActive() => IsActive ? Result.Success() : HrErrors.EmployeeTerminated;
 
@@ -96,4 +105,30 @@ public sealed class Employee
 
     /// <summary>Personeli oyuncu kaydıyla eşler (veya <c>null</c> ile çözer); oyun yasağı bu eşleşmeyle işler.</summary>
     public void LinkPlayer(Guid? playerId) => LinkedPlayerId = playerId;
+
+    /// <summary>
+    /// Kişisel alanları <c>ANON-&lt;kısa kimlik&gt;</c> ile değiştirir (Spec 054 KK2). Yalnız işten çıkmış personel için ve yasal asgari saklama süresi
+    /// (iş sonu tarihinden itibaren <paramref name="retentionYears"/> yıl) dolduktan sonra yapılır. Kimlik, numara, bordro ve sözleşme kayıtları kalır. Tekrar çağrı etkisizdir.
+    /// </summary>
+    public Result Anonymize(int retentionYears, DateOnly today, DateTimeOffset at)
+    {
+        if (IsAnonymized)
+        {
+            return Result.Success();
+        }
+
+        if (IsActive || TerminationDate is not { } terminated)
+        {
+            return HrErrors.AnonymizationNotAllowed;
+        }
+
+        if (retentionYears < 0 || terminated.AddYears(retentionYears) > today)
+        {
+            return HrErrors.RetentionNotElapsed;
+        }
+
+        Details = new EmployeeDetails("ANON", $"ANON-{Id.Value:N}"[..13], AnonymousBirthDate, Details.Nationality, Details.DocumentType, $"ANON-{Id.Value:N}", null);
+        AnonymizedAt = at;
+        return Result.Success();
+    }
 }

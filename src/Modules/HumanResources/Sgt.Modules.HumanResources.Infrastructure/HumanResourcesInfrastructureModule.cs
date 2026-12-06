@@ -22,13 +22,14 @@ namespace Sgt.Modules.HumanResources.Infrastructure;
 /// <summary>İK kayıtları. Host, <see cref="IPersonalDataProtector"/> kaydını ayrıca yapar (ADR-0005).</summary>
 public static class HumanResourcesInfrastructureModule
 {
-    public static IServiceCollection AddHumanResourcesModule(this IServiceCollection services, string connectionString, string? documentRoot, bool allowTemporaryDocumentRoot = false, bool simulatedCardReader = false, int? reportMinGroupSize = null)
+    public static IServiceCollection AddHumanResourcesModule(this IServiceCollection services, string connectionString, string? documentRoot, bool allowTemporaryDocumentRoot = false, bool simulatedCardReader = false, int? reportMinGroupSize = null, int? anonymizationRetentionYears = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddDbContext<HrDbContext>(o => o
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", HrDbContext.Schema))
             .UseSnakeCaseNamingConvention());
 
+        services.AddSingleton(new HrRetentionOptions(anonymizationRetentionYears is >= 0 ? anonymizationRetentionYears : null));
         services.AddSingleton(new HrReportOptions(Math.Max(2, reportMinGroupSize ?? HrReportOptions.DefaultMinGroupSize)));
         services.AddOutbox<HrDbContext>("HumanResources");
         services.AddIntegrationEventType<StaffChangedV1>();
@@ -52,6 +53,10 @@ public static class HumanResourcesInfrastructureModule
         services.AddScoped<ICommandHandler<HireEmployeeCommand, EmployeeHired>, HireEmployeeHandler>();
         services.AddScoped<ICommandHandler<UpdateEmployeeCommand>, UpdateEmployeeHandler>();
         services.AddScoped<ICommandHandler<TerminateEmployeeCommand>, TerminateEmployeeHandler>();
+        services.AddScoped<IEmployeeAnonymizationRepository, EmployeeAnonymizationRepository>();
+        services.AddScoped<ICommandHandler<RequestEmployeeAnonymizationCommand, Guid>, RequestEmployeeAnonymizationHandler>();
+        services.AddScoped<ICommandHandler<DecideEmployeeAnonymizationCommand>, DecideEmployeeAnonymizationHandler>();
+        services.AddScoped<IQueryHandler<ListEmployeeAnonymizationsQuery, IReadOnlyList<EmployeeAnonymizationView>>, ListEmployeeAnonymizationsHandler>();
         services.AddScoped<ICommandHandler<DefineContractCommand, Guid>, DefineContractHandler>();
         services.AddScoped<IQueryHandler<GetEmployeeQuery, EmployeeView?>, GetEmployeeHandler>();
         services.AddScoped<IQueryHandler<ListEmployeesQuery, Result<Page<EmployeeListItem>>>, ListEmployeesHandler>();
