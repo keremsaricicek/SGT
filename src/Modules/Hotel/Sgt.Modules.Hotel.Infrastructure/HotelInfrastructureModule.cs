@@ -88,6 +88,10 @@ public static class HotelInfrastructureModule
         services.AddScoped<IQueryHandler<GetFolioQuery, FolioView?>, GetFolioHandler>();
         services.AddScoped<ICommandHandler<ProposeTaxRateCommand, Guid>, ProposeTaxRateHandler>();
         services.AddScoped<ICommandHandler<DecideTaxRateCommand>, DecideTaxRateHandler>();
+        services.AddScoped<IGuestAnonymizationRepository, GuestAnonymizationRepository>();
+        services.AddScoped<ICommandHandler<RequestGuestAnonymizationCommand, Guid>, RequestGuestAnonymizationHandler>();
+        services.AddScoped<ICommandHandler<DecideGuestAnonymizationCommand>, DecideGuestAnonymizationHandler>();
+        services.AddScoped<IQueryHandler<ListGuestAnonymizationsQuery, IReadOnlyList<GuestAnonymizationView>>, ListGuestAnonymizationsHandler>();
         services.AddScoped<IQueryHandler<GetTaxSettingsQuery, Result<TaxSettingsView>>, GetTaxSettingsHandler>();
         services.AddScoped<ICommandHandler<LinkGuestPlayerCommand>, LinkGuestPlayerHandler>();
         services.AddScoped<ICommandHandler<RequestCasinoReservationCommand, Guid>, RequestCasinoReservationHandler>();

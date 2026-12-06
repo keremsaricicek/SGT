@@ -23,6 +23,8 @@ public sealed record CreateReservationRequest(Guid ReservationId, Guid RoomTypeI
 
 public sealed record ReservationDecisionRequest(bool Approve, string ReasonCode);
 
+public sealed record GuestAnonymizationRequest(Guid RequestId, string ReasonCode);
+
 public sealed record ReasonRequest(string ReasonCode);
 
 public sealed record AssignGuestRequest(Guid GuestId, string ReasonCode);
@@ -86,6 +88,19 @@ public static partial class HotelEndpoints
         api.MapGet("/guests/{guestId:guid}", async (Guid guestId, IRequestContext r, IQueryHandler<GetGuestQuery, GuestView?> h, CancellationToken ct) =>
             await h.Handle(new GetGuestQuery(r.TenantId, guestId), ct) is { } guest ? Results.Ok(guest) : ResultHttpExtensions.Problem(Domain.HotelErrors.GuestNotFound))
             .RequirePermission("hotel.guests:view").Produces<GuestView>(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound).ProducesQueryProblems();
+
+        api.MapPost("/guests/{guestId:guid}/anonymizations", async (Guid guestId, GuestAnonymizationRequest b, IRequestContext r, ICommandHandler<RequestGuestAnonymizationCommand, Guid> h, CancellationToken ct) =>
+            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new RequestGuestAnonymizationCommand(r.TenantId, guestId, b.RequestId, a), ct))
+                .ToHttp(id => Results.Created($"/api/v1/hotel/guests/{guestId}/anonymizations/{id}", new CreatedId(id)))))
+            .RequirePermission("hotel.guests:anonymize_request").ProducesCreatedCommand();
+
+        api.MapGet("/guests/{guestId:guid}/anonymizations", async (Guid guestId, IRequestContext r, IQueryHandler<ListGuestAnonymizationsQuery, IReadOnlyList<GuestAnonymizationView>> h, CancellationToken ct) =>
+            Results.Ok(await h.Handle(new ListGuestAnonymizationsQuery(r.TenantId, guestId), ct)))
+            .RequirePermission("hotel.guests:view").Produces<IReadOnlyList<GuestAnonymizationView>>(StatusCodes.Status200OK).ProducesQueryProblems();
+
+        api.MapPost("/guests/{guestId:guid}/anonymizations/{requestId:guid}/decision", async (Guid guestId, Guid requestId, ReservationDecisionRequest b, IRequestContext r, ICommandHandler<DecideGuestAnonymizationCommand> h, CancellationToken ct) =>
+            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new DecideGuestAnonymizationCommand(r.TenantId, guestId, requestId, b.Approve, a), ct)).ToHttp()))
+            .RequirePermission("hotel.guests:anonymize_approve").ProducesNoContentCommand();
     }
 
     private static void MapReservations(RouteGroupBuilder api)

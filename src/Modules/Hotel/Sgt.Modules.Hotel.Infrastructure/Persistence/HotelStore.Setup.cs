@@ -14,6 +14,8 @@ internal sealed partial class TrackedHotel
 
     public Dictionary<Guest, GuestRow?> Guests { get; } = [];
 
+    public Dictionary<GuestAnonymization, GuestAnonymizationRow?> GuestAnonymizations { get; } = [];
+
     public Dictionary<Reservation, ReservationRow?> Reservations { get; } = [];
 }
 
@@ -146,7 +148,45 @@ internal sealed class GuestRepository(HotelDbContext db, TrackedHotel tracked, I
 
     private Guest ToDomain(GuestRow r) => Guest.Restore(
         r.Id, new TenantId(r.TenantId), r.FirstName, r.LastName, r.Nationality, r.BirthDate, Enum.Parse<GuestDocumentType>(r.DocumentType), protector.Unprotect(r.DocumentCipher),
-        r.PhoneCipher is null ? null : protector.Unprotect(r.PhoneCipher), r.PlayerId);
+        r.PhoneCipher is null ? null : protector.Unprotect(r.PhoneCipher), r.PlayerId, r.AnonymizedAt);
+}
+
+internal sealed class GuestAnonymizationRepository(HotelDbContext db, TrackedHotel tracked) : IGuestAnonymizationRepository
+{
+    public async Task<GuestAnonymization?> Get(TenantId tenantId, Guid id, CancellationToken ct)
+    {
+        if (tracked.GuestAnonymizations.Keys.SingleOrDefault(r => r.TenantId == tenantId && r.Id == id) is { } known)
+        {
+            return known;
+        }
+
+        var row = await db.GuestAnonymizations.SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.Id == id, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var request = ToDomain(row);
+        tracked.GuestAnonymizations[request] = row;
+        return request;
+    }
+
+    public async Task<bool> HasPending(TenantId tenantId, Guid guestId, CancellationToken ct)
+    {
+        var pending = DecisionStatus.Pending.ToString();
+        return tracked.GuestAnonymizations.Keys.Any(r => r.TenantId == tenantId && r.GuestId == guestId && r.Decision.Status == DecisionStatus.Pending)
+            || await db.GuestAnonymizations.AnyAsync(r => r.TenantId == tenantId.Value && r.GuestId == guestId && r.Status == pending, ct);
+    }
+
+    public void Add(GuestAnonymization request) => tracked.GuestAnonymizations[request] = null;
+
+    public async Task<IReadOnlyList<GuestAnonymization>> ListForGuest(TenantId tenantId, Guid guestId, CancellationToken ct) =>
+        (await db.GuestAnonymizations.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.GuestId == guestId).OrderBy(r => r.RequestedAt).ThenBy(r => r.Id).ToListAsync(ct))
+        .Select(ToDomain).ToList();
+
+    private static GuestAnonymization ToDomain(GuestAnonymizationRow r) => GuestAnonymization.Restore(
+        r.Id, new TenantId(r.TenantId), r.GuestId,
+        FourEyesDecision.Restore(new UserId(r.RequestedBy), Enum.Parse<DecisionStatus>(r.Status), r.DecidedBy is { } d ? new UserId(d) : null, r.DecidedAt), r.RequestedAt);
 }
 
 internal sealed class ReservationRepository(HotelDbContext db, TrackedHotel tracked) : IReservationRepository
@@ -303,6 +343,15 @@ internal sealed partial class HotelUnitOfWork
             }).Entity;
             tracked.Guests[guest] = row;
             row.PlayerId = guest.PlayerId;
+            if (guest.IsAnonymized && row.AnonymizedAt is null)
+            {
+                // Spec 054: tek denetimli yol; tetikleyici yalnız bu değişime izin verir.
+                (row.FirstName, row.LastName, row.BirthDate, row.PhoneCipher) = (guest.FirstName, guest.LastName, null, null);
+                row.DocumentCipher = protector.Protect(guest.DocumentNumber);
+                row.DocumentIndex = protector.BlindIndex($"{guest.DocumentType}:{guest.DocumentNumber}");
+                row.AnonymizedAt = guest.AnonymizedAt;
+            }
+
             if (guest.PendingChanges.Count > 0)
             {
                 row.Touch++;
@@ -310,6 +359,23 @@ internal sealed partial class HotelUnitOfWork
 
             PublishChanges(guest.TenantId, "Guest", guest.Id, guest.PendingChanges);
             guest.ClearPendingChanges();
+        }
+
+        foreach (var (request, existing) in tracked.GuestAnonymizations.ToList())
+        {
+            var first = request.PendingChanges.Count > 0 ? request.PendingChanges[0].Audit : null;
+            var row = existing ?? db.GuestAnonymizations.Add(new GuestAnonymizationRow
+            {
+                TenantId = request.TenantId.Value, Id = request.Id, GuestId = request.GuestId, RequestedBy = request.Decision.RequestedBy.Value, RequestedAt = request.RequestedAt,
+                RequestTerminal = first?.Terminal ?? string.Empty, RequestReasonCode = first?.Reason.Value ?? string.Empty, RequestCorrelationId = first?.CorrelationId ?? Guid.Empty,
+            }).Entity;
+            tracked.GuestAnonymizations[request] = row;
+            row.Status = request.Decision.Status.ToString();
+            row.DecidedBy = request.Decision.DecidedBy?.Value;
+            row.DecidedAt = request.Decision.DecidedAt;
+            (row.DecisionTerminal, row.DecisionReasonCode, row.DecisionCorrelationId) = (request.DecisionAudit?.Terminal, request.DecisionAudit?.Reason.Value, request.DecisionAudit?.CorrelationId);
+            PublishChanges(request.TenantId, "Guest", request.Id, request.PendingChanges);
+            request.ClearPendingChanges();
         }
     }
 

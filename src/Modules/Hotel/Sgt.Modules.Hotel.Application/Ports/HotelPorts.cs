@@ -73,3 +73,15 @@ public interface IHotelUnitOfWork : IUnitOfWork;
 
 /// <summary>Misafir aramasında sonraki sayfanın başlangıcı: son görülen (soyad, ad, kimlik).</summary>
 public sealed record GuestCursor(string LastName, string FirstName, Guid Id);
+
+public interface IGuestAnonymizationRepository
+{
+    Task<GuestAnonymization?> Get(TenantId tenantId, Guid id, CancellationToken ct);
+
+    /// <summary>Misafir için karar bekleyen talep var mı.</summary>
+    Task<bool> HasPending(TenantId tenantId, Guid guestId, CancellationToken ct);
+
+    void Add(GuestAnonymization request);
+
+    Task<IReadOnlyList<GuestAnonymization>> ListForGuest(TenantId tenantId, Guid guestId, CancellationToken ct);
+}

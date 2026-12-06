@@ -10,6 +10,8 @@ internal sealed partial class HotelDbContext
 
     internal DbSet<GuestRow> Guests => Set<GuestRow>();
 
+    internal DbSet<GuestAnonymizationRow> GuestAnonymizations => Set<GuestAnonymizationRow>();
+
     internal DbSet<ReservationRow> Reservations => Set<ReservationRow>();
 
     private static void ConfigureSetup(ModelBuilder modelBuilder)
@@ -51,6 +53,19 @@ internal sealed partial class HotelDbContext
             e.Property(g => g.DocumentType).HasMaxLength(20);
             e.Property(g => g.DocumentIndex).HasMaxLength(100);
             e.Property(g => g.Version).IsRowVersion();
+        });
+
+        modelBuilder.Entity<GuestAnonymizationRow>(e =>
+        {
+            e.ToTable("guest_anonymizations");
+            e.HasKey(x => new { x.TenantId, x.Id });
+            e.HasIndex(x => new { x.TenantId, x.GuestId });
+            e.HasIndex(x => new { x.TenantId, x.GuestId }).IsUnique().HasFilter("status = 'Pending'").HasDatabaseName("ux_guest_anonymizations_one_pending");
+            e.Property(x => x.Status).HasMaxLength(10);
+            e.Property(x => x.RequestTerminal).HasMaxLength(100);
+            e.Property(x => x.RequestReasonCode).HasMaxLength(50);
+            e.Property(x => x.DecisionTerminal).HasMaxLength(100);
+            e.Property(x => x.DecisionReasonCode).HasMaxLength(50);
         });
 
         modelBuilder.Entity<ReservationRow>(e =>
@@ -144,6 +159,8 @@ internal sealed class GuestRow
 
     public Guid? PlayerId { get; set; }
 
+    public DateTimeOffset? AnonymizedAt { get; set; }
+
     public int Touch { get; set; }
 
     public uint Version { get; set; }
@@ -208,4 +225,35 @@ internal sealed class ReservationRow
     public int Touch { get; set; }
 
     public uint Version { get; set; }
+}
+
+internal sealed class GuestAnonymizationRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public Guid GuestId { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+
+    public Guid RequestedBy { get; set; }
+
+    public DateTimeOffset RequestedAt { get; set; }
+
+    public string RequestTerminal { get; set; } = string.Empty;
+
+    public string RequestReasonCode { get; set; } = string.Empty;
+
+    public Guid RequestCorrelationId { get; set; }
+
+    public Guid? DecidedBy { get; set; }
+
+    public DateTimeOffset? DecidedAt { get; set; }
+
+    public string? DecisionTerminal { get; set; }
+
+    public string? DecisionReasonCode { get; set; }
+
+    public Guid? DecisionCorrelationId { get; set; }
 }

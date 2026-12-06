@@ -33,14 +33,14 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("player.documents", Product.SPlus, ["upload", "download", "archive"]),
 
         // Canlı oyun
-        new("live.tables", Product.SPlus, ["define"]),
+        new("live.tables", Product.SPlus, ["define", "edit", "deactivate"]),
         new("live.table_session", Product.SPlus, ["open", "close"]),
         new("live.rating", Product.SPlus, ["start", "finish", "correct"]),
         new("live.hands", Product.SPlus, ["record"]),
         new("live.chip_tracking", Product.SPlus, []),
         new("live.devices", Product.SPlus, ["register", "rotate", "revoke"]),
         new("live.chips", Product.SPlus, ["request", "approve"]),
-        new("live.drop", Product.SPlus, ["enter", "approve"]),
+        new("live.drop", Product.SPlus, ["session", "enter", "approve", "correct"]),
 
         // Slot (ekranlar S Plus'ındır; veri kaynağı NEXIO veya S Slot)
         new("slot.floor", Product.SPlus, []),
@@ -146,7 +146,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         // Otel / S Vista (Spec 041-044; lisans anahtarı S Vista, S Plus gerekmez)
         new("hotel.room_types", Product.SVista, ["define"]),
         new("hotel.rooms", Product.SVista, ["define"]),
-        new("hotel.guests", Product.SVista, ["create"]),
+        new("hotel.guests", Product.SVista, ["create", "anonymize_request", "anonymize_approve"]),
         new("hotel.reservations", Product.SVista, ["create", "approve", "cancel", "assign_guest", "request"]),
         new("hotel.frontdesk", Product.SVista, ["check_in", "check_out", "no_show"]),
         new("hotel.folios", Product.SVista, ["post", "post_nights", "reverse_request", "reverse_approve", "assign_unmatched", "reject_unmatched"]),

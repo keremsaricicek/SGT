@@ -34,19 +34,24 @@ public sealed class Guest
 
     public TenantId TenantId { get; }
 
-    public string FirstName { get; }
+    public string FirstName { get; private set; }
 
-    public string LastName { get; }
+    public string LastName { get; private set; }
 
     public string Nationality { get; }
 
-    public DateOnly? BirthDate { get; }
+    public DateOnly? BirthDate { get; private set; }
 
     public GuestDocumentType DocumentType { get; }
 
-    public string DocumentNumber { get; }
+    public string DocumentNumber { get; private set; }
 
-    public string? Phone { get; }
+    public string? Phone { get; private set; }
+
+    /// <summary>Anonimleştirme anı (Spec 054); dolu ise kişisel alanlar geri döndürülemez biçimde değişmiştir.</summary>
+    public DateTimeOffset? AnonymizedAt { get; private set; }
+
+    public bool IsAnonymized => AnonymizedAt is not null;
 
     /// <summary>Bağlı casino oyuncusu (Spec 044); yoksa null.</summary>
     public Guid? PlayerId { get; private set; }
@@ -76,8 +81,12 @@ public sealed class Guest
     }
 
     public static Guest Restore(
-        Guid id, TenantId tenantId, string firstName, string lastName, string nationality, DateOnly? birthDate, GuestDocumentType documentType, string documentNumber, string? phone, Guid? playerId) =>
-        new(id, tenantId, firstName, lastName, nationality, birthDate, documentType, documentNumber, phone, playerId);
+        Guid id, TenantId tenantId, string firstName, string lastName, string nationality, DateOnly? birthDate, GuestDocumentType documentType, string documentNumber, string? phone, Guid? playerId,
+        DateTimeOffset? anonymizedAt = null)
+    {
+        var guest = new Guest(id, tenantId, firstName, lastName, nationality, birthDate, documentType, documentNumber, phone, playerId) { AnonymizedAt = anonymizedAt };
+        return guest;
+    }
 
     /// <summary>Aynı kişisel veri mi (idempotent tekrar için).</summary>
     public bool Matches(string firstName, string lastName, string nationality, DateOnly? birthDate, string documentType, string documentNumber, string? phone) =>
@@ -99,6 +108,29 @@ public sealed class Guest
 
         PlayerId = playerId;
         _pending.Add(HotelChange.Of("GuestPlayerLinked", $"misafir {Id} oyuncu {playerId} (belge eşleşti)", audit, at));
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Kişisel alanları geri döndürülemez biçimde <c>ANON-&lt;kısa kimlik&gt;</c> ile değiştirir (Spec 054 KK1). Kimlik, oyuncu bağı ve uyruk kalır (rezervasyon/folio bütünlüğü).
+    /// Belge numarası kimliğe bağlı üretilir: kör indeks benzersizliği bozulmaz. Tekrar çağrı etkisizdir.
+    /// </summary>
+    public Result Anonymize(AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (IsAnonymized)
+        {
+            return Result.Success();
+        }
+
+        var tag = $"ANON-{Id:N}"[..13];
+        FirstName = "ANON";
+        LastName = tag;
+        BirthDate = null;
+        DocumentNumber = $"ANON-{Id:N}";
+        Phone = null;
+        AnonymizedAt = at;
+        _pending.Add(HotelChange.Of("GuestAnonymized", $"misafir {Id}", audit, at));
         return Result.Success();
     }
 }
