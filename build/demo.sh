@@ -58,6 +58,8 @@ create_env() {
   # Demo: OTP yalnızca kurmuş kullanıcıya sorulur; komut satırından token alınabilir.
   set_var "$tmp" SGT_OTP_REQUIREMENT CONDITIONAL
   set_var "$tmp" SGT_DEV_DIRECT_GRANT true
+  # Sahip demosu: S Plus + S Slot + S Vista birlikte, 40 oyuncu / 7 gün (büyük veri için SGT_DEMO_SCALE=Full).
+  set_var "$tmp" SGT_DEMO_SCALE Showcase
   set_var "$tmp" ASPNETCORE_ENVIRONMENT Development
   printf '\n# build/demo.sh tarafından üretildi; yalnızca demo.\nSGT_DEMO_ENV=1\n' >> "$tmp"
   mv -f "$tmp" "$ENV_FILE"
@@ -111,7 +113,7 @@ print_summary() {
 SGT demo ortamı hazır.
   API       : http://localhost:${api_port:-5080}  (sağlık: /health)
   Keycloak  : http://localhost:${kc_port:-8080}  (yönetim: /admin, kullanıcı: KC_BOOTSTRAP_ADMIN_USERNAME)
-  Web paneli: cd clients/web && npm run dev  ->  http://localhost:3000
+  Web paneli: http://localhost:3000  (build/demo.sh web ile başlar/durur; log: deploy/.demo-web.log)
 
 Demo kullanıcıları (şifreler deploy/.env içinde):
   superadmin  Süper admin      SGT_DEV_SUPERADMIN_PASSWORD
@@ -121,6 +123,35 @@ Demo kullanıcıları (şifreler deploy/.env içinde):
   slotmudur   Slot müdürü      SGT_DEMO_PASSWORD
   host        Host             SGT_DEMO_PASSWORD
 EOF
+}
+
+# Web paneli (Next.js): demo API ve Keycloak adreslerine bağlı derlenir, arka planda :3000'de çalışır.
+web_pidfile() { echo "$DEPLOY/.demo-web.pid"; }
+
+web_stop() {
+  local pid
+  if [[ -f "$(web_pidfile)" ]]; then
+    pid="$(cat "$(web_pidfile)")"
+    kill "$pid" 2>/dev/null || true
+    pkill -P "$pid" 2>/dev/null || true
+    rm -f "$(web_pidfile)"
+  fi
+}
+
+web_start() {
+  command -v npm >/dev/null || { echo "Web paneli için Node.js/npm gerekli; atlandı." >&2; return 0; }
+  web_stop
+  (
+    cd "$ROOT/clients/web"
+    [[ -d node_modules ]] || npm ci
+    export NEXT_PUBLIC_OIDC_AUTHORITY="http://localhost:$(get_var KEYCLOAK_PORT)/realms/sgt"
+    export NEXT_PUBLIC_OIDC_CLIENT_ID=sgt-web
+    export NEXT_PUBLIC_API_BASE_URL="http://localhost:$(get_var API_PORT)"
+    export NEXT_PUBLIC_DEFAULT_TERMINAL=DEMO-01
+    npm run build >"$DEPLOY/.demo-web.log" 2>&1
+    nohup npx next start -p 3000 >>"$DEPLOY/.demo-web.log" 2>&1 &
+    echo $! >"$(web_pidfile)"
+  )
 }
 
 up() {
@@ -133,10 +164,12 @@ up() {
   compose run --rm -e DemoSeed__Enabled=true api --seed-demo
   compose up -d api
   wait_for_api "http://localhost:$(get_var API_PORT)/health"
+  web_start
   print_summary
 }
 
 down() {
+  web_stop
   compose down
 }
 
@@ -155,8 +188,9 @@ case "${1:-}" in
   up) up ;;
   down) down ;;
   reset) reset "${2:-}" ;;
+  web) [[ -f "$ENV_FILE" ]] || create_env; require_demo_env; web_start ;;
   *)
-    echo "Kullanım: build/demo.sh up | down | reset --yes" >&2
+    echo "Kullanım: build/demo.sh up | down | web | reset --yes" >&2
     exit 64
     ;;
 esac

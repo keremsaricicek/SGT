@@ -14,3 +14,4 @@ deploy/.env.*
 .serena/
 graphify-out/.graphify_*
 graphify-out/cache/
+deploy/.demo-web.*
