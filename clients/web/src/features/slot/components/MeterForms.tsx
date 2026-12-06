@@ -11,7 +11,7 @@ import { OperationForm } from "@/shared/ui/OperationForm";
 import { Button } from "@/shared/ui/Button";
 import { createSlotService } from "../api/slotService";
 import type { SlotImportReport, SlotMachine } from "../api/slotService";
-import { CSV_MAX_ROWS, parseGamesPlayed, parseMeterAmount, previewCsv, toLocalInputValue } from "../api/slotRules";
+import { CSV_MAX_ROWS, hasNonZeroDelta, parseGamesDelta, parseGamesPlayed, parseMeterAmount, parseMeterDelta, previewCsv, toLocalInputValue } from "../api/slotRules";
 import { MachineSelectField } from "./MachineSelectField";
 
 /** Tek okuma (slot.meters:enter). Referans form açılışında üretilir; aynı içerik tekrarında sunucu sonucu yeniden kullanır. */
@@ -83,6 +83,73 @@ export function ReadingForm({
       </label>
       <TextField label={t("slot.field.note")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
       <p className="hint span-all">{t("slot.reading.hint")}</p>
+    </OperationForm>
+  );
+}
+
+/** Sayaç düzeltmesi (slot.meters:adjust): iş gününe eksi/artı fark ekler, okuma değişmez. */
+export function AdjustmentForm({
+  machines,
+  presetMachineId,
+  onCancel,
+  onDone,
+}: {
+  machines: readonly SlotMachine[] | undefined;
+  presetMachineId: string;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const { t } = useI18n();
+  const [machineId, setMachineId] = useState(presetMachineId);
+  const [day, setDay] = useState(() => toLocalInputValue(new Date()).slice(0, 10));
+  const [coinIn, setCoinIn] = useState("0");
+  const [coinOut, setCoinOut] = useState("0");
+  const [jackpot, setJackpot] = useState("0");
+  const [games, setGames] = useState("0");
+  const [drop, setDrop] = useState("0");
+  const [note, setNote] = useState("");
+  const [reference] = useState(() => newRequestId());
+  return (
+    <OperationForm
+      submitLabel={t("slot.adjust.submit")}
+      onCancel={onCancel}
+      onDone={onDone}
+      build={(reasonCode) => {
+        const machine = (machines ?? []).find((m) => m.machineId === machineId);
+        const coinInValue = parseMeterDelta(coinIn);
+        const coinOutValue = parseMeterDelta(coinOut);
+        const jackpotValue = parseMeterDelta(jackpot);
+        const gamesValue = parseGamesDelta(games);
+        const dropValue = parseMeterDelta(drop);
+        if (!machine || !day || note.trim() === "") return null;
+        if (coinInValue === null || coinOutValue === null || jackpotValue === null || gamesValue === null || dropValue === null) return null;
+        if (!hasNonZeroDelta([coinInValue, coinOutValue, jackpotValue, gamesValue, dropValue])) return null;
+        return (api) =>
+          createSlotService(api).recordAdjustment(
+            {
+              assetNumber: machine.assetNumber,
+              businessDate: day,
+              coinIn: coinInValue,
+              coinOut: coinOutValue,
+              jackpot: jackpotValue,
+              gamesPlayed: gamesValue,
+              drop: dropValue,
+              note: note.trim(),
+              reference,
+            },
+            reasonCode,
+          );
+      }}
+    >
+      <MachineSelectField machines={machines} value={machineId} onChange={setMachineId} required />
+      <TextField label={t("slot.adjust.day")} type="date" value={day} onChange={(e) => setDay(e.target.value)} required />
+      <TextField label={t("slot.field.coinIn")} value={coinIn} onChange={(e) => setCoinIn(e.target.value)} required inputMode="decimal" />
+      <TextField label={t("slot.field.coinOut")} value={coinOut} onChange={(e) => setCoinOut(e.target.value)} required inputMode="decimal" />
+      <TextField label={t("slot.field.jackpot")} value={jackpot} onChange={(e) => setJackpot(e.target.value)} required inputMode="decimal" />
+      <TextField label={t("slot.field.games")} value={games} onChange={(e) => setGames(e.target.value)} required inputMode="numeric" />
+      <TextField label={t("slot.field.drop")} value={drop} onChange={(e) => setDrop(e.target.value)} required inputMode="decimal" />
+      <TextField label={t("slot.field.note")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} required />
+      <p className="hint span-all">{t("slot.adjust.hint")}</p>
     </OperationForm>
   );
 }

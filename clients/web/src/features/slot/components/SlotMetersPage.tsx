@@ -12,9 +12,9 @@ import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import type { SlotMachine } from "../api/slotService";
 import { useSlotMachines } from "../hooks/useSlot";
 import { SCREEN_METERS } from "../screens";
-import { CsvImportForm, ReadingForm } from "./MeterForms";
+import { AdjustmentForm, CsvImportForm, ReadingForm } from "./MeterForms";
 
-type Active = { kind: "reading"; machineId: string } | { kind: "csv" } | null;
+type Active = { kind: "reading"; machineId: string } | { kind: "csv" } | { kind: "adjust"; machineId: string } | null;
 
 function MetersContent() {
   const { t, locale } = useI18n();
@@ -40,6 +40,11 @@ function MetersContent() {
           {policy.can(SCREEN_METERS, "import") ? (
             <Button icon="document" onClick={() => setActive({ kind: "csv" })}>
               {t("slot.csv.open")}
+            </Button>
+          ) : null}
+          {policy.can(SCREEN_METERS, "adjust") ? (
+            <Button icon="undo" onClick={() => setActive({ kind: "adjust", machineId: "" })}>
+              {t("slot.adjust.open")}
             </Button>
           ) : null}
           <Button icon="refresh" onClick={refresh}>{t("common.refresh")}</Button>
@@ -80,6 +85,12 @@ function MetersContent() {
       <OperationDialog open={active?.kind === "reading"} title={t("slot.reading.title")} onClose={close}>
         {active?.kind === "reading" ? (
           <ReadingForm machines={machines.data} presetMachineId={active.machineId} onCancel={close} onDone={() => { close(); refresh(); }} />
+        ) : null}
+      </OperationDialog>
+
+      <OperationDialog open={active?.kind === "adjust"} title={t("slot.adjust.title")} onClose={close}>
+        {active?.kind === "adjust" ? (
+          <AdjustmentForm machines={machines.data} presetMachineId={active.machineId} onCancel={close} onDone={() => { close(); refresh(); }} />
         ) : null}
       </OperationDialog>
 

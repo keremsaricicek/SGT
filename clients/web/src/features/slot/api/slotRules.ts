@@ -8,6 +8,8 @@ export const CSV_REQUIRED_COLUMNS = ["asset_number", "read_at", "coin_in", "coin
 
 const DECIMAL_2 = /^\d+(\.\d{1,2})?$/;
 const INTEGER = /^\d+$/;
+const SIGNED_DECIMAL_2 = /^-?\d+(\.\d{1,2})?$/;
+const SIGNED_INTEGER = /^-?\d+$/;
 
 /** Sayaç ve tutar: sıfır dahil, en çok 2 ondalıklı, işaretsiz. Virgül ondalık ayracı kabul edilir. */
 export function parseMeterAmount(value: string): string | null {
@@ -144,4 +146,24 @@ export function filterMachines<T extends { assetNumber: string; location: string
       (currency === "" || m.currency === currency) &&
       (needle === "" || [m.assetNumber, m.location, m.brand, m.model].some((v) => v.toLocaleLowerCase("tr-TR").includes(needle))),
   );
+}
+
+/** Düzeltme farkı: eksi olabilir, en çok 2 ondalıklı. Virgül kabul edilir; "-0" sıfır sayılır. */
+export function parseMeterDelta(value: string): string | null {
+  const normalized = value.trim().replace(",", ".");
+  if (!SIGNED_DECIMAL_2.test(normalized)) return null;
+  return Number(normalized) === 0 ? "0" : normalized;
+}
+
+/** Oyun sayısı farkı: eksi olabilir, tam sayı. */
+export function parseGamesDelta(value: string): number | null {
+  const normalized = value.trim();
+  if (!SIGNED_INTEGER.test(normalized)) return null;
+  const numeric = Number(normalized);
+  return Number.isSafeInteger(numeric) ? (numeric === 0 ? 0 : numeric) : null;
+}
+
+/** Düzeltmede en az bir fark sıfırdan farklı olmalı (sunucu tümü sıfır olan düzeltmeyi reddeder). */
+export function hasNonZeroDelta(values: readonly (string | number | null)[]): boolean {
+  return values.some((v) => v !== null && Number(v) !== 0);
 }

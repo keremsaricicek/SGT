@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fakeFetch, testWrapper } from "@/test/fakeApi";
 import { SlotInventoryPage } from "./SlotInventoryPage";
+import { SlotMetersPage } from "./SlotMetersPage";
 import { SlotCorrectionsPage } from "./SlotCorrectionsPage";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
@@ -70,5 +71,16 @@ describe("S Slot ekranları", () => {
     expect(screen.getByRole("button", { name: "Karar ver" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Talep oluştur" })).toBeTruthy();
     expect(screen.queryByText(CORRECTION.correctionId)).toBeNull();
+  });
+
+  it("düzeltme düğmesi yalnız adjust yetkisiyle çıkar", async () => {
+    const fake = fakeFetch([{ method: "GET", path: "/api/v1/slot/machines", body: MACHINES }]);
+    const withAdjust = render(<SlotMetersPage />, { wrapper: testWrapper(fake.fetch, [{ screen: "slot.meters", actions: ["view", "adjust"] }]) });
+    await waitFor(() => expect(screen.getByText("SS-001")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Düzeltme" })).toBeTruthy();
+    withAdjust.unmount();
+    render(<SlotMetersPage />, { wrapper: testWrapper(fake.fetch, [{ screen: "slot.meters", actions: ["view", "enter"] }]) });
+    await waitFor(() => expect(screen.getByText("SS-001")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Düzeltme" })).toBeNull();
   });
 });

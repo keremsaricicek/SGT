@@ -56,11 +56,26 @@ export interface CorrectionInput {
   readonly supersedesReadings: boolean;
 }
 
+export interface AdjustmentInput {
+  readonly assetNumber: string;
+  /** İş günü, YYYY-MM-DD. */
+  readonly businessDate: string;
+  /** Fark değerleri eksi olabilir. */
+  readonly coinIn: string;
+  readonly coinOut: string;
+  readonly jackpot: string;
+  readonly gamesPlayed: number;
+  readonly drop: string | null;
+  readonly note: string;
+  readonly reference: string;
+}
+
 export interface SlotService {
   listMachines(): Promise<SlotMachine[]>;
   machine(machineId: string): Promise<SlotMachineDetail>;
   defineMachine(input: DefineMachineInput, reasonCode: string): Promise<void>;
   enterReading(input: ReadingInput, reasonCode: string): Promise<void>;
+  recordAdjustment(input: AdjustmentInput, reasonCode: string): Promise<void>;
   importCsv(csv: string, reasonCode: string): Promise<SlotImportReport>;
   performance(from: string, to: string, machineId: string | null): Promise<SlotPerformance>;
   incidents(openOnly: boolean, machineId: string | null): Promise<SlotIncident[]>;
@@ -94,6 +109,8 @@ export function createSlotService(api: SgtApi): SlotService {
       api.done(client.POST("/api/v1/slot/machines", { body: { ...input, reasonCode } })),
     enterReading: (input, reasonCode) =>
       api.done(client.POST("/api/v1/slot/readings", { body: { ...input, reasonCode } })),
+    recordAdjustment: (input, reasonCode) =>
+      api.done(client.POST("/api/v1/slot/adjustments", { body: { ...input, reasonCode } })),
     importCsv: (csv, reasonCode) =>
       api.data<SlotImportReport>(client.POST("/api/v1/slot/readings/import", { body: { csv, reasonCode } })),
     performance: (from, to, machineId) =>

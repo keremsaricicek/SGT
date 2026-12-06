@@ -28,6 +28,15 @@ describe("slotService", () => {
     expect(fake.requests[0]?.headers.get("X-Correlation-Id")).toBeTruthy();
   });
 
+  it("sayaç düzeltmesini eksi farklarla slot/adjustments ucuna gönderir", async () => {
+    const fake = fakeFetch([{ method: "POST", path: "/api/v1/slot/adjustments", status: 204 }]);
+    await createSlotService(testApi(fake.fetch)).recordAdjustment(
+      { assetNumber: "SS-001", businessDate: "2026-12-05", coinIn: "-50", coinOut: "0", jackpot: "0", gamesPlayed: -2, drop: null, note: "Sentetik", reference: "ref-adj" },
+      "CORRECTION",
+    );
+    expect(fake.requests[0]?.body).toMatchObject({ assetNumber: "SS-001", businessDate: "2026-12-05", coinIn: "-50", gamesPlayed: -2, reference: "ref-adj", reasonCode: "CORRECTION" });
+  });
+
   it("makine listesini sayfa sayfa okur ve son sayfada durur", async () => {
     const page = (n: number) => Array.from({ length: n }, (_, i) => ({ machineId: `m-${i}`, assetNumber: `SS-${i}` }));
     const fake = fakeFetch([{ method: "GET", path: "/api/v1/slot/machines", body: page(3) }]);

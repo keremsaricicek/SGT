@@ -5,7 +5,10 @@ import {
   parseDenomination,
   parseGamesPlayed,
   parseHoldPercent,
+  hasNonZeroDelta,
+  parseGamesDelta,
   parseMeterAmount,
+  parseMeterDelta,
   previewCsv,
   validPerformanceRange,
 } from "./slotRules";
@@ -97,5 +100,24 @@ describe("makine süzgeci", () => {
     expect(filterMachines(machines, "", "TRY").map((m) => m.assetNumber)).toEqual(["SS-001"]);
     expect(filterMachines(machines, "igt", "TRY")).toEqual([]);
     expect(filterMachines(undefined, "", "")).toEqual([]);
+  });
+});
+
+describe("düzeltme farkları", () => {
+  it("eksi ve virgüllü farkı kabul eder, 3 ondalığı ve metni reddeder", () => {
+    expect(parseMeterDelta("-12,5")).toBe("-12.5");
+    expect(parseMeterDelta("100")).toBe("100");
+    expect(parseMeterDelta("-0")).toBe("0");
+    expect(parseMeterDelta("1.234")).toBeNull();
+    expect(parseMeterDelta("abc")).toBeNull();
+    expect(parseMeterDelta("")).toBeNull();
+  });
+  it("oyun sayısı farkı eksi olabilir ama tam sayı olmalı", () => {
+    expect(parseGamesDelta("-3")).toBe(-3);
+    expect(parseGamesDelta("2.5")).toBeNull();
+  });
+  it("hepsi sıfırsa geçersiz sayar", () => {
+    expect(hasNonZeroDelta(["0", "0", "0", 0, null])).toBe(false);
+    expect(hasNonZeroDelta(["0", "-1", "0", 0, null])).toBe(true);
   });
 });
