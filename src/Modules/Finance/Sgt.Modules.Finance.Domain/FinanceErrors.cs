@@ -79,5 +79,21 @@ public static class FinanceErrors
     public static readonly Error SettingChanged = new("Finance.SettingChanged", "Ayar, istek yapıldıktan sonra değişti; güncel sürümle yeniden önerin.", ErrorKind.Conflict);
     public static readonly Error SettingNoteRequired = new("Finance.SettingNoteRequired", "Ayar değişikliği için gerekçe notu zorunludur (kişisel veri yazmayın).");
 
+    public static readonly Error TableNotFound = new("Finance.TableNotFound", "Masa bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error TableInactive = new("Finance.TableInactive", "Masa pasif; chip hareketi yapılamaz.", ErrorKind.Conflict);
+    public static readonly Error TableNotOpenForMovement = new("Finance.TableNotOpen", "Masa açık değil; fill/credit yalnız açık masada yapılır.", ErrorKind.Conflict);
+    public static readonly Error TableCurrencyMismatch = new("Finance.TableCurrencyMismatch", "Tutar masanın para biriminde olmalıdır.");
+    public static readonly Error TableInstrumentInvalid = new("Finance.TableInstrumentInvalid", "Fill/credit yalnız chip veya plak içerir; nakit olmaz.");
+    public static readonly Error TableStockInsufficient = new("Finance.TableStockInsufficient", "Masa defter stoğu bu iade için yetersiz.", ErrorKind.Conflict);
+    public static readonly Error DropCashOnly = new("Finance.DropCashOnly", "Drop sayımı yalnız nakit içerir.");
+    public static readonly Error DropExpectedMismatch = new("Finance.DropExpectedMismatch", "Beklenen drop, sayılan para birimleriyle birebir aynı olmalı (sıfır veya pozitif).");
+    public static readonly Error DropNotApproved = new("Finance.DropNotApproved", "Yalnız onaylı drop sayımı düzeltilebilir.", ErrorKind.Conflict);
+    public static readonly Error DropAlreadyCorrected = new("Finance.DropAlreadyCorrected", "Bu drop sayımı için düzeltme zaten var.", ErrorKind.Conflict);
+    public static readonly Error DropAlreadyCounted = new("Finance.DropAlreadyCounted", "Bu masa bu sayım oturumunda zaten sayılmış; düzeltme gerekiyorsa ters kayıt isteyin.", ErrorKind.Conflict);
+    public static readonly Error DropSessionNotFound = new("Finance.DropSessionNotFound", "Sayım oturumu bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error DropSessionClosed = new("Finance.DropSessionClosed", "Sayım oturumu kapalı.", ErrorKind.Conflict);
+    public static readonly Error DropSessionAlreadyOpen = new("Finance.DropSessionAlreadyOpen", "Açık bir sayım oturumu var; önce onu kapatın.", ErrorKind.Conflict);
+    public static readonly Error DropEntriesPending = new("Finance.DropEntriesPending", "Onay bekleyen sayım girişi var; oturum kapatılamaz.", ErrorKind.Conflict);
+
     public static Error InvalidSetting(string detail) => new("Finance.InvalidSetting", $"Ayar geçersiz: {detail}");
 }

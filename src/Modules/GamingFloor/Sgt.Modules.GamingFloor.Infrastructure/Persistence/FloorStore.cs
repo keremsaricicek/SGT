@@ -28,7 +28,7 @@ internal static class FloorMapping
 {
     public static GamingTable ToDomain(TableRow r) => GamingTable.Restore(
         r.Id, new TenantId(r.TenantId), r.Code, Enum.Parse<GameType>(r.GameType), r.Currency, r.MinBet, r.MaxBet, r.HouseEdgePercent, r.HandsPerHour,
-        r.Sessions.OrderBy(s => s.OpenedAt).Select(s => new TableSession(s.Id, s.OpenedAt, new UserId(s.OpenedBy), s.ClosedAt, s.ClosedBy is { } c ? new UserId(c) : null, s.OpeningStock)));
+        r.Sessions.OrderBy(s => s.OpenedAt).Select(s => new TableSession(s.Id, s.OpenedAt, new UserId(s.OpenedBy), s.ClosedAt, s.ClosedBy is { } c ? new UserId(c) : null, s.OpeningStock, s.ClosingStock)), r.IsActive);
 
     public static Rating ToDomain(RatingRow r) => Rating.Restore(
         r.Id, new TenantId(r.TenantId), r.PlayerId, r.TableId, r.TableCode, r.Currency, r.HouseEdgePercent, r.HandsPerHour, r.StartedAt,
@@ -79,6 +79,7 @@ internal static class FloorMapping
         r.MaxBet = t.MaxBet;
         r.HouseEdgePercent = t.HouseEdgePercent;
         r.HandsPerHour = t.HandsPerHour;
+        r.IsActive = t.IsActive;
         foreach (var s in t.Sessions)
         {
             var row = r.Sessions.SingleOrDefault(x => x.Id == s.Id);
@@ -87,13 +88,14 @@ internal static class FloorMapping
                 r.Sessions.Add(new TableSessionRow
                 {
                     Id = s.Id, TableId = t.Id, OpenedAt = s.OpenedAt, OpenedBy = s.OpenedBy.Value, ClosedAt = s.ClosedAt, ClosedBy = s.ClosedBy?.Value,
-                    OpeningStock = s.OpeningStock,
+                    OpeningStock = s.OpeningStock, ClosingStock = s.ClosingStock,
                 });
             }
             else
             {
                 row.ClosedAt = s.ClosedAt;
                 row.ClosedBy = s.ClosedBy?.Value;
+                row.ClosingStock = s.ClosingStock;
             }
         }
     }
@@ -163,6 +165,28 @@ internal sealed class TableRepository(FloorDbContext db, TrackedFloor tracked) :
         .Select(FloorMapping.ToDomain).ToList();
 
     public void Add(GamingTable table) => tracked.Tables[table] = null;
+
+    public async Task<IReadOnlyList<ClosedTableSession>> ClosedSessions(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, int take, CancellationToken ct)
+    {
+        var rows = await db.Tables.AsNoTracking()
+            .Where(t => t.TenantId == tenantId.Value)
+            .SelectMany(t => t.Sessions.Where(s => s.ClosedAt != null && s.ClosedAt >= from && s.ClosedAt < to).Select(s => new { t.Code, t.Currency, Session = s }))
+            .OrderBy(x => x.Session.ClosedAt).ThenBy(x => x.Session.Id).Take(take).ToListAsync(ct);
+        return rows.Select(x => new ClosedTableSession(
+            x.Code, x.Currency,
+            new TableSession(x.Session.Id, x.Session.OpenedAt, new UserId(x.Session.OpenedBy), x.Session.ClosedAt, x.Session.ClosedBy is { } c ? new UserId(c) : null, x.Session.OpeningStock, x.Session.ClosingStock))).ToList();
+    }
+}
+
+internal sealed class TableDirectoryQuery(FloorDbContext db) : Sgt.Modules.GamingFloor.Contracts.ITableDirectoryQuery
+{
+    public Task<Sgt.Modules.GamingFloor.Contracts.TableInfoDto?> Find(TenantId tenantId, string tableCode, CancellationToken ct)
+    {
+        var code = (tableCode ?? string.Empty).Trim().ToUpperInvariant();
+        return db.Tables.AsNoTracking().Where(t => t.TenantId == tenantId.Value && t.Code == code)
+            .Select(t => new Sgt.Modules.GamingFloor.Contracts.TableInfoDto(t.Code, t.Currency, t.IsActive, t.Sessions.Any(s => s.ClosedAt == null)))
+            .SingleOrDefaultAsync(ct);
+    }
 }
 
 internal sealed class RatingRepository(FloorDbContext db, TrackedFloor tracked) : IRatingRepository

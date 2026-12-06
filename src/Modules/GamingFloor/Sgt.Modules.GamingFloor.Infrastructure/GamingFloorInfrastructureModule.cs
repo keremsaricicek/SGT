@@ -52,6 +52,10 @@ public static class GamingFloorInfrastructureModule
         services.AddScoped<IFloorInbox, FloorInbox>();
         services.AddScoped<MeterReadingRecorder>();
 
+        services.AddScoped<Sgt.Modules.GamingFloor.Contracts.ITableDirectoryQuery, TableDirectoryQuery>();
+        services.AddScoped<ICommandHandler<UpdateTableCommand>, UpdateTableHandler>();
+        services.AddScoped<ICommandHandler<SetTableActiveCommand>, SetTableActiveHandler>();
+        services.AddScoped<IQueryHandler<GetTableWinQuery, IReadOnlyList<TableWinView>>, GetTableWinHandler>();
         services.AddScoped<ICommandHandler<DefineTableCommand, Guid>, DefineTableHandler>();
         services.AddScoped<OpenTableSessionHandler>();
         services.AddScoped<CloseTableSessionHandler>();

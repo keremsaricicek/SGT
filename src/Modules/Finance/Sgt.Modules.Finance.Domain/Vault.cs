@@ -2,8 +2,8 @@ using Sgt.BuildingBlocks;
 
 namespace Sgt.Modules.Finance.Domain;
 
-/// <summary>Ana kasa defter satırı. Hesap Vault, Drawer veya External; işaretli tutar. ShiftId yalnız Drawer satırında doludur.</summary>
-public sealed record VaultLedgerEntry(LedgerAccount Account, Guid? ShiftId, Instrument Instrument, string Currency, decimal Amount);
+/// <summary>Ana kasa defter satırı. Hesap Vault, Drawer veya External; işaretli tutar. ShiftId yalnız Drawer satırında, TableCode yalnız Table/Drop satırında doludur.</summary>
+public sealed record VaultLedgerEntry(LedgerAccount Account, Guid? ShiftId, Instrument Instrument, string Currency, decimal Amount, string? TableCode = null);
 
 /// <summary>
 /// Ana kasa (Spec 015): tesis başına tek. Stok araç/birim bazındadır ve negatif olamaz.

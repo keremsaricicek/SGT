@@ -241,8 +241,13 @@ internal static class VaultMapping
             r.DecidedBy is { } who && r.DecisionTerminal is { } terminal && r.DecisionReasonCode is { } reason && r.DecisionCorrelationId is { } correlation
                 ? new AuditContext(new UserId(who), terminal, ReasonCode.Of(reason), correlation)
                 : null,
-            r.Entries.Select(e => new VaultLedgerEntry(Enum.Parse<LedgerAccount>(e.Account), e.ShiftId, Enum.Parse<Instrument>(e.Instrument), e.Currency, e.Amount)),
-            r.CountResults.Select(c => new VaultCountResult(Enum.Parse<Instrument>(c.Instrument), c.Currency, c.Expected, c.Counted)));
+            r.Entries.Select(e => new VaultLedgerEntry(Enum.Parse<LedgerAccount>(e.Account), e.ShiftId, Enum.Parse<Instrument>(e.Instrument), e.Currency, e.Amount, e.TableCode)),
+            r.CountResults.Select(c => new VaultCountResult(Enum.Parse<Instrument>(c.Instrument), c.Currency, c.Expected, c.Counted)),
+            r.TableCode is null
+                ? null
+                : new TableDetails(
+                    r.TableCode, r.DropSessionId, r.ReversesId, r.VarianceFlagged,
+                    r.Lines.Where(l => l.Expected is not null).Select(l => new DrawerAmount(Enum.Parse<Instrument>(l.Instrument), l.Currency, l.Expected!.Value)).ToList()));
 
     /// <summary>Başlığı yazar; satırlar yalnız ilk yazımda, defter ve sayım sonuçları onayda bir kez eklenir (append-only).</summary>
     public static void CopyTo(VaultOperation op, VaultOperationRow row)
@@ -251,6 +256,10 @@ internal static class VaultMapping
         row.TenantId = op.TenantId.Value;
         row.Kind = op.Kind.ToString();
         row.ShiftId = op.ShiftId;
+        row.TableCode = op.Table?.TableCode;
+        row.DropSessionId = op.Table?.DropSessionId;
+        row.ReversesId = op.Table?.ReversesId;
+        row.VarianceFlagged = op.Table?.VarianceFlagged ?? false;
         row.Note = op.Note;
         row.RequestedAt = op.RequestedAt;
         row.RequestedBy = op.RequestAudit.Actor.Value;
@@ -270,6 +279,7 @@ internal static class VaultMapping
             row.Lines.AddRange(op.Lines.Select(l => new VaultOperationLineRow
             {
                 TenantId = op.TenantId.Value, OperationId = op.Id, Instrument = l.Instrument.ToString(), Currency = l.Currency, Amount = l.Amount,
+                Expected = op.Table?.Expected.Where(e => e.Instrument == l.Instrument && e.Currency == l.Currency).Select(e => (decimal?)e.Amount).SingleOrDefault(),
             }));
         }
 
@@ -278,7 +288,7 @@ internal static class VaultMapping
             row.Entries.AddRange(op.Entries.Select(e => new VaultLedgerEntryRow
             {
                 Id = Guid.NewGuid(), TenantId = op.TenantId.Value, OperationId = op.Id, Account = e.Account.ToString(), ShiftId = e.ShiftId,
-                Instrument = e.Instrument.ToString(), Currency = e.Currency, Amount = e.Amount,
+                Instrument = e.Instrument.ToString(), Currency = e.Currency, Amount = e.Amount, TableCode = e.TableCode,
             }));
         }
 
@@ -293,7 +303,8 @@ internal static class VaultMapping
 
     public static VaultOperationChangedV1 ToEvent(VaultOperation op, VaultChange change) => new(
         change.Id, change.Audit.CorrelationId, change.OccurredAt, op.TenantId, change.Audit, op.Id, op.Kind.ToString(), change.Kind.ToString(),
-        op.ShiftId, op.SecondApprovalRequired, op.Lines.Select(l => new VaultLineDto(l.Instrument.ToString(), l.Currency, l.Amount)).ToList());
+        op.ShiftId, op.SecondApprovalRequired, op.Lines.Select(l => new VaultLineDto(l.Instrument.ToString(), l.Currency, l.Amount)).ToList(),
+        op.Table?.TableCode, op.Table?.DropSessionId, op.Table?.VarianceFlagged ?? false);
 }
 
 internal sealed class VaultQuery(FinanceDbContext db) : IVaultQuery
@@ -551,6 +562,11 @@ internal sealed class FinanceUnitOfWork(FinanceDbContext db, TrackedShifts track
         catch (DbUpdateConcurrencyException e)
         {
             throw new ConcurrencyConflictException("Vardiya aynı anda başka bir işlemle değişti; tekrar deneyin.", e);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "SG002" })
+        {
+            // Masa defter stoğu (credit): eşzamanlı işlem stoğu tükettiyse, yeniden okunup tekrar denenir.
+            throw new ConcurrencyConflictException("Masa defter stoğu aynı anda değişti; tekrar deneyin.", e);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "SG001" })
         {

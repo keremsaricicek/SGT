@@ -619,6 +619,97 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.DropSessionRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date")
+                        .HasColumnName("business_date");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by");
+
+                    b.Property<Guid?>("ClosedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_correlation_id");
+
+                    b.Property<string>("ClosedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("closed_reason_code");
+
+                    b.Property<string>("ClosedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("closed_terminal");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("OpenedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opened_by");
+
+                    b.Property<Guid>("OpenedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opened_correlation_id");
+
+                    b.Property<string>("OpenedReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("opened_reason_code");
+
+                    b.Property<string>("OpenedTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("opened_terminal");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_drop_count_sessions");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_drop_count_sessions_tenant_id")
+                        .HasFilter("status = 'Open'");
+
+                    b.HasIndex("TenantId", "OpenedAt", "Id")
+                        .HasDatabaseName("ix_drop_count_sessions_tenant_id_opened_at_id");
+
+                    b.ToTable("drop_count_sessions", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_drop_count_sessions_closed", "(status = 'Closed') = (closed_at IS NOT NULL AND closed_by IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_drop_count_sessions_status", "status IN ('Open','Closed')");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.FacilitySettingProposalRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -2049,6 +2140,11 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("shift_id");
 
+                    b.Property<string>("TableCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("table_code");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -2069,9 +2165,15 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
 
                     NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "Instrument", "Currency"), new[] { "Amount" });
 
+                    b.HasIndex("TenantId", "TableCode", "Instrument", "Currency")
+                        .HasDatabaseName("ix_vault_ledger_entries_tenant_id_table_code_instrument_curren")
+                        .HasFilter("account = 'Table'");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "TableCode", "Instrument", "Currency"), new[] { "Amount" });
+
                     b.ToTable("vault_ledger_entries", "finance", t =>
                         {
-                            t.HasCheckConstraint("ck_vault_ledger_entries_account", "account IN ('Vault','Drawer','External')");
+                            t.HasCheckConstraint("ck_vault_ledger_entries_account", "account IN ('Vault','Drawer','External','Table','Drop')");
 
                             t.HasCheckConstraint("ck_vault_ledger_entries_amount", "amount <> 0");
 
@@ -2080,6 +2182,8 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_vault_ledger_entries_instrument", "instrument IN ('Cash','Chips','Plaque')");
 
                             t.HasCheckConstraint("ck_vault_ledger_entries_shift", "(account = 'Drawer') = (shift_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_vault_ledger_entries_table", "(account IN ('Table','Drop')) = (table_code IS NOT NULL)");
                         });
                 });
 
@@ -2107,12 +2211,17 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<decimal?>("Expected")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expected");
+
                     b.HasKey("TenantId", "OperationId", "Instrument", "Currency")
                         .HasName("pk_vault_operation_lines");
 
                     b.ToTable("vault_operation_lines", "finance", t =>
                         {
-                            t.HasCheckConstraint("ck_vault_operation_lines_amount", "amount > 0");
+                            t.HasCheckConstraint("ck_vault_operation_lines_amount", "amount > 0 AND (expected IS NULL OR expected >= 0)");
 
                             t.HasCheckConstraint("ck_vault_operation_lines_currency", "currency IN ('TRY','EUR','GBP','USD')");
 
@@ -2156,6 +2265,10 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("decision_terminal");
 
+                    b.Property<Guid?>("DropSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("drop_session_id");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2182,6 +2295,10 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("requested_by");
 
+                    b.Property<Guid?>("ReversesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reverses_id");
+
                     b.Property<bool>("SecondApprovalRequired")
                         .HasColumnType("boolean")
                         .HasColumnName("second_approval_required");
@@ -2196,11 +2313,20 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("status");
 
+                    b.Property<string>("TableCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("table_code");
+
                     b.Property<string>("Terminal")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("terminal");
+
+                    b.Property<bool>("VarianceFlagged")
+                        .HasColumnType("boolean")
+                        .HasColumnName("variance_flagged");
 
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
@@ -2211,9 +2337,22 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_vault_operations");
 
+                    b.HasIndex("TenantId", "ReversesId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_vault_operations_tenant_id_reverses_id")
+                        .HasFilter("reverses_id IS NOT NULL AND status <> 'Rejected'");
+
                     b.HasIndex("TenantId", "ShiftId")
                         .HasDatabaseName("ix_vault_operations_tenant_id_shift_id")
                         .HasFilter("shift_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "DropSessionId", "RequestedAt")
+                        .HasDatabaseName("ix_vault_operations_tenant_id_drop_session_id_requested_at")
+                        .HasFilter("drop_session_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Kind", "RequestedAt")
+                        .HasDatabaseName("ix_vault_operations_tenant_id_kind_requested_at")
+                        .HasFilter("table_code IS NOT NULL");
 
                     b.HasIndex("TenantId", "RequestedAt", "Id")
                         .HasDatabaseName("ix_vault_operations_tenant_id_requested_at_id");
@@ -2225,13 +2364,17 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_vault_operations_four_eyes", "NOT second_approval_required OR decided_by IS NULL OR decided_by <> requested_by");
 
-                            t.HasCheckConstraint("ck_vault_operations_kind", "kind IN ('ExternalIn','ExternalOut','DrawerIssue','DrawerReturn','Count')");
+                            t.HasCheckConstraint("ck_vault_operations_kind", "kind IN ('ExternalIn','ExternalOut','DrawerIssue','DrawerReturn','Count','TableFill','TableCredit','TableDrop','TableDropCorrection')");
 
                             t.HasCheckConstraint("ck_vault_operations_pending", "(status = 'Pending') = (decided_by IS NULL)");
 
                             t.HasCheckConstraint("ck_vault_operations_shift", "(kind IN ('DrawerIssue','DrawerReturn')) = (shift_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_vault_operations_status", "status IN ('Pending','Approved','Rejected')");
+
+                            t.HasCheckConstraint("ck_vault_operations_table", "(kind IN ('TableFill','TableCredit','TableDrop','TableDropCorrection')) = (table_code IS NOT NULL) AND (kind IN ('TableDrop','TableDropCorrection')) = (drop_session_id IS NOT NULL) AND (kind = 'TableDropCorrection') = (reverses_id IS NOT NULL) AND (variance_flagged = false OR kind = 'TableDrop')");
+
+                            t.HasCheckConstraint("ck_vault_operations_table_four_eyes", "kind NOT IN ('TableFill','TableCredit','TableDrop','TableDropCorrection') OR second_approval_required");
                         });
                 });
 

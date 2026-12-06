@@ -133,7 +133,9 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
         {
             e.ToTable("vault_operations", t =>
             {
-                t.HasCheckConstraint("ck_vault_operations_kind", "kind IN ('ExternalIn','ExternalOut','DrawerIssue','DrawerReturn','Count')");
+                t.HasCheckConstraint("ck_vault_operations_kind", "kind IN ('ExternalIn','ExternalOut','DrawerIssue','DrawerReturn','Count','TableFill','TableCredit','TableDrop','TableDropCorrection')");
+                t.HasCheckConstraint("ck_vault_operations_table", "(kind IN ('TableFill','TableCredit','TableDrop','TableDropCorrection')) = (table_code IS NOT NULL) AND (kind IN ('TableDrop','TableDropCorrection')) = (drop_session_id IS NOT NULL) AND (kind = 'TableDropCorrection') = (reverses_id IS NOT NULL) AND (variance_flagged = false OR kind = 'TableDrop')");
+                t.HasCheckConstraint("ck_vault_operations_table_four_eyes", "kind NOT IN ('TableFill','TableCredit','TableDrop','TableDropCorrection') OR second_approval_required");
                 t.HasCheckConstraint("ck_vault_operations_status", "status IN ('Pending','Approved','Rejected')");
                 t.HasCheckConstraint("ck_vault_operations_shift", "(kind IN ('DrawerIssue','DrawerReturn')) = (shift_id IS NOT NULL)");
                 t.HasCheckConstraint("ck_vault_operations_pending", "(status = 'Pending') = (decided_by IS NULL)");
@@ -152,6 +154,10 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
             e.HasIndex(o => new { o.TenantId, o.RequestedAt, o.Id });
             e.HasIndex(o => new { o.TenantId, o.Status, o.RequestedAt });
             e.HasIndex(o => new { o.TenantId, o.ShiftId }).HasFilter("shift_id IS NOT NULL");
+            e.Property(o => o.TableCode).HasMaxLength(20);
+            e.HasIndex(o => new { o.TenantId, o.ReversesId }).IsUnique().HasFilter("reverses_id IS NOT NULL AND status <> 'Rejected'"); // bir sayım tek seferlik düzeltilir
+            e.HasIndex(o => new { o.TenantId, o.DropSessionId, o.RequestedAt }).HasFilter("drop_session_id IS NOT NULL"); // oturum girişleri
+            e.HasIndex(o => new { o.TenantId, o.Kind, o.RequestedAt }).HasFilter("table_code IS NOT NULL"); // masa işlemi listeleri
             e.HasMany(o => o.Lines).WithOne().HasForeignKey(l => new { l.TenantId, l.OperationId });
             e.HasMany(o => o.Entries).WithOne().HasForeignKey(l => new { l.TenantId, l.OperationId });
             e.HasMany(o => o.CountResults).WithOne().HasForeignKey(l => new { l.TenantId, l.OperationId });
@@ -161,7 +167,7 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
         {
             e.ToTable("vault_operation_lines", t =>
             {
-                t.HasCheckConstraint("ck_vault_operation_lines_amount", "amount > 0");
+                t.HasCheckConstraint("ck_vault_operation_lines_amount", "amount > 0 AND (expected IS NULL OR expected >= 0)");
                 t.HasCheckConstraint("ck_vault_operation_lines_instrument", $"instrument IN {Instruments}");
                 t.HasCheckConstraint("ck_vault_operation_lines_currency", $"currency IN {Currencies}");
             });
@@ -169,13 +175,15 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
             e.Property(l => l.Instrument).HasMaxLength(10);
             e.Property(l => l.Currency).HasColumnType("character(3)");
             e.Property(l => l.Amount).HasPrecision(18, 2);
+            e.Property(l => l.Expected).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<VaultLedgerEntryRow>(e =>
         {
             e.ToTable("vault_ledger_entries", t =>
             {
-                t.HasCheckConstraint("ck_vault_ledger_entries_account", "account IN ('Vault','Drawer','External')");
+                t.HasCheckConstraint("ck_vault_ledger_entries_account", "account IN ('Vault','Drawer','External','Table','Drop')");
+                t.HasCheckConstraint("ck_vault_ledger_entries_table", "(account IN ('Table','Drop')) = (table_code IS NOT NULL)");
                 t.HasCheckConstraint("ck_vault_ledger_entries_amount", "amount <> 0");
                 t.HasCheckConstraint("ck_vault_ledger_entries_instrument", $"instrument IN {Instruments}");
                 t.HasCheckConstraint("ck_vault_ledger_entries_currency", $"currency IN {Currencies}");
@@ -187,9 +195,30 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
             e.Property(l => l.Instrument).HasMaxLength(10);
             e.Property(l => l.Currency).HasColumnType("character(3)");
             e.Property(l => l.Amount).HasPrecision(18, 2);
+            e.Property(l => l.TableCode).HasMaxLength(20);
             e.HasIndex(l => new { l.TenantId, l.ShiftId }).HasFilter("shift_id IS NOT NULL");
+            e.HasIndex(l => new { l.TenantId, l.TableCode, l.Instrument, l.Currency }).HasFilter("account = 'Table'").IncludeProperties(l => l.Amount); // masa defter stoğu
             e.HasIndex(l => new { l.TenantId, l.OperationId });
             e.HasIndex(l => new { l.TenantId, l.Instrument, l.Currency }).HasFilter("account = 'Vault'").IncludeProperties(l => l.Amount); // bakiye = defter tutarlılık kontrolü (Spec 019)
+        });
+
+        modelBuilder.Entity<DropSessionRow>(e =>
+        {
+            e.ToTable("drop_count_sessions", t =>
+            {
+                t.HasCheckConstraint("ck_drop_count_sessions_status", "status IN ('Open','Closed')");
+                t.HasCheckConstraint("ck_drop_count_sessions_closed", "(status = 'Closed') = (closed_at IS NOT NULL AND closed_by IS NOT NULL)");
+            });
+            e.HasKey(r => new { r.TenantId, r.Id });
+            e.Property(r => r.Id).ValueGeneratedNever();
+            e.Property(r => r.Status).HasMaxLength(10);
+            e.Property(r => r.OpenedTerminal).HasMaxLength(100);
+            e.Property(r => r.OpenedReasonCode).HasMaxLength(50);
+            e.Property(r => r.ClosedTerminal).HasMaxLength(100);
+            e.Property(r => r.ClosedReasonCode).HasMaxLength(50);
+            e.Property(r => r.Version).IsRowVersion();
+            e.HasIndex(r => new { r.TenantId, r.OpenedAt, r.Id });
+            e.HasIndex(r => r.TenantId).IsUnique().HasFilter("status = 'Open'"); // aynı anda tek açık oturum
         });
 
         modelBuilder.Entity<VaultCountResultRow>(e =>
@@ -388,6 +417,15 @@ internal sealed class VaultOperationRow
 
     public uint Version { get; set; }
 
+    /// <summary>Masa işlemlerinde (fill, credit, drop, düzeltme) masa kodu; diğerlerinde null.</summary>
+    public string? TableCode { get; set; }
+
+    public Guid? DropSessionId { get; set; }
+
+    public Guid? ReversesId { get; set; }
+
+    public bool VarianceFlagged { get; set; }
+
     public List<VaultOperationLineRow> Lines { get; set; } = [];
 
     public List<VaultLedgerEntryRow> Entries { get; set; } = [];
@@ -406,6 +444,9 @@ internal sealed class VaultOperationLineRow
     public string Currency { get; set; } = string.Empty;
 
     public decimal Amount { get; set; }
+
+    /// <summary>Yalnız drop sayımında: pit'in bildirdiği beklenen nakit.</summary>
+    public decimal? Expected { get; set; }
 }
 
 internal sealed class VaultLedgerEntryRow
@@ -425,6 +466,41 @@ internal sealed class VaultLedgerEntryRow
     public string Currency { get; set; } = string.Empty;
 
     public decimal Amount { get; set; }
+
+    public string? TableCode { get; set; }
+}
+
+internal sealed class DropSessionRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public DateOnly BusinessDate { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+
+    public DateTimeOffset OpenedAt { get; set; }
+
+    public Guid OpenedBy { get; set; }
+
+    public string OpenedTerminal { get; set; } = string.Empty;
+
+    public string OpenedReasonCode { get; set; } = string.Empty;
+
+    public Guid OpenedCorrelationId { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    public Guid? ClosedBy { get; set; }
+
+    public string? ClosedTerminal { get; set; }
+
+    public string? ClosedReasonCode { get; set; }
+
+    public Guid? ClosedCorrelationId { get; set; }
+
+    public uint Version { get; set; }
 }
 
 internal sealed class VaultCountResultRow

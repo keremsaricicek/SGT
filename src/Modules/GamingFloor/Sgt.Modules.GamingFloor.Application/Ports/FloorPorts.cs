@@ -13,7 +13,12 @@ public interface ITableRepository
     Task<IReadOnlyList<GamingTable>> List(TenantId tenantId, CancellationToken ct);
 
     void Add(GamingTable table);
+
+    /// <summary>[from, to) aralığında kapanmış masa oturumları (kapanış zamanı artan); filtre SQL'de, <paramref name="take"/> kadar.</summary>
+    Task<IReadOnlyList<ClosedTableSession>> ClosedSessions(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, int take, CancellationToken ct);
 }
+
+public sealed record ClosedTableSession(string TableCode, string Currency, TableSession Session);
 
 public interface IRatingRepository
 {

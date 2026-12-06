@@ -22,6 +22,10 @@ internal static class FloorFakes
             Task.FromResult<IReadOnlyList<GamingTable>>(Items.Where(t => t.TenantId == tenantId).ToList());
 
         public void Add(GamingTable table) => Items.Add(table);
+
+        public Task<IReadOnlyList<ClosedTableSession>> ClosedSessions(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, int take, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ClosedTableSession>>(Items.Where(t => t.TenantId == tenantId)
+                .SelectMany(t => t.Sessions.Where(s => s.ClosedAt >= from && s.ClosedAt < to).Select(s => new ClosedTableSession(t.Code, t.Currency, s))).Take(take).ToList());
     }
 
     public sealed class Ratings : IRatingRepository

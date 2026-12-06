@@ -124,6 +124,7 @@ public static class FinanceEndpoints
         app.MapFbCashEndpoints();
         app.MapStaffPayoutEndpoints();
         app.MapHotelCashEndpoints();
+        app.MapTableOpsEndpoints();
         app.MapSettingsEndpoints();
         return app;
     }

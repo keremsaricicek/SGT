@@ -47,6 +47,7 @@ public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : D
             e.Property(s => s.Id).ValueGeneratedNever();
             e.HasIndex(s => s.TableId).IsUnique().HasFilter("closed_at IS NULL");
             e.Property(s => s.OpeningStock).HasPrecision(18, 2);
+            e.Property(s => s.ClosingStock).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<RatingRow>(e =>
@@ -174,6 +175,8 @@ internal sealed class TableRow
 
     public int HandsPerHour { get; set; }
 
+    public bool IsActive { get; set; } = true;
+
     public uint Version { get; set; }
 
     public List<TableSessionRow> Sessions { get; set; } = [];
@@ -194,6 +197,8 @@ internal sealed class TableSessionRow
     public Guid? ClosedBy { get; set; }
 
     public decimal OpeningStock { get; set; }
+
+    public decimal? ClosingStock { get; set; }
 }
 
 internal sealed class RatingRow

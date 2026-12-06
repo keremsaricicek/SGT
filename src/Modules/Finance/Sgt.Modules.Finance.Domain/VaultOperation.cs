@@ -9,6 +9,18 @@ public enum VaultOperationKind
     DrawerIssue,
     DrawerReturn,
     Count,
+
+    /// <summary>Masaya chip/plak doldurma: ana kasadan masaya (Spec 055).</summary>
+    TableFill,
+
+    /// <summary>Masadan chip/plak iadesi: masadan ana kasaya (Spec 055).</summary>
+    TableCredit,
+
+    /// <summary>Masa drop kutusu sayımı: sayılan nakit ana kasaya girer (Spec 056).</summary>
+    TableDrop,
+
+    /// <summary>Onaylı drop sayımının dört gözlü, tek seferlik ters kaydı (Spec 056).</summary>
+    TableDropCorrection,
 }
 
 public enum VaultChangeKind
@@ -31,7 +43,7 @@ public sealed record VaultCountResult(Instrument Instrument, string Currency, de
 /// Ana kasa işlemi (Spec 015/016): istek + ikinci kişinin kararı. Onayda defter satırları ana kasaya ve
 /// (devirde) çekmeceye birlikte yazılır. Kimliği istemcinin verdiği idempotency anahtarıdır.
 /// </summary>
-public sealed class VaultOperation
+public sealed partial class VaultOperation
 {
     private readonly List<DrawerAmount> _lines;
     private readonly List<VaultLedgerEntry> _entries = [];
@@ -82,6 +94,11 @@ public sealed class VaultOperation
     public IReadOnlyList<VaultCountResult> CountResults => _countResults;
 
     public IReadOnlyList<VaultChange> PendingChanges => _pending;
+
+    /// <summary>Masa işleminde (fill, credit, drop, drop düzeltmesi) masa ayrıntısı; diğer işlemlerde null.</summary>
+    public TableDetails? Table { get; private set; }
+
+    public bool IsTableOperation => Kind is VaultOperationKind.TableFill or VaultOperationKind.TableCredit or VaultOperationKind.TableDrop or VaultOperationKind.TableDropCorrection;
 
     public static Result<VaultOperation> Request(
         Guid id, Vault vault, CashierShift? shift, VaultOperationKind kind, IEnumerable<DrawerAmount> lines, string? note,
@@ -143,9 +160,12 @@ public sealed class VaultOperation
     public static VaultOperation Restore(
         Guid id, TenantId tenantId, VaultOperationKind kind, Guid? shiftId, IEnumerable<DrawerAmount> lines, string note, AuditContext requestAudit,
         DateTimeOffset requestedAt, bool secondApprovalRequired, FourEyesDecision decision, AuditContext? decisionAudit,
-        IEnumerable<VaultLedgerEntry> entries, IEnumerable<VaultCountResult> countResults)
+        IEnumerable<VaultLedgerEntry> entries, IEnumerable<VaultCountResult> countResults, TableDetails? table = null)
     {
-        var operation = new VaultOperation(id, tenantId, kind, shiftId, lines, note, requestAudit, requestedAt, secondApprovalRequired, decision, decisionAudit);
+        var operation = new VaultOperation(id, tenantId, kind, shiftId, lines, note, requestAudit, requestedAt, secondApprovalRequired, decision, decisionAudit)
+        {
+            Table = table,
+        };
         operation._entries.AddRange(entries);
         operation._countResults.AddRange(countResults);
         return operation;
@@ -161,7 +181,7 @@ public sealed class VaultOperation
     }
 
     /// <summary>Onay/red. Onayda kaynak saklayıcı, tavan ve vardiya yeniden okunur (dört göz onayda da denetler).</summary>
-    public Result Decide(Vault vault, CashierShift? shift, bool approve, VaultPolicy policy, AuditContext audit, DateTimeOffset at)
+    public Result Decide(Vault vault, CashierShift? shift, bool approve, VaultPolicy policy, AuditContext audit, DateTimeOffset at, TableContext? table = null)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(policy);
@@ -174,7 +194,7 @@ public sealed class VaultOperation
 
         if (approve)
         {
-            if (Kind != VaultOperationKind.Count && _lines.Any(policy.IsAboveCeiling))
+            if (CeilingApplies && _lines.Any(policy.IsAboveCeiling))
             {
                 return FinanceErrors.AmountAboveCeiling;
             }
@@ -190,7 +210,7 @@ public sealed class VaultOperation
                 return FinanceErrors.DrawerReturnNeedsOwner;
             }
 
-            var plan = Plan(vault, shift, Kind, _lines);
+            var plan = IsTableOperation ? PlanTable(vault, table) : Plan(vault, shift, Kind, _lines);
             if (plan.IsFailure)
             {
                 return plan.Error;

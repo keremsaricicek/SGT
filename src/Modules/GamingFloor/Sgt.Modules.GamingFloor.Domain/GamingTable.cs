@@ -3,7 +3,8 @@ using Sgt.BuildingBlocks;
 namespace Sgt.Modules.GamingFloor.Domain;
 
 /// <summary>Bir masa oturumu (açılış–kapanış).</summary>
-public sealed record TableSession(Guid Id, DateTimeOffset OpenedAt, UserId OpenedBy, DateTimeOffset? ClosedAt, UserId? ClosedBy, decimal OpeningStock = 0m)
+public sealed record TableSession(
+    Guid Id, DateTimeOffset OpenedAt, UserId OpenedBy, DateTimeOffset? ClosedAt, UserId? ClosedBy, decimal OpeningStock = 0m, decimal? ClosingStock = null)
 {
     public bool IsOpen => ClosedAt is null;
 }
@@ -15,8 +16,10 @@ public sealed class GamingTable
     private readonly List<FloorChange> _pending = [];
 
     private GamingTable(
-        Guid id, TenantId tenantId, string code, GameType gameType, string currency, decimal minBet, decimal maxBet, decimal houseEdgePercent, int handsPerHour)
+        Guid id, TenantId tenantId, string code, GameType gameType, string currency, decimal minBet, decimal maxBet, decimal houseEdgePercent, int handsPerHour,
+        bool isActive = true)
     {
+        IsActive = isActive;
         Id = id;
         TenantId = tenantId;
         Code = code;
@@ -34,18 +37,21 @@ public sealed class GamingTable
 
     public string Code { get; }
 
-    public GameType GameType { get; }
+    public GameType GameType { get; private set; }
 
     public string Currency { get; }
 
-    public decimal MinBet { get; }
+    public decimal MinBet { get; private set; }
 
-    public decimal MaxBet { get; }
+    public decimal MaxBet { get; private set; }
 
     /// <summary>Kasa avantajı yüzde olarak (ör. 2.5).</summary>
-    public decimal HouseEdgePercent { get; }
+    public decimal HouseEdgePercent { get; private set; }
 
-    public int HandsPerHour { get; }
+    public int HandsPerHour { get; private set; }
+
+    /// <summary>Pasif masa açılamaz ve rating başlatılamaz; kod ve para birimi sabittir (Finance defteri masa koduyla tutulur).</summary>
+    public bool IsActive { get; private set; }
 
     public IReadOnlyList<TableSession> Sessions => _sessions;
 
@@ -70,7 +76,20 @@ public sealed class GamingTable
             return FloorErrors.UnsupportedCurrency;
         }
 
-        if (minBet <= 0 || minBet > maxBet)
+        var values = ValidateValues(minBet, maxBet, houseEdgePercent, handsPerHour);
+        if (values.IsFailure)
+        {
+            return values.Error;
+        }
+
+        var table = new GamingTable(id, tenantId, normalizedCode, gameType, currency.Trim().ToUpperInvariant(), minBet, maxBet, houseEdgePercent, handsPerHour);
+        table.Record(FloorChangeKind.TableDefined, normalizedCode, audit, at);
+        return table;
+    }
+
+    private static Result ValidateValues(decimal minBet, decimal maxBet, decimal houseEdgePercent, int handsPerHour)
+    {
+        if (minBet <= 0 || minBet > maxBet || decimal.Round(minBet, 2) != minBet || decimal.Round(maxBet, 2) != maxBet)
         {
             return FloorErrors.InvalidLimits;
         }
@@ -80,21 +99,63 @@ public sealed class GamingTable
             return FloorErrors.InvalidHouseEdge;
         }
 
-        if (handsPerHour is < 1 or > 1000)
+        return handsPerHour is < 1 or > 1000 ? FloorErrors.InvalidHandsPerHour : Result.Success();
+    }
+
+    /// <summary>Tanım düzenleme (Spec 058): kod ve para birimi sabittir. Limit değişimi süren rating'leri etkilemez (yeni bahisler yeni limite göre doğrulanır).</summary>
+    public Result Update(GameType gameType, decimal minBet, decimal maxBet, decimal houseEdgePercent, int handsPerHour, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        var values = ValidateValues(minBet, maxBet, houseEdgePercent, handsPerHour);
+        if (values.IsFailure)
         {
-            return FloorErrors.InvalidHandsPerHour;
+            return values;
         }
 
-        var table = new GamingTable(id, tenantId, normalizedCode, gameType, currency.Trim().ToUpperInvariant(), minBet, maxBet, houseEdgePercent, handsPerHour);
-        table.Record(FloorChangeKind.TableDefined, normalizedCode, audit, at);
-        return table;
+        GameType = gameType;
+        MinBet = minBet;
+        MaxBet = maxBet;
+        HouseEdgePercent = houseEdgePercent;
+        HandsPerHour = handsPerHour;
+        Record(FloorChangeKind.TableUpdated, $"{Code} {gameType} {minBet}-{maxBet} {Currency}", audit, at);
+        return Result.Success();
+    }
+
+    /// <summary>Açık masa pasife alınamaz. Zaten pasifse etkisizdir (idempotent).</summary>
+    public Result Deactivate(AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (IsOpen)
+        {
+            return FloorErrors.TableOpenCannotDeactivate;
+        }
+
+        if (IsActive)
+        {
+            IsActive = false;
+            Record(FloorChangeKind.TableDeactivated, Code, audit, at);
+        }
+
+        return Result.Success();
+    }
+
+    public Result Activate(AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (!IsActive)
+        {
+            IsActive = true;
+            Record(FloorChangeKind.TableActivated, Code, audit, at);
+        }
+
+        return Result.Success();
     }
 
     public static GamingTable Restore(
         Guid id, TenantId tenantId, string code, GameType gameType, string currency, decimal minBet, decimal maxBet, decimal houseEdgePercent,
-        int handsPerHour, IEnumerable<TableSession> sessions)
+        int handsPerHour, IEnumerable<TableSession> sessions, bool isActive = true)
     {
-        var table = new GamingTable(id, tenantId, code, gameType, currency, minBet, maxBet, houseEdgePercent, handsPerHour);
+        var table = new GamingTable(id, tenantId, code, gameType, currency, minBet, maxBet, houseEdgePercent, handsPerHour, isActive);
         table._sessions.AddRange(sessions);
         return table;
     }
@@ -108,6 +169,11 @@ public sealed class GamingTable
             return FloorErrors.InvalidOpeningStock;
         }
 
+        if (!IsActive)
+        {
+            return FloorErrors.TableInactive;
+        }
+
         if (IsOpen)
         {
             return FloorErrors.TableAlreadyOpen;
@@ -119,9 +185,17 @@ public sealed class GamingTable
     }
 
     /// <summary>Masada süren rating varsa kapanmaz (KK2); bu sayı rating deposundan gelir.</summary>
-    public Result Close(int runningRatings, AuditContext audit, DateTimeOffset at)
+    /// <summary>
+    /// Kapanış envanteri (Spec 057): masadaki sayılmış chip/plak toplamı, masa para biriminde ≥ 0, 2 haneli; boşsa sayılmamış demektir ve masa win hesaplanmaz.
+    /// </summary>
+    public Result Close(int runningRatings, AuditContext audit, DateTimeOffset at, decimal? closingStock = null)
     {
         ArgumentNullException.ThrowIfNull(audit);
+        if (closingStock is { } stock && (stock < 0 || decimal.Round(stock, 2) != stock))
+        {
+            return FloorErrors.InvalidClosingStock;
+        }
+
         var open = _sessions.SingleOrDefault(s => s.IsOpen);
         if (open is null)
         {
@@ -133,8 +207,8 @@ public sealed class GamingTable
             return FloorErrors.RatingsStillRunning;
         }
 
-        _sessions[_sessions.IndexOf(open)] = open with { ClosedAt = at, ClosedBy = audit.Actor };
-        Record(FloorChangeKind.TableClosed, Code, audit, at);
+        _sessions[_sessions.IndexOf(open)] = open with { ClosedAt = at, ClosedBy = audit.Actor, ClosingStock = closingStock };
+        Record(FloorChangeKind.TableClosed, closingStock is { } c ? $"{Code} kapanış envanteri {c} {Currency}" : Code, audit, at);
         return Result.Success();
     }
 

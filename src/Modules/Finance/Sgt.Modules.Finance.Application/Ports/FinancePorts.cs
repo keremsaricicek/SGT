@@ -87,7 +87,12 @@ public sealed record VaultOperationView(
     Guid? DecidedBy,
     DateTimeOffset? DecidedAt,
     bool SecondApprovalRequired,
-    IReadOnlyList<VaultCountView> CountResults);
+    IReadOnlyList<VaultCountView> CountResults,
+    string? TableCode = null,
+    Guid? DropSessionId = null,
+    Guid? ReversesId = null,
+    bool VarianceFlagged = false,
+    IReadOnlyList<VaultLineView>? ExpectedLines = null);
 
 /// <summary>Vardiya, işlem, defter satırları ve olayları tek transaction'da yazar.</summary>
 public interface IFinanceUnitOfWork : IUnitOfWork

@@ -141,7 +141,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("assistant.chat", Product.Assistant, ["confirm", "delete"]),
         new("assistant.stay_requests", Product.Assistant, ["create", "approve"]),
         new("assistant.work_items", Product.Assistant, ["complete"]),
-        new("assistant.history", Product.Assistant, ["purge"]),
+        new("assistant.history", Product.Assistant, ["purge", "destroy"]),
 
         // Otel / S Vista (Spec 041-044; lisans anahtarı S Vista, S Plus gerekmez)
         new("hotel.room_types", Product.SVista, ["define"]),

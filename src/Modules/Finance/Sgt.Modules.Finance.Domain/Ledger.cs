@@ -35,6 +35,12 @@ public enum LedgerAccount
 
     /// <summary>Otel (S Vista) nakit tahsilatı/iadesinin karşı hesabı: folio'dan gelen nakdin çekmeceye girişi/çıkışı.</summary>
     HotelSales,
+
+    /// <summary>Masa chip/plak stoğu (Spec 055): fill ile girer, credit ile çıkar. Yalnız vault_ledger_entries'te, masa koduyla kullanılır.</summary>
+    Table,
+
+    /// <summary>Masa drop kutusu nakdi (Spec 056): sayımla ana kasaya geçer; masa kodu taşır. Toplamın eksisi o masanın sayılmış drop'udur.</summary>
+    Drop,
 }
 
 /// <summary>Bir araç ve para birimindeki tutar (açılış ve sayım için).</summary>

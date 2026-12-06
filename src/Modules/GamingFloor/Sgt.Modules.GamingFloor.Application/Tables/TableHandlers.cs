@@ -34,7 +34,7 @@ public sealed class DefineTableHandler(ITableRepository tables, IFloorUnitOfWork
 }
 
 /// <summary>OpeningStock yalnız açılışta kullanılır (Spec 028 KK1).</summary>
-public sealed record TableSessionCommand(TenantId TenantId, Guid TableId, AuditContext Audit, decimal OpeningStock = 0m);
+public sealed record TableSessionCommand(TenantId TenantId, Guid TableId, AuditContext Audit, decimal OpeningStock = 0m, decimal? ClosingStock = null);
 
 /// <summary>Masayı açar (Spec 007 KK2).</summary>
 public sealed class OpenTableSessionHandler(ITableRepository tables, IFloorUnitOfWork unitOfWork, IClock clock) : ICommandHandler<TableSessionCommand>
@@ -72,7 +72,7 @@ public sealed class CloseTableSessionHandler(ITableRepository tables, IRatingRep
             return FloorErrors.TableNotFound;
         }
 
-        var result = table.Close(await ratings.RunningAtTable(command.TenantId, table.Id, ct), command.Audit, clock.UtcNow);
+        var result = table.Close(await ratings.RunningAtTable(command.TenantId, table.Id, ct), command.Audit, clock.UtcNow, command.ClosingStock);
         if (result.IsFailure)
         {
             return result;
@@ -86,7 +86,7 @@ public sealed class CloseTableSessionHandler(ITableRepository tables, IRatingRep
 public sealed record ListTablesQuery(TenantId TenantId);
 
 public sealed record TableView(
-    Guid TableId, string Code, string GameType, string Currency, decimal MinBet, decimal MaxBet, decimal HouseEdgePercent, int HandsPerHour, bool IsOpen);
+    Guid TableId, string Code, string GameType, string Currency, decimal MinBet, decimal MaxBet, decimal HouseEdgePercent, int HandsPerHour, bool IsOpen, bool IsActive = true);
 
 public sealed class ListTablesHandler(ITableRepository tables) : IQueryHandler<ListTablesQuery, IReadOnlyList<TableView>>
 {
@@ -95,7 +95,7 @@ public sealed class ListTablesHandler(ITableRepository tables) : IQueryHandler<L
         ArgumentNullException.ThrowIfNull(query);
         return (await tables.List(query.TenantId, ct))
             .OrderBy(t => t.Code, StringComparer.Ordinal)
-            .Select(t => new TableView(t.Id, t.Code, t.GameType.ToString(), t.Currency, t.MinBet, t.MaxBet, t.HouseEdgePercent, t.HandsPerHour, t.IsOpen))
+            .Select(t => new TableView(t.Id, t.Code, t.GameType.ToString(), t.Currency, t.MinBet, t.MaxBet, t.HouseEdgePercent, t.HandsPerHour, t.IsOpen, t.IsActive))
             .ToList();
     }
 }

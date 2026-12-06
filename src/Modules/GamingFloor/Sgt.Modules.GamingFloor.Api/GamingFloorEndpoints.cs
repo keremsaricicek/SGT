@@ -21,6 +21,12 @@ public sealed record DefineTableRequest(
 
 public sealed record FloorReasonRequest(string ReasonCode);
 
+/// <summary>Düzenleme: kod ve para birimi değişmez (Spec 058).</summary>
+public sealed record UpdateTableRequest(GameType GameType, decimal MinBet, decimal MaxBet, decimal HouseEdgePercent, int HandsPerHour, string ReasonCode);
+
+/// <summary>ClosingStock: kapanışta sayılan chip/plak toplamı (masa para biriminde); boşsa masa win hesaplanmaz (Spec 057).</summary>
+public sealed record CloseTableRequest(string ReasonCode, decimal? ClosingStock = null);
+
 /// <summary>Seat 1-12 ve OpeningChips (masaya getirilen chip) isteğe bağlıdır.</summary>
 public sealed record StartRatingRequest(Guid TableId, Guid PlayerId, string ReasonCode, int? Seat = null, decimal? OpeningChips = null);
 
@@ -76,9 +82,33 @@ public static class GamingFloorEndpoints
             .RequirePermission("live.table_session:open")
             .ProducesNoContentCommand();
 
-        api.MapPost("/tables/{tableId:guid}/close", async (Guid tableId, FloorReasonRequest body, IRequestContext request, CloseTableSessionHandler handler, CancellationToken ct) =>
+        api.MapPut("/tables/{tableId:guid}", async (Guid tableId, UpdateTableRequest body, IRequestContext request, ICommandHandler<UpdateTableCommand> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new TableSessionCommand(request.TenantId, tableId, audit), ct)).ToHttp()))
+                (await handler.Handle(new UpdateTableCommand(request.TenantId, tableId, body.GameType, body.MinBet, body.MaxBet, body.HouseEdgePercent, body.HandsPerHour, audit), ct)).ToHttp()))
+            .RequirePermission("live.tables:edit")
+            .ProducesNoContentCommand();
+
+        api.MapPost("/tables/{tableId:guid}/deactivate", async (Guid tableId, FloorReasonRequest body, IRequestContext request, ICommandHandler<SetTableActiveCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new SetTableActiveCommand(request.TenantId, tableId, false, audit), ct)).ToHttp()))
+            .RequirePermission("live.tables:deactivate")
+            .ProducesNoContentCommand();
+
+        api.MapPost("/tables/{tableId:guid}/activate", async (Guid tableId, FloorReasonRequest body, IRequestContext request, ICommandHandler<SetTableActiveCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new SetTableActiveCommand(request.TenantId, tableId, true, audit), ct)).ToHttp()))
+            .RequirePermission("live.tables:deactivate")
+            .ProducesNoContentCommand();
+
+        api.MapGet("/table-win", async (DateTimeOffset from, DateTimeOffset to, IRequestContext request, IQueryHandler<GetTableWinQuery, IReadOnlyList<TableWinView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new GetTableWinQuery(request.TenantId, from, to), ct)))
+            .RequirePermission("live.table_session:view")
+            .Produces<IReadOnlyList<TableWinView>>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        api.MapPost("/tables/{tableId:guid}/close", async (Guid tableId, CloseTableRequest body, IRequestContext request, CloseTableSessionHandler handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new TableSessionCommand(request.TenantId, tableId, audit, 0m, body.ClosingStock), ct)).ToHttp()))
             .RequirePermission("live.table_session:close")
             .ProducesNoContentCommand();
 

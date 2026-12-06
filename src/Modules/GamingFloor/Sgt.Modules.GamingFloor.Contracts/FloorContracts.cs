@@ -86,3 +86,12 @@ public sealed record SlotMetersReportedV1(
     long GamesPlayed,
     bool IsReset,
     string? Note) : IIntegrationEvent;
+
+/// <summary>Finance'in fill/credit/drop için masa kodundan okuduğu masa durumu (Spec 055). Kişisel veri yoktur.</summary>
+public sealed record TableInfoDto(string Code, string Currency, bool IsActive, bool IsOpen);
+
+public interface ITableDirectoryQuery
+{
+    /// <summary>Kod normalleştirilmiş aranır; yoksa null.</summary>
+    Task<TableInfoDto?> Find(TenantId tenantId, string tableCode, CancellationToken ct);
+}

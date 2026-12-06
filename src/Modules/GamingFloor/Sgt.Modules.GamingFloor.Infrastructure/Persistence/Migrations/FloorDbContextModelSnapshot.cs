@@ -620,6 +620,10 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("house_edge_percent");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
                     b.Property<decimal>("MaxBet")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -663,6 +667,11 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ClosedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("closed_by");
+
+                    b.Property<decimal?>("ClosingStock")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("closing_stock");
 
                     b.Property<DateTimeOffset>("OpenedAt")
                         .HasColumnType("timestamp with time zone")

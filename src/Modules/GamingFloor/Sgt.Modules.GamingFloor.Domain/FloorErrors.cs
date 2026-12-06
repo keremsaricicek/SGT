@@ -13,6 +13,9 @@ public static class FloorErrors
     public static readonly Error TableNotFound = new("Floor.TableNotFound", "Masa bulunamadı.", ErrorKind.NotFound);
     public static readonly Error TableAlreadyOpen = new("Floor.TableAlreadyOpen", "Masa zaten açık.", ErrorKind.Conflict);
     public static readonly Error TableNotOpen = new("Floor.TableNotOpen", "Masa açık değil.", ErrorKind.Conflict);
+    public static readonly Error TableInactive = new("Floor.TableInactive", "Masa pasif; önce etkinleştirin.", ErrorKind.Conflict);
+    public static readonly Error TableOpenCannotDeactivate = new("Floor.TableOpenCannotDeactivate", "Açık masa pasife alınamaz; önce kapatın.", ErrorKind.Conflict);
+    public static readonly Error InvalidClosingStock = new("Floor.InvalidClosingStock", "Kapanış envanteri negatif olamaz ve en çok 2 ondalıklı olmalıdır.");
     public static readonly Error RatingsStillRunning = new("Floor.RatingsStillRunning", "Masada süren rating var; önce bitirin.", ErrorKind.Conflict);
     public static readonly Error PlayerNotFound = new("Floor.PlayerNotFound", "Oyuncu bulunamadı.", ErrorKind.NotFound);
     public static readonly Error PlayerRestricted = new("Floor.PlayerRestricted", "Oyuncu kısıtlı.", ErrorKind.Forbidden);
