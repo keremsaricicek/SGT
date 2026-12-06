@@ -28,6 +28,8 @@ public sealed record AddLineRequest(Guid LineId, Guid MenuItemId, int Quantity, 
 /// <summary>RequestId idempotency anahtarı. Note'a kişisel/sağlık verisi yazılmaz.</summary>
 public sealed record VoidLineRequest(Guid RequestId, Guid LineId, string Note, string ReasonCode);
 
+public sealed record PaymentCorrectionRequest(Guid RequestId, string Note, string ReasonCode);
+
 public sealed record VoidDecisionRequest(bool Approve, string ReasonCode);
 
 public sealed record AssignPlaceRequest(string Place, string ReasonCode);
@@ -118,6 +120,19 @@ public static class FoodBeverageEndpoints
         api.MapPost("/tabs/{tabId:guid}/voids/{requestId:guid}/decision", async (Guid tabId, Guid requestId, VoidDecisionRequest b, IRequestContext r, ICommandHandler<DecideLineVoidCommand> h, CancellationToken ct) =>
             await WithReason(b.ReasonCode, r, async a => (await h.Handle(new DecideLineVoidCommand(r.TenantId, tabId, requestId, b.Approve, a), ct)).ToHttp()))
             .RequirePermission("fb.tabs:void_approve").ProducesNoContentCommand();
+
+        api.MapPost("/tabs/{tabId:guid}/payments/{paymentId:guid}/corrections", async (Guid tabId, Guid paymentId, PaymentCorrectionRequest b, IRequestContext r, ICommandHandler<RequestPaymentCorrectionCommand, Guid> h, CancellationToken ct) =>
+            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new RequestPaymentCorrectionCommand(r.TenantId, tabId, paymentId, b.RequestId, b.Note, a), ct))
+                .ToHttp(id => Results.Created($"/api/v1/fb/tabs/{tabId}/payment-corrections/{id}", new CreatedId(id)))))
+            .RequirePermission("fb.tabs:correct_payment").ProducesCreatedCommand();
+
+        api.MapGet("/tabs/{tabId:guid}/payment-corrections", async (Guid tabId, IRequestContext r, IQueryHandler<ListPaymentCorrectionsQuery, IReadOnlyList<PaymentCorrectionView>> h, CancellationToken ct) =>
+            Results.Ok(await h.Handle(new ListPaymentCorrectionsQuery(r.TenantId, tabId), ct)))
+            .RequirePermission("fb.tabs:view").Produces<IReadOnlyList<PaymentCorrectionView>>(StatusCodes.Status200OK).ProducesQueryProblems();
+
+        api.MapPost("/tabs/{tabId:guid}/payment-corrections/{requestId:guid}/decision", async (Guid tabId, Guid requestId, VoidDecisionRequest b, IRequestContext r, ICommandHandler<DecidePaymentCorrectionCommand> h, CancellationToken ct) =>
+            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new DecidePaymentCorrectionCommand(r.TenantId, tabId, requestId, b.Approve, a), ct)).ToHttp()))
+            .RequirePermission("fb.tabs:approve_payment_correction").ProducesNoContentCommand();
 
         api.MapPost("/tabs/{tabId:guid}/place", async (Guid tabId, AssignPlaceRequest b, IRequestContext r, ICommandHandler<AssignTabPlaceCommand> h, CancellationToken ct) =>
             await WithReason(b.ReasonCode, r, async a => (await h.Handle(new AssignTabPlaceCommand(r.TenantId, tabId, b.Place, a), ct)).ToHttp()))

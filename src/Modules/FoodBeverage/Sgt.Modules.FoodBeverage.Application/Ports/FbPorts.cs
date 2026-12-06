@@ -45,6 +45,20 @@ public interface ITabRepository
     Task LockPlayerComp(TenantId tenantId, Guid playerId, CancellationToken ct);
 }
 
+public interface IPaymentCorrectionRepository
+{
+    Task<PaymentCorrection?> Get(TenantId tenantId, Guid id, CancellationToken ct);
+
+    /// <summary>Ödeme için bekleyen veya onaylanmış düzeltme var mı.</summary>
+    Task<bool> HasActiveFor(TenantId tenantId, Guid paymentId, CancellationToken ct);
+
+    void Add(PaymentCorrection correction);
+
+    void SaveDecision(PaymentCorrection correction);
+
+    Task<IReadOnlyList<PaymentCorrection>> ListForTab(TenantId tenantId, Guid tabId, CancellationToken ct);
+}
+
 public sealed record MovementPageRequest(Guid StockItemId, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);
 
 public interface IStockRepository

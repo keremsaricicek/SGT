@@ -8,6 +8,8 @@ public sealed class FbDbContext(DbContextOptions<FbDbContext> options) : DbConte
 {
     public const string Schema = "fb";
 
+    internal DbSet<PaymentCorrectionRow> PaymentCorrections => Set<PaymentCorrectionRow>();
+
     internal DbSet<OutletRow> Outlets => Set<OutletRow>();
 
     internal DbSet<MenuItemRow> MenuItems => Set<MenuItemRow>();
@@ -86,6 +88,24 @@ public sealed class FbDbContext(DbContextOptions<FbDbContext> options) : DbConte
             e.Property(v => v.RequestReasonCode).HasMaxLength(50);
             e.Property(v => v.DecisionTerminal).HasMaxLength(100);
             e.Property(v => v.DecisionReasonCode).HasMaxLength(50);
+        });
+
+        // Kapalı adisyon ödeme düzeltmesi (Spec 053): adisyon satırına dokunmaz (kapalı adisyon değişmez); ödeme başına tek bekleyen/onaylı düzeltme.
+        modelBuilder.Entity<PaymentCorrectionRow>(e =>
+        {
+            e.ToTable("payment_corrections");
+            e.HasKey(c => new { c.TenantId, c.Id });
+            e.HasIndex(c => new { c.TenantId, c.TabId });
+            e.HasIndex(c => new { c.TenantId, c.PaymentId }).IsUnique().HasFilter("status IN ('Pending','Approved')").HasDatabaseName("ux_payment_corrections_one_active");
+            e.Property(c => c.Method).HasMaxLength(12);
+            e.Property(c => c.Currency).HasColumnType("char(3)");
+            e.Property(c => c.Amount).HasPrecision(18, 2);
+            e.Property(c => c.Note).HasMaxLength(500);
+            e.Property(c => c.Status).HasMaxLength(10);
+            e.Property(c => c.RequestTerminal).HasMaxLength(100);
+            e.Property(c => c.RequestReasonCode).HasMaxLength(50);
+            e.Property(c => c.DecisionTerminal).HasMaxLength(100);
+            e.Property(c => c.DecisionReasonCode).HasMaxLength(50);
         });
 
         modelBuilder.Entity<TabPaymentRow>(e =>
@@ -236,6 +256,50 @@ internal sealed class TabLineRow
     public string ReasonCode { get; set; } = string.Empty;
 
     public Guid CorrelationId { get; set; }
+}
+
+internal sealed class PaymentCorrectionRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public Guid TabId { get; set; }
+
+    public Guid PaymentId { get; set; }
+
+    public string Method { get; set; } = string.Empty;
+
+    public string Currency { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public Guid? PlayerId { get; set; }
+
+    /// <summary>Serbest metin: kişisel/sağlık verisi yazılmaz.</summary>
+    public string Note { get; set; } = string.Empty;
+
+    public string Status { get; set; } = string.Empty;
+
+    public Guid RequestedBy { get; set; }
+
+    public DateTimeOffset RequestedAt { get; set; }
+
+    public Guid? DecidedBy { get; set; }
+
+    public DateTimeOffset? DecidedAt { get; set; }
+
+    public string RequestTerminal { get; set; } = string.Empty;
+
+    public string RequestReasonCode { get; set; } = string.Empty;
+
+    public Guid RequestCorrelationId { get; set; }
+
+    public string? DecisionTerminal { get; set; }
+
+    public string? DecisionReasonCode { get; set; }
+
+    public Guid? DecisionCorrelationId { get; set; }
 }
 
 internal sealed class VoidRequestRow

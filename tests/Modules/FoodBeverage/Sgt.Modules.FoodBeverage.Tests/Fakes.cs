@@ -126,3 +126,20 @@ internal sealed class FakeComps : IPlayerCompQuery
     public Task<IReadOnlyList<PlayerCompTotal>> EffectiveFoodComp(TenantId tenantId, Guid playerId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PlayerCompTotal>>(Granted.Where(g => g.Key.Player == playerId).Select(g => new PlayerCompTotal(g.Key.Currency, g.Value)).ToList());
 }
+
+internal sealed class FakeCorrections : IPaymentCorrectionRepository
+{
+    public Dictionary<Guid, PaymentCorrection> Items { get; } = [];
+
+    public Task<PaymentCorrection?> Get(TenantId tenantId, Guid id, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(id));
+
+    public Task<bool> HasActiveFor(TenantId tenantId, Guid paymentId, CancellationToken ct) =>
+        Task.FromResult(Items.Values.Any(c => c.PaymentId == paymentId && c.Decision.Status != DecisionStatus.Rejected));
+
+    public void Add(PaymentCorrection correction) => Items[correction.Id] = correction;
+
+    public void SaveDecision(PaymentCorrection correction) => Items[correction.Id] = correction;
+
+    public Task<IReadOnlyList<PaymentCorrection>> ListForTab(TenantId tenantId, Guid tabId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<PaymentCorrection>>(Items.Values.Where(c => c.TabId == tabId).ToList());
+}

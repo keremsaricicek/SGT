@@ -27,6 +27,11 @@ public static class FbErrors
     public static readonly Error VoidPending = new("FoodBeverage.VoidPending", "Bekleyen iptal isteği varken adisyon kapatılamaz.", ErrorKind.Conflict);
     public static readonly Error PaymentMismatch = new("FoodBeverage.PaymentMismatch", "Ödemelerin toplamı adisyon toplamına eşit olmalıdır.");
     public static readonly Error InvalidPayment = new("FoodBeverage.InvalidPayment", "Ödeme geçersiz: tutar > 0 (en çok 2 ondalık), comp için oyuncu, oda hesabı için referans gerekir.");
+    public static readonly Error TabNotClosed = new("FoodBeverage.TabNotClosed", "Düzeltme yalnız kapalı adisyonda yapılır; açık adisyonda kalem iptali kullanılır.", ErrorKind.Conflict);
+    public static readonly Error PaymentNotFound = new("FoodBeverage.PaymentNotFound", "Ödeme bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error PaymentNotCorrectable = new("FoodBeverage.PaymentNotCorrectable", "Bu ödeme türü burada düzeltilemez: nakit iadesi kasa/vardiya akışından, oda hesabı otel folio düzeltmesinden yapılır.", ErrorKind.Conflict);
+    public static readonly Error CorrectionExists = new("FoodBeverage.CorrectionExists", "Bu ödeme için bekleyen ya da onaylanmış bir düzeltme zaten var.", ErrorKind.Conflict);
+    public static readonly Error CorrectionNotFound = new("FoodBeverage.CorrectionNotFound", "Düzeltme talebi bulunamadı.", ErrorKind.NotFound);
     public static readonly Error PlayerNotFound = new("FoodBeverage.PlayerNotFound", "Oyuncu bulunamadı.", ErrorKind.NotFound);
     public static readonly Error PlayerRestricted = new("FoodBeverage.PlayerRestricted", "Kısıtlı oyuncu comp ile ödeme yapamaz.", ErrorKind.Forbidden);
     public static readonly Error CompInsufficient = new("FoodBeverage.CompInsufficient", "Oyuncunun yemek/içecek comp hakkı yetersiz.", ErrorKind.Conflict);

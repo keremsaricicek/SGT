@@ -99,7 +99,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         // F&B (Spec 031-033; lisans anahtarı S Plus)
         new("fb.outlets", Product.SPlus, ["define"]),
         new("fb.menu", Product.SPlus, ["define"]),
-        new("fb.tabs", Product.SPlus, ["open", "add_line", "assign", "close", "void_request", "void_approve"]),
+        new("fb.tabs", Product.SPlus, ["open", "add_line", "assign", "close", "void_request", "void_approve", "correct_payment", "approve_payment_correction"]),
         new("fb.stock", Product.SPlus, ["receive", "count", "waste"]),
         new("fb.recipes", Product.SPlus, ["define"]),
 

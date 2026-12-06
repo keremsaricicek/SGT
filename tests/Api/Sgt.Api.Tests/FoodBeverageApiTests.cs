@@ -86,6 +86,51 @@ public sealed class FoodBeverageApiTests(ApiFactory api) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task Closed_tab_comp_payment_is_corrected_by_four_eyes_reversal_releasing_comp_without_touching_the_tab()
+    {
+        var (waiter, manager, admin) = await Staff();
+        var (outlet, burger, _) = await Setup(admin);
+        var player = await Register();
+        await GiveFoodComp(player, 100m);
+        var tab = Guid.NewGuid();
+        var payment = Guid.NewGuid();
+        await waiter.PostAsJsonAsync("/api/v1/fb/tabs", new { tabId = tab, outletId = outlet, place = "Masa 5", currency = "TRY", reasonCode = "FB" });
+        await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/lines", new { lineId = Guid.NewGuid(), menuItemId = burger, quantity = 1, reasonCode = "FB" });
+        var close = await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/close", new { payments = new[] { new { paymentId = payment, method = "Comp", amount = 100m, playerId = player } }, reasonCode = "FB" });
+        Assert.Equal(HttpStatusCode.NoContent, close.StatusCode);
+
+        var request = Guid.NewGuid();
+        var open = await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/payments/{payment}/corrections", new { requestId = request, note = "Yanlış oyuncuya comp", reasonCode = "FB" });
+        var noPermission = await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/payment-corrections/{request}/decision", new { approve = true, reasonCode = "FB" });
+        var overspend = await Spend(waiter, outlet, burger, player);
+        var approved = await manager.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/payment-corrections/{request}/decision", new { approve = true, reasonCode = "FB" });
+        var again = await manager.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/payment-corrections/{request}/decision", new { approve = true, reasonCode = "FB" });
+        var released = await Spend(waiter, outlet, burger, player);
+
+        Assert.Equal(HttpStatusCode.Created, open.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, noPermission.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, overspend.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, approved.StatusCode);
+        Assert.True(again.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.UnprocessableEntity or HttpStatusCode.BadRequest, again.StatusCode.ToString());
+        Assert.Equal(HttpStatusCode.NoContent, released.StatusCode);
+        Assert.Equal(1, await Count($"SELECT count(*) FROM fb.outbox_messages WHERE type LIKE '%FbPaymentCorrectedV1%' AND payload::text LIKE '%{tab}%'"));
+
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await AssertRejected(connection, $"UPDATE fb.payment_corrections SET note = 'x' WHERE id = '{request}'");
+        await AssertRejected(connection, $"DELETE FROM fb.payment_corrections WHERE id = '{request}'");
+        await AssertRejected(connection, $"UPDATE fb.tabs SET place = 'X' WHERE id = '{tab}'");
+    }
+
+    private static async Task<HttpResponseMessage> Spend(HttpClient waiter, Guid outlet, Guid burger, Guid player)
+    {
+        var tab = Guid.NewGuid();
+        await waiter.PostAsJsonAsync("/api/v1/fb/tabs", new { tabId = tab, outletId = outlet, place = "Masa 6", currency = "TRY", reasonCode = "FB" });
+        await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/lines", new { lineId = Guid.NewGuid(), menuItemId = burger, quantity = 1, reasonCode = "FB" });
+        return await waiter.PostAsJsonAsync($"/api/v1/fb/tabs/{tab}/close", new { payments = new[] { new { paymentId = Guid.NewGuid(), method = "Comp", amount = 100m, playerId = player } }, reasonCode = "FB" });
+    }
+
+    [Fact]
     public async Task Comp_payment_cannot_exceed_remaining_food_comp_even_in_parallel()
     {
         var (waiter, _, admin) = await Staff();
@@ -237,8 +282,8 @@ public sealed class FoodBeverageApiTests(ApiFactory api) : IClassFixture<ApiFact
         }
 
         var root = api.ClientFor(ApiFactory.SuperAdmin);
-        await TestRoles.GrantTo(root, waiter, "fb.tabs:open", "fb.tabs:add_line", "fb.tabs:assign", "fb.tabs:close", "fb.tabs:void_request", "fb.tabs:view", "fb.menu:view", "fb.stock:view");
-        await TestRoles.GrantTo(root, manager, "fb.tabs:void_approve");
+        await TestRoles.GrantTo(root, waiter, "fb.tabs:open", "fb.tabs:add_line", "fb.tabs:assign", "fb.tabs:close", "fb.tabs:void_request", "fb.tabs:correct_payment", "fb.tabs:view", "fb.menu:view", "fb.stock:view");
+        await TestRoles.GrantTo(root, manager, "fb.tabs:void_approve", "fb.tabs:approve_payment_correction");
         await TestRoles.GrantTo(root, admin, "fb.outlets:define", "fb.menu:define", "fb.stock:receive", "fb.recipes:define", "fb.stock:view");
         return (api.ClientFor(waiter), api.ClientFor(manager), api.ClientFor(admin));
     }

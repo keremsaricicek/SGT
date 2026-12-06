@@ -98,3 +98,24 @@ public sealed record FbRoomChargeRequestedV1(
 {
     public string Summary => $"F&B oda hesabı {TabId}: {Amount} {Currency}";
 }
+
+/// <summary>
+/// Kapalı adisyon ödemesi dört gözlü ters kayıtla düzeltildi (Spec 053 KK2). Orijinal ödemenin (PaymentId) tutarı/birimi/türüdür; muhasebe negatif gerçek yazar.
+/// Method: Comp (bu sürümde yalnız comp düzeltilebilir). CorrectionId talep kimliğidir (tek seferlik).
+/// </summary>
+public sealed record FbPaymentCorrectedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid TabId,
+    Guid PaymentId,
+    Guid CorrectionId,
+    string Method,
+    Guid? PlayerId,
+    string Currency,
+    decimal Amount) : IAuditableEvent
+{
+    public string Summary => $"F&B ödeme düzeltmesi {TabId}: {Method} {Amount} {Currency}";
+}

@@ -214,6 +214,20 @@ public sealed class TroncPostingConsumer(IAutoPoster poster, IAccountingInbox in
 }
 
 /// <summary>
+/// Kapalı F&amp;B adisyon ödemesinin onaylı ters kaydı (Spec 053 KK2): orijinal anahtarla AYNI tutarda negatif gerçek (taraflar çevrilir). Yeni anahtar tanımlamaz.
+/// Kaynak kimliği talep kimliğidir (tek seferlik). Bu sürümde yalnız comp düzeltilir; diğer türler (nakit, oda hesabı) kendi akışlarından ters kayıt alır.
+/// </summary>
+public sealed class FbPaymentCorrectedPostingConsumer(IAutoPoster poster, IAccountingInbox inbox, IAccountingUnitOfWork unitOfWork) : PostingConsumer<FbPaymentCorrectedV1>(poster, inbox, unitOfWork)
+{
+    public override IReadOnlyList<SourceKeyInfo> Keys { get; } = [];
+
+    protected override Guid SourceId(FbPaymentCorrectedV1 e) => e.CorrectionId;
+
+    protected override IReadOnlyList<SourceFact> Facts(FbPaymentCorrectedV1 e) =>
+        e.Method == "Comp" ? One("fb.comp_redeemed", e.Currency, -e.Amount, $"F&B comp ödemesi düzeltildi {e.TabId}") : None;
+}
+
+/// <summary>
 /// Otelin reddettiği F&amp;B oda hesabı kaydı (Spec 053 KK1): orijinal <c>fb.room_charge</c> alacağı AYNI birim/tutarla negatif gerçekle kapanır.
 /// Yeni anahtar tanımlamaz (Keys boş); eşleme <c>fb.room_charge</c>'tan gelir. Kaynak kimliği ödeme kimliğinden türetilir ki orijinal kayıtla çakışmasın;
 /// aynı ret iki kez gelse tek kayıt oluşur.

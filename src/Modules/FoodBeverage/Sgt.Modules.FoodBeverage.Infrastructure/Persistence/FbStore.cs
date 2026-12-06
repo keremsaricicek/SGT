@@ -21,6 +21,8 @@ internal sealed class TrackedFb
 
     public List<Recipe> Recipes { get; } = [];
 
+    public Dictionary<PaymentCorrection, PaymentCorrectionRow?> Corrections { get; } = [];
+
     public Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? Transaction { get; set; }
 }
 
@@ -137,7 +139,8 @@ internal sealed class TabRepository(FbDbContext db, TrackedFb tracked) : ITabRep
         return await db.Tabs.AsNoTracking()
             .Where(t => t.TenantId == tenantId.Value)
             .SelectMany(t => t.Payments)
-            .Where(p => p.Method == comp && p.PlayerId == playerId && (excludeTabId == null || p.TabId != excludeTabId))
+            .Where(p => p.Method == comp && p.PlayerId == playerId && (excludeTabId == null || p.TabId != excludeTabId)
+                && !db.PaymentCorrections.Any(c => c.TenantId == p.TenantId && c.PaymentId == p.Id && c.Status == "Approved")) // onaylı ters kayıt hakkı geri açar
             .GroupBy(p => p.Currency)
             .Select(g => new CompRedeemed(g.Key, g.Sum(p => p.Amount)))
             .ToListAsync(ct);
@@ -164,6 +167,47 @@ internal sealed class TabRepository(FbDbContext db, TrackedFb tracked) : ITabRep
                 ? new AuditContext(new UserId(who), terminal, ReasonCode.Of(reason), correlation)
                 : null)),
         r.Payments.Select(p => new TabPayment(p.Id, Enum.Parse<PaymentMethod>(p.Method), Money.Of(p.Amount, p.Currency), p.PlayerId, p.RoomReference)));
+}
+
+internal sealed class PaymentCorrectionRepository(FbDbContext db, TrackedFb tracked) : IPaymentCorrectionRepository
+{
+    public async Task<PaymentCorrection?> Get(TenantId tenantId, Guid id, CancellationToken ct)
+    {
+        if (tracked.Corrections.Keys.SingleOrDefault(c => c.TenantId == tenantId && c.Id == id) is { } known)
+        {
+            return known;
+        }
+
+        var row = await db.PaymentCorrections.SingleOrDefaultAsync(c => c.TenantId == tenantId.Value && c.Id == id, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var correction = ToDomain(row);
+        tracked.Corrections[correction] = row;
+        return correction;
+    }
+
+    public Task<bool> HasActiveFor(TenantId tenantId, Guid paymentId, CancellationToken ct) =>
+        db.PaymentCorrections.AsNoTracking().AnyAsync(c => c.TenantId == tenantId.Value && c.PaymentId == paymentId && (c.Status == "Pending" || c.Status == "Approved"), ct);
+
+    public void Add(PaymentCorrection correction) => tracked.Corrections[correction] = null;
+
+    public void SaveDecision(PaymentCorrection correction) => tracked.Corrections.TryAdd(correction, null); // Get ile okunan düzeltme zaten izlenir
+
+    public async Task<IReadOnlyList<PaymentCorrection>> ListForTab(TenantId tenantId, Guid tabId, CancellationToken ct) =>
+        (await db.PaymentCorrections.AsNoTracking().Where(c => c.TenantId == tenantId.Value && c.TabId == tabId).OrderBy(c => c.RequestedAt).ThenBy(c => c.Id).ToListAsync(ct))
+        .Select(ToDomain).ToList();
+
+    private static PaymentCorrection ToDomain(PaymentCorrectionRow r) => PaymentCorrection.Restore(
+        r.Id, new TenantId(r.TenantId), r.TabId,
+        new TabPayment(r.PaymentId, Enum.Parse<PaymentMethod>(r.Method), Money.Of(r.Amount, r.Currency), r.PlayerId, null), r.Note,
+        FourEyesDecision.Restore(new UserId(r.RequestedBy), Enum.Parse<DecisionStatus>(r.Status), r.DecidedBy is { } d ? new UserId(d) : null, r.DecidedAt),
+        r.RequestedAt, new AuditContext(new UserId(r.RequestedBy), r.RequestTerminal, ReasonCode.Of(r.RequestReasonCode), r.RequestCorrelationId),
+        r.DecidedBy is { } who && r.DecisionTerminal is { } terminal && r.DecisionReasonCode is { } reason && r.DecisionCorrelationId is { } correlation
+            ? new AuditContext(new UserId(who), terminal, ReasonCode.Of(reason), correlation)
+            : null);
 }
 
 internal sealed class StockRepository(FbDbContext db, TrackedFb tracked) : IStockRepository
@@ -259,6 +303,13 @@ internal sealed class FbUnitOfWork(FbDbContext db, TrackedFb tracked, Integratio
             SyncTab(tab, existing);
         }
 
+        foreach (var (correction, existing) in tracked.Corrections.ToList())
+        {
+            SyncCorrection(correction, existing);
+        }
+
+        tracked.Corrections.Clear();
+
         foreach (var (item, existing) in tracked.StockItems.ToList())
         {
             SyncStock(item, existing);
@@ -288,6 +339,41 @@ internal sealed class FbUnitOfWork(FbDbContext db, TrackedFb tracked, Integratio
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw new ConcurrencyConflictException("Aynı kayıt aynı anda oluşturuldu; tekrar deneyin.", e);
+        }
+    }
+
+    /// <summary>Düzeltme talebi/kararı: satır yazılır, denetim olayı yayımlanır; onayda ters kayıt olayı (muhasebe) eklenir. Adisyon satırı güncellenmez.</summary>
+    private void SyncCorrection(PaymentCorrection c, PaymentCorrectionRow? existing)
+    {
+        var row = existing ?? db.PaymentCorrections.Add(new PaymentCorrectionRow
+        {
+            TenantId = c.TenantId.Value, Id = c.Id, TabId = c.TabId, PaymentId = c.PaymentId, Method = c.Payment.Method.ToString(), Currency = c.Payment.Amount.Currency,
+            Amount = c.Payment.Amount.Amount, PlayerId = c.Payment.PlayerId, Note = c.Note, RequestedBy = c.Decision.RequestedBy.Value, RequestedAt = c.RequestedAt,
+            RequestTerminal = c.RequestAudit.Terminal, RequestReasonCode = c.RequestAudit.Reason.Value, RequestCorrelationId = c.RequestAudit.CorrelationId,
+        }).Entity;
+        var wasPending = existing is null || existing.Status == nameof(DecisionStatus.Pending) || existing.Status.Length == 0;
+        row.Status = c.Decision.Status.ToString();
+        row.DecidedBy = c.Decision.DecidedBy?.Value;
+        row.DecidedAt = c.Decision.DecidedAt;
+        (row.DecisionTerminal, row.DecisionReasonCode, row.DecisionCorrelationId) = (c.DecisionAudit?.Terminal, c.DecisionAudit?.Reason.Value, c.DecisionAudit?.CorrelationId);
+        if (existing is null)
+        {
+            Add(new FbTabChangedV1(Guid.NewGuid(), c.RequestAudit.CorrelationId, c.RequestedAt, c.TenantId, c.RequestAudit, c.TabId, "PaymentCorrectionRequested", $"{c.Id} ödeme {c.PaymentId}"));
+            return;
+        }
+
+        if (!wasPending || c.DecisionAudit is not { } audit || c.Decision.DecidedAt is not { } at)
+        {
+            return;
+        }
+
+        var approved = c.Decision.Status == DecisionStatus.Approved;
+        Add(new FbTabChangedV1(Guid.NewGuid(), audit.CorrelationId, at, c.TenantId, audit, c.TabId, approved ? "PaymentCorrectionApproved" : "PaymentCorrectionRejected", $"{c.Id} ödeme {c.PaymentId}"));
+        if (approved)
+        {
+            Add(new FbPaymentCorrectedV1(
+                Guid.NewGuid(), audit.CorrelationId, at, c.TenantId, audit, c.TabId, c.PaymentId, c.Id, c.Payment.Method.ToString(), c.Payment.PlayerId, c.Payment.Amount.Currency,
+                c.Payment.Amount.Amount));
         }
     }
 

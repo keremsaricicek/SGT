@@ -26,11 +26,13 @@ public static class FoodBeverageInfrastructureModule
         services.AddIntegrationEventType<FbCashReceivedV1>();
         services.AddIntegrationEventType<FbCompRedeemedV1>();
         services.AddIntegrationEventType<FbRoomChargeRequestedV1>();
+        services.AddIntegrationEventType<FbPaymentCorrectedV1>();
 
         services.AddScoped<TrackedFb>();
         services.AddScoped<IOutletRepository, OutletRepository>();
         services.AddScoped<IMenuRepository, MenuRepository>();
         services.AddScoped<ITabRepository, TabRepository>();
+        services.AddScoped<IPaymentCorrectionRepository, PaymentCorrectionRepository>();
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<IFbReportQuery, FbReportQuery>();
         services.AddScoped<IFbUnitOfWork, FbUnitOfWork>();
@@ -48,6 +50,9 @@ public static class FoodBeverageInfrastructureModule
         services.AddScoped<ICommandHandler<AddTabLineCommand, Guid>, AddTabLineHandler>();
         services.AddScoped<ICommandHandler<RequestLineVoidCommand, Guid>, RequestLineVoidHandler>();
         services.AddScoped<ICommandHandler<DecideLineVoidCommand>, DecideLineVoidHandler>();
+        services.AddScoped<ICommandHandler<RequestPaymentCorrectionCommand, Guid>, RequestPaymentCorrectionHandler>();
+        services.AddScoped<ICommandHandler<DecidePaymentCorrectionCommand>, DecidePaymentCorrectionHandler>();
+        services.AddScoped<IQueryHandler<ListPaymentCorrectionsQuery, IReadOnlyList<PaymentCorrectionView>>, ListPaymentCorrectionsHandler>();
         services.AddScoped<ICommandHandler<AssignTabPlaceCommand>, AssignTabPlaceHandler>();
         services.AddScoped<ICommandHandler<CloseTabCommand>, CloseTabHandler>();
         services.AddScoped<IQueryHandler<GetTabQuery, TabView?>, GetTabHandler>();
