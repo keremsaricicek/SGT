@@ -12,5 +12,5 @@ namespace Sgt.Api;
 public sealed class IdentityDemoTenantBootstrap(IServiceProvider services) : IDemoTenantBootstrap
 {
     public Task Prepare(TenantId tenantId, UserId superAdmin, CancellationToken ct) =>
-        IdentityDevelopmentSeed.Run(services, tenantId, superAdmin, [Product.SPlus], ct);
+        IdentityDevelopmentSeed.Run(services, tenantId, superAdmin, [Product.SPlus, Product.SVista, Product.SSlot], ct);
 }

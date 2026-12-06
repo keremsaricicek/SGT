@@ -24,6 +24,7 @@ public sealed class SlotMeterRound(DemoCommands commands)
             var jackpot = run.Chance(0.02) ? decimal.Round(coinIn * 0.3m, 2) : 0m;
             var games = (long)decimal.Ceiling(coinIn / (slot.Denomination * run.Next(10, 40)));
             slot.Play(coinIn, payout, jackpot, games);
+            slot.Readings.Add(new DemoMeterReading(readAt, slot.CoinIn, slot.CoinOut, slot.Jackpot, slot.GamesPlayed));
             return new EnterMeterReadingCommand(
                 run.Tenant, slot.AssetNumber, readAt, new MeterSnapshot(slot.CoinIn, slot.CoinOut, slot.Jackpot, slot.GamesPlayed),
                 IsReset: false, Note: null, Reference: $"DEMO|{slot.AssetNumber}|{day}", run.Audit(DemoUsers.SlotManager.Id));

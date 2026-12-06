@@ -8,9 +8,25 @@ public sealed record DemoSeedOptions(TenantId Tenant, DemoScale Scale, DemoTimel
 /// <summary>Sonuç: <see cref="Seeded"/> false ise tenant'ta demo verisi zaten vardı ve hiçbir şey yazılmadı (KK5).</summary>
 public sealed record DemoSeedResult(bool Seeded, TimeSpan Elapsed);
 
-public sealed record DemoPlayer(Guid Id, string Nationality, bool IsRestricted);
+public sealed record DemoPlayer(Guid Id, string Nationality, bool IsRestricted)
+{
+    /// <summary>Otel misafiri olarak da kaydedilebilmesi için (aynı oyuncu casino + otelde görünür).</summary>
+    public string FirstName { get; init; } = string.Empty;
+
+    public string LastName { get; init; } = string.Empty;
+
+    public DateOnly BirthDate { get; init; }
+
+    public string DocumentType { get; init; } = string.Empty;
+
+    public string DocumentNumber { get; init; } = string.Empty;
+
+    public string? Phone { get; init; }
+}
 
 public sealed record DemoTable(Guid Id, string Code, string Currency, decimal MinBet, decimal MaxBet);
+
+public sealed record DemoMeterReading(DateTimeOffset At, decimal CoinIn, decimal CoinOut, decimal Jackpot, long GamesPlayed);
 
 /// <summary>Slot makinesi ve son okunan kümülatif sayaçları.</summary>
 public sealed class DemoSlot(string assetNumber, string currency, decimal denomination)
@@ -28,6 +44,15 @@ public sealed class DemoSlot(string assetNumber, string currency, decimal denomi
     public decimal Jackpot { get; private set; }
 
     public long GamesPlayed { get; private set; }
+
+    public string Area { get; init; } = "A";
+
+    public string Brand { get; init; } = "Demo Gaming";
+
+    public string Model { get; init; } = "Model 1";
+
+    /// <summary>Gün sonu okumaları (kümülatif); S Slot modülüne aynen aktarılır.</summary>
+    public List<DemoMeterReading> Readings { get; } = [];
 
     public void Play(decimal coinIn, decimal coinOut, decimal jackpot, long games)
     {

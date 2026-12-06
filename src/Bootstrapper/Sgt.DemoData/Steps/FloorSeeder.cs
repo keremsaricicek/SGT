@@ -48,11 +48,14 @@ public sealed class FloorSeeder(DemoCommands commands) : IDemoStep
             var asset = "SL-" + i.ToString("D4", CultureInfo.InvariantCulture);
             var currency = i % EuroSlotEvery == 0 ? "EUR" : SupportedCurrencies.Base;
             var denomination = run.Pick(Denominations);
+            var area = run.Pick(Areas);
+            var brand = run.Pick(Manufacturers);
+            var model = "Model " + run.Next(1, 9).ToString(CultureInfo.InvariantCulture);
             var command = new DefineSlotMachineCommand(
-                run.Tenant, asset, run.Pick(Areas), run.Pick(Manufacturers), "Model " + run.Next(1, 9).ToString(CultureInfo.InvariantCulture),
+                run.Tenant, asset, area, brand, model,
                 denomination, currency, run.Audit(DemoUsers.SlotManager.Id));
             await commands.Ask<ICommandHandler<DefineSlotMachineCommand, Guid>, Guid>("slot makinesi", h => h.Handle(command, ct));
-            run.Slots.Add(new DemoSlot(asset, currency, denomination));
+            run.Slots.Add(new DemoSlot(asset, currency, denomination) { Area = area, Brand = brand, Model = model });
         }
     }
 

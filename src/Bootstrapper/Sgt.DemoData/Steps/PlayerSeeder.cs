@@ -44,7 +44,15 @@ public sealed class PlayerSeeder(DemoCommands commands) : IDemoStep
                     "kısıtlama", h => h.Handle(new AddPlayerRestrictionCommand(run.Tenant, playerId, type, "Demo kısıtlaması", null, run.Audit(DemoUsers.CasinoManager.Id)), ct));
             }
 
-            run.Players.Add(new DemoPlayer(registered.PlayerId, person.Nationality, restricted));
+            run.Players.Add(new DemoPlayer(registered.PlayerId, person.Nationality, restricted)
+            {
+                FirstName = person.FirstName,
+                LastName = person.LastName,
+                BirthDate = person.BirthDate,
+                DocumentType = person.DocumentType.ToString(),
+                DocumentNumber = person.DocumentNumber,
+                Phone = person.Phone,
+            });
             run.Clock.Advance(PerPlayer);
         }
     }

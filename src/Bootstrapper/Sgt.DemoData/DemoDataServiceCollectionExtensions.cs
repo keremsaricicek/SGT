@@ -32,6 +32,14 @@ public static class DemoDataServiceCollectionExtensions
         services.AddTransient<IDemoStep, FloorSeeder>();
         services.AddTransient<IDemoStep, DaySimulator>();
         services.AddTransient<IDemoStep, LiveFloor>();
+        services.AddSingleton<FoodBeverageDesk>();
+        services.AddTransient<IDemoStep, AccountingMappingSeeder>();
+        services.AddTransient<IDemoStep, CompPolicySeeder>();
+        services.AddTransient<IDemoStep, SlotModuleSeeder>();
+        services.AddTransient<IDemoStep, FoodBeverageSeeder>();
+        services.AddTransient<IDemoStep, HotelSeeder>();
+        services.AddTransient<IDemoStep, HumanResourcesSeeder>();
+        services.AddTransient<IDemoStep, AccountingJournalSeeder>();
         services.AddTransient<DemoSeedGate>();
         services.AddTransient<DemoCompletion>();
         services.AddTransient<DemoDataGenerator>();
