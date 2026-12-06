@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.Slot.Application.Ports;
 using Sgt.Modules.Slot.Domain;
@@ -14,35 +15,54 @@ public sealed record ImportReport(int Imported, IReadOnlyList<ImportLineError> E
 /// <summary>
 /// Toplu CSV içe aktarma. Başlık satırı zorunludur; sütun adları: asset_number, read_at, coin_in, coin_out, jackpot, games_played
 /// (zorunlu) ve drop, reference, reset, note (isteğe bağlı). Sütun sırası serbesttir. Referans yoksa "varlık|zaman" kullanılır;
-/// aynı dosya iki kez yüklenirse ikinci yükleme yeni okuma üretmez. Her satır ayrı değerlendirilir.
+/// aynı dosya iki kez yüklenirse ikinci yükleme yeni okuma üretmez. Her satır ayrı değerlendirilir. Alanlar tırnak içinde olabilir
+/// (RFC 4180: virgül, çift tırnak için "", satır sonu). En çok <see cref="MaxBytes"/> bayt ve <see cref="MaxRows"/> satır; metin satır satır işlenir.
 /// </summary>
 public sealed class ImportReadingsHandler(MeterRecorder recorder, ISlotOutbox outbox, ISlotUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<ImportReadingsCommand, ImportReport>
 {
     public const int MaxRows = 5000;
 
+    /// <summary>CSV metninin UTF-8 bayt sınırı (satır başına en çok ~800 bayt × 5000 satır).</summary>
+    public const int MaxBytes = 4 * 1024 * 1024;
+
     private static readonly string[] Required = ["asset_number", "read_at", "coin_in", "coin_out", "jackpot", "games_played"];
 
     public async Task<Result<ImportReport>> Handle(ImportReadingsCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var lines = command.Csv.Split('\n').Select(l => l.Trim()).ToList();
-        var header = lines.Count == 0 ? null : lines[0].TrimStart('﻿').Split(',').Select(h => h.Trim().ToLowerInvariant()).ToList();
-        if (header is null || Required.Any(r => !header.Contains(r)) || lines.Count - 1 > MaxRows)
+        var csv = command.Csv ?? string.Empty;
+        if (csv.Length > MaxBytes || Encoding.UTF8.GetByteCount(csv) > MaxBytes)
+        {
+            return SlotErrors.CsvTooLarge;
+        }
+
+        // Başlık + MaxRows satır + sondaki satır sonu; ayrıştırmadan önce ucuz bir üst sınır.
+        if (csv.AsSpan().Count('\n') > MaxRows + 1)
         {
             return SlotErrors.InvalidCsv;
         }
 
+        var records = CsvRecords.Read(csv).GetEnumerator();
+        if (!records.MoveNext() || records.Current.Cells is not { } rawHeader)
+        {
+            return SlotErrors.InvalidCsv;
+        }
+
+        var header = rawHeader.Select(h => h.TrimStart('\uFEFF').ToLowerInvariant()).ToList();
+        if (Required.Any(r => !header.Contains(r)))
+        {
+            return SlotErrors.InvalidCsv;
+        }
+
+        // Satırlar ayrı kaydedildiği için işlem yarıda kalabilir; denetim kaydı başta açılır ve ilk başarılı kayıtla birlikte yazılır.
+        outbox.Add(SlotAuditEvents.Change(command.TenantId, command.Audit, "ReadingsImportStarted", "içe aktarma başladı", clock.UtcNow));
         var imported = 0;
         var errors = new List<ImportLineError>();
-        for (var i = 1; i < lines.Count; i++)
+        while (records.MoveNext())
         {
-            if (lines[i].Length == 0)
-            {
-                continue;
-            }
-
-            var input = Parse(header, lines[i]);
+            var record = records.Current;
+            var input = record.Cells is null ? null : Parse(header, record.Cells);
             var result = input is null
                 ? SlotErrors.InvalidCsvRow
                 : await recorder.Record(command.TenantId, input, command.Audit, new RecordOptions(WriteAudit: false, command.PublishToCasino), ct);
@@ -52,7 +72,7 @@ public sealed class ImportReadingsHandler(MeterRecorder recorder, ISlotOutbox ou
             }
             else
             {
-                errors.Add(new ImportLineError(i + 1, result.Error.Code, result.Error.Message));
+                errors.Add(new ImportLineError(record.Line, result.Error.Code, result.Error.Message));
             }
         }
 
@@ -61,10 +81,9 @@ public sealed class ImportReadingsHandler(MeterRecorder recorder, ISlotOutbox ou
         return new ImportReport(imported, errors);
     }
 
-    private static MeterReadingInput? Parse(List<string> header, string line)
+    private static MeterReadingInput? Parse(List<string> header, IReadOnlyList<string> cells)
     {
-        var cells = line.Split(',').Select(c => c.Trim()).ToArray();
-        if (cells.Length != header.Count)
+        if (cells.Count != header.Count)
         {
             return null;
         }
@@ -91,5 +110,111 @@ public sealed class ImportReadingsHandler(MeterRecorder recorder, ISlotOutbox ou
         var reset = string.Equals(Cell("reset"), "true", StringComparison.OrdinalIgnoreCase);
         var note = Cell("note").Length > 0 ? Cell("note") : null;
         return new MeterReadingInput(asset, readAt, new SlotMeters(coinIn, coinOut, jackpot, games, drop), ReadingMethod.Import, reference, reset, note);
+    }
+}
+
+internal readonly record struct CsvRecord(int Line, IReadOnlyList<string>? Cells);
+
+/// <summary>Bellekte ikinci bir kopya/liste üretmeden, tırnaklı alanları destekleyen satır satır CSV okuyucu. Bozuk satırda Cells null döner.</summary>
+internal static class CsvRecords
+{
+    public static IEnumerable<CsvRecord> Read(string text)
+    {
+        var i = 0;
+        var line = 1;
+        while (i < text.Length)
+        {
+            var startLine = line;
+            var cells = new List<string>();
+            var valid = true;
+            var sb = new StringBuilder();
+            var quoted = false;
+            var recordDone = false;
+            while (!recordDone)
+            {
+                var c = i < text.Length ? text[i] : '\n';
+                if (quoted)
+                {
+                    if (i >= text.Length)
+                    {
+                        valid = false;
+                        recordDone = true;
+                        cells.Add(sb.ToString());
+                        break;
+                    }
+
+                    if (c == '"' && i + 1 < text.Length && text[i + 1] == '"')
+                    {
+                        sb.Append('"');
+                        i += 2;
+                        continue;
+                    }
+
+                    if (c == '"')
+                    {
+                        quoted = false;
+                        i++;
+                        // kapanıştan sonra yalnız ayraç, satır sonu veya boşluk gelebilir
+                        while (i < text.Length && text[i] is ' ' or '\t' or '\r')
+                        {
+                            i++;
+                        }
+
+                        if (i < text.Length && text[i] is not (',' or '\n'))
+                        {
+                            valid = false;
+                        }
+
+                        continue;
+                    }
+
+                    if (c == '\n')
+                    {
+                        line++;
+                    }
+
+                    sb.Append(c);
+                    i++;
+                    continue;
+                }
+
+                if (c == '"' && sb.ToString().Trim().Length == 0)
+                {
+                    sb.Clear();
+                    quoted = true;
+                    i++;
+                    continue;
+                }
+
+                if (c is ',' or '\n')
+                {
+                    cells.Add(sb.ToString().Trim());
+                    sb.Clear();
+                    i++;
+                    if (c == '\n')
+                    {
+                        line++;
+                        recordDone = true;
+                    }
+                    else if (i >= text.Length)
+                    {
+                        cells.Add(string.Empty);
+                        recordDone = true;
+                    }
+
+                    continue;
+                }
+
+                sb.Append(c);
+                i++;
+            }
+
+            if (cells.Count == 1 && cells[0].Length == 0)
+            {
+                continue; // boş satır
+            }
+
+            yield return new CsvRecord(startLine, valid ? cells : null);
+        }
     }
 }

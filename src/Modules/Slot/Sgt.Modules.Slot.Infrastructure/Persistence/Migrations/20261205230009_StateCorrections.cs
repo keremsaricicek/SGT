@@ -44,6 +44,9 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                 {
                     table.PrimaryKey("pk_state_corrections", x => x.id);
                     table.CheckConstraint("ck_state_corrections_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
+                    table.CheckConstraint(
+                        "ck_state_corrections_decision",
+                        "(status = 'Pending' AND decided_by IS NULL AND decided_at IS NULL AND decided_terminal IS NULL AND decided_reason_code IS NULL AND decided_correlation_id IS NULL) OR (status IN ('Approved','Rejected') AND decided_by IS NOT NULL AND decided_at IS NOT NULL AND decided_terminal IS NOT NULL AND decided_reason_code IS NOT NULL AND decided_correlation_id IS NOT NULL)");
                     table.CheckConstraint("ck_state_corrections_status", "status IN ('Pending','Approved','Rejected')");
                 });
 
@@ -64,6 +67,7 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Yalnız geliştirme/test: tablo ve içindeki düzeltme istekleri silinir. Üretimde geri dönüş pg_dump yedeğindendir (ADR-0007); ileri migration yazılır.
             migrationBuilder.DropTable(
                 name: "state_corrections",
                 schema: "slot");

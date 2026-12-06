@@ -74,6 +74,11 @@ public sealed class StateCorrection
             return SlotErrors.ReferenceRequired;
         }
 
+        if (reference.Trim().Length > SlotErrors.MaxReferenceLength)
+        {
+            return SlotErrors.ReferenceTooLong;
+        }
+
         if (string.IsNullOrWhiteSpace(note) || note.Length > 500)
         {
             return SlotErrors.CorrectionNoteRequired;

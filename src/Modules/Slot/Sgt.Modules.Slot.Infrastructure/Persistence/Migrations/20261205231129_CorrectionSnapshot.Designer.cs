@@ -157,6 +157,11 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "RaisedAt")
                         .HasDatabaseName("ix_alerts_tenant_id_raised_at");
 
+                    b.HasIndex("TenantId", "MachineId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_alerts_tenant_id_machine_id_kind")
+                        .HasFilter("acknowledged_at IS NULL");
+
                     b.ToTable("alerts", "slot");
                 });
 
@@ -750,7 +755,13 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
 
                     b.ToTable("state_corrections", "slot", t =>
                         {
+                            t.HasCheckConstraint("ck_state_corrections_counters", "coin_in >= 0 AND coin_out >= 0 AND jackpot >= 0 AND games_played >= 0 AND cash_drop >= 0 AND machine_version >= 0");
+
+                            t.HasCheckConstraint("ck_state_corrections_decision", "(status = 'Pending' AND decided_by IS NULL AND decided_at IS NULL AND decided_terminal IS NULL AND decided_reason_code IS NULL AND decided_correlation_id IS NULL) OR (status IN ('Approved','Rejected') AND decided_by IS NOT NULL AND decided_at IS NOT NULL AND decided_terminal IS NOT NULL AND decided_reason_code IS NOT NULL AND decided_correlation_id IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_state_corrections_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
+
+                            t.HasCheckConstraint("ck_state_corrections_prev_counters", "(prev_coin_in IS NULL OR prev_coin_in >= 0) AND (prev_coin_out IS NULL OR prev_coin_out >= 0) AND (prev_jackpot IS NULL OR prev_jackpot >= 0) AND (prev_games_played IS NULL OR prev_games_played >= 0) AND (prev_cash_drop IS NULL OR prev_cash_drop >= 0)");
 
                             t.HasCheckConstraint("ck_state_corrections_status", "status IN ('Pending','Approved','Rejected')");
                         });

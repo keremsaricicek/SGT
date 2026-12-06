@@ -59,6 +59,12 @@ public sealed class SlotMachine
             return SlotErrors.InvalidAssetNumber;
         }
 
+        if ((location ?? string.Empty).Trim().Length > SlotErrors.MaxMachineFieldLength || (brand ?? string.Empty).Trim().Length > SlotErrors.MaxMachineFieldLength
+            || (model ?? string.Empty).Trim().Length > SlotErrors.MaxMachineFieldLength)
+        {
+            return SlotErrors.MachineFieldTooLong;
+        }
+
         if (denomination <= 0)
         {
             return SlotErrors.InvalidDenomination;
@@ -103,6 +109,16 @@ public sealed class SlotMachine
         if (string.IsNullOrWhiteSpace(reading.Reference))
         {
             return SlotErrors.ReferenceRequired;
+        }
+
+        if (reading.Reference.Trim().Length > SlotErrors.MaxReferenceLength)
+        {
+            return SlotErrors.ReferenceTooLong;
+        }
+
+        if (reading.Note is { Length: > SlotErrors.MaxNoteLength })
+        {
+            return SlotErrors.NoteTooLong;
         }
 
         var window = MeterReadingWindow.Check(reading.ReadAt, now);

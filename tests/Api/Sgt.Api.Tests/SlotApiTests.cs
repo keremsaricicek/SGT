@@ -260,6 +260,95 @@ public sealed class SlotApiTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(good.UtcDateTime, summary.Machine.LastReadAt!.Value.UtcDateTime, TimeSpan.FromMilliseconds(1));
     }
 
+    [Fact]
+    public async Task Overlong_fields_are_400_and_oversized_csv_is_rejected()
+    {
+        var c = await Operator();
+        var asset = Asset();
+        await Define(c, asset);
+
+        var longReference = await Read(c, asset, DateTimeOffset.UtcNow.AddHours(-2), 1m, 0m, new string('r', 300));
+        var longNote = await c.PostAsJsonAsync("/api/v1/slot/readings", new
+        {
+            assetNumber = asset, readAt = DateTimeOffset.UtcNow.AddHours(-2), coinIn = 1m, coinOut = 0m, jackpot = 0m, gamesPlayed = 1L,
+            reference = $"{asset}-n", note = new string('n', 600), reasonCode = "METERS",
+        });
+        var bigCsv = "asset_number,read_at,coin_in,coin_out,jackpot,games_played\n" + new string('x', 5 * 1024 * 1024);
+        var tooBig = await c.PostAsJsonAsync("/api/v1/slot/readings/import", new { csv = bigCsv, reasonCode = "IMPORT" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, longReference.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, longNote.StatusCode);
+        Assert.True(tooBig.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge, tooBig.StatusCode.ToString());
+    }
+
+    [Fact]
+    public async Task State_corrections_and_value_tables_are_guarded_in_the_database()
+    {
+        var c = await Operator();
+        var asset = Asset();
+        await Define(c, asset);
+        var good = DateTimeOffset.UtcNow.AddHours(-2);
+        await Read(c, asset, good, 100m, 90m, $"{asset}-1");
+        object Body(string reference) => new
+        {
+            assetNumber = asset, newLastReadAt = good, coinIn = 100m, coinOut = 90m, jackpot = 0m, gamesPlayed = 10L, note = "düzeltme",
+            reference, supersedesReadings = false, reasonCode = "FIX",
+        };
+        var decidedId = (await (await c.PostAsJsonAsync("/api/v1/slot/state-corrections", Body($"{asset}-c1"))).Content.ReadFromJsonAsync<IdResponse>())!.Id;
+        var checker = new UserId(Guid.NewGuid());
+        await api.AddUser(checker);
+        await TestRoles.GrantTo(c, checker, "slot.inventory:approve_correction");
+        Assert.Equal(HttpStatusCode.NoContent, (await api.ClientFor(checker).PostAsJsonAsync($"/api/v1/slot/state-corrections/{decidedId}/decide", new { approve = true, reasonCode = "FIX" })).StatusCode);
+        var pendingId = (await (await c.PostAsJsonAsync("/api/v1/slot/state-corrections", Body($"{asset}-c2"))).Content.ReadFromJsonAsync<IdResponse>())!.Id;
+
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        async Task<PostgresException> Fails(string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            return await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+        }
+
+        // Karar verilmiş kayıt geri dönmez / değişmez / silinmez.
+        Assert.Contains("state_corrections", (await Fails($"UPDATE slot.state_corrections SET status = 'Pending' WHERE id = '{decidedId}'")).MessageText, StringComparison.Ordinal);
+        await Fails($"UPDATE slot.state_corrections SET status = 'Rejected' WHERE id = '{decidedId}'");
+        await Fails($"UPDATE slot.state_corrections SET decided_by = NULL WHERE id = '{decidedId}'");
+        await Fails($"DELETE FROM slot.state_corrections WHERE id = '{decidedId}'");
+        // Bekleyen kayıtta istek alanları değişmez; karar alanları tutarlı olmalı.
+        await Fails($"UPDATE slot.state_corrections SET coin_in = 999 WHERE id = '{pendingId}'");
+        Assert.Equal("23514", (await Fails($"UPDATE slot.state_corrections SET status = 'Approved' WHERE id = '{pendingId}'")).SqlState);
+        // Negatif sayaç eklenemez.
+        Assert.Equal("23514", (await Fails(
+            $"CREATE TEMP TABLE sc_copy AS SELECT * FROM slot.state_corrections WHERE id = '{pendingId}'; " +
+            "UPDATE sc_copy SET id = gen_random_uuid(), reference = 'neg', coin_in = -1; INSERT INTO slot.state_corrections SELECT * FROM sc_copy;")).SqlState);
+        // TRUNCATE değer kayıtlarında da yasak.
+        foreach (var table in new[] { "meter_readings", "meter_adjustments", "state_corrections" })
+        {
+            Assert.Contains("append-only", (await Fails($"TRUNCATE slot.{table}")).MessageText, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task At_most_one_open_alert_exists_per_machine_and_kind()
+    {
+        var c = await Operator();
+        var asset = Asset();
+        var machineId = (await (await Define(c, asset)).Content.ReadFromJsonAsync<IdResponse>())!.Id;
+        await Read(c, asset, DateTimeOffset.UtcNow.AddHours(-5), 100m, 90m, $"{asset}-1");
+        await Read(c, asset, DateTimeOffset.UtcNow.AddHours(-4), 50m, 40m, $"{asset}-2");
+        await Read(c, asset, DateTimeOffset.UtcNow.AddHours(-3), 20m, 10m, $"{asset}-3");
+
+        var open = (await c.GetFromJsonAsync<List<AlertResponse>>("/api/v1/slot/alerts?openOnly=true&take=200"))!.Where(a => a.MachineId == machineId).ToList();
+        Assert.Single(open);
+
+        await using var connection = new NpgsqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            $"INSERT INTO slot.alerts (id, tenant_id, machine_id, kind, detail, raised_at) SELECT gen_random_uuid(), tenant_id, machine_id, kind, 'x', raised_at FROM slot.alerts WHERE id = '{open[0].AlertId}'", connection);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+        Assert.Equal("23505", error.SqlState);
+    }
+
     private sealed record CorrectionResponse(Guid CorrectionId, string AssetNumber, DateTimeOffset? CurrentLastReadAt, bool IsStale);
 
     private sealed record MachineSummaryResponse(DateTimeOffset? LastReadAt);

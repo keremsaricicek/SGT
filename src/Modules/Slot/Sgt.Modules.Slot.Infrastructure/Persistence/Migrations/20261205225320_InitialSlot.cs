@@ -191,6 +191,15 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                     table.PrimaryKey("pk_outbox_messages", x => x.id);
                 });
 
+            // Makine ve tür başına en çok bir AÇIK uyarı (yarış durumunda ikinci ekleme unique ihlali verir).
+            migrationBuilder.CreateIndex(
+                name: "ix_alerts_tenant_id_machine_id_kind",
+                schema: "slot",
+                table: "alerts",
+                columns: new[] { "tenant_id", "machine_id", "kind" },
+                unique: true,
+                filter: "acknowledged_at IS NULL");
+
             migrationBuilder.CreateIndex(
                 name: "ix_alerts_tenant_id_raised_at",
                 schema: "slot",
@@ -276,12 +285,25 @@ FOR EACH ROW EXECUTE FUNCTION slot.reject_value_record_mutation();
 
 CREATE TRIGGER meter_adjustments_append_only
 BEFORE UPDATE OR DELETE ON slot.meter_adjustments
-FOR EACH ROW EXECUTE FUNCTION slot.reject_value_record_mutation();");
+FOR EACH ROW EXECUTE FUNCTION slot.reject_value_record_mutation();
+
+-- TRUNCATE satır tetikleyicilerini atlar; değer kayıtlarında ayrıca yasaklanır.
+CREATE TRIGGER meter_readings_no_truncate
+BEFORE TRUNCATE ON slot.meter_readings
+FOR EACH STATEMENT EXECUTE FUNCTION slot.reject_value_record_mutation();
+
+CREATE TRIGGER meter_adjustments_no_truncate
+BEFORE TRUNCATE ON slot.meter_adjustments
+FOR EACH STATEMENT EXECUTE FUNCTION slot.reject_value_record_mutation();");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Down yalnız geliştirme/test içindir (ADR-0007: üretimde geri dönüş pg_dump yedeğinden; ileri düzeltme migration'ı yazılır).
+            // Aşağıda tablolar (ve içindeki veri) düşürüldüğü için canlı veride çalıştırılmamalıdır.
+            migrationBuilder.Sql("DROP TRIGGER IF EXISTS meter_adjustments_no_truncate ON slot.meter_adjustments;");
+            migrationBuilder.Sql("DROP TRIGGER IF EXISTS meter_readings_no_truncate ON slot.meter_readings;");
             migrationBuilder.Sql("DROP TRIGGER IF EXISTS meter_adjustments_append_only ON slot.meter_adjustments;");
             migrationBuilder.Sql("DROP TRIGGER IF EXISTS meter_readings_append_only ON slot.meter_readings;");
             migrationBuilder.Sql("DROP FUNCTION IF EXISTS slot.reject_value_record_mutation();");

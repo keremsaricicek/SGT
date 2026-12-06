@@ -3,6 +3,10 @@ using Sgt.Modules.Slot.Domain;
 
 namespace Sgt.Modules.Slot.Application.Ports;
 
+public sealed record MachineSum(Guid MachineId, SlotMeters Sum);
+
+public sealed record MachineDaySum(Guid MachineId, DateOnly Day, SlotMeters Sum);
+
 public interface ISlotMachineRepository
 {
     Task<SlotMachine?> Get(TenantId tenantId, Guid machineId, CancellationToken ct);
@@ -10,6 +14,9 @@ public interface ISlotMachineRepository
     Task<SlotMachine?> GetByAsset(TenantId tenantId, string assetNumber, CancellationToken ct);
 
     Task<bool> AssetExists(TenantId tenantId, string assetNumber, CancellationToken ct);
+
+    /// <summary>Verilen kimliklerdeki makineler (tek sorgu; listelerde N+1 olmasın diye).</summary>
+    Task<IReadOnlyList<SlotMachine>> GetMany(TenantId tenantId, IReadOnlyCollection<Guid> machineIds, CancellationToken ct);
 
     /// <summary>Varlık numarasına göre sıralı sayfa.</summary>
     Task<IReadOnlyList<SlotMachine>> List(TenantId tenantId, int skip, int take, CancellationToken ct);
@@ -27,8 +34,8 @@ public interface IMeterLedger
 
     void Add(TenantId tenantId, RecordedReading reading);
 
-    /// <summary>[from, to) aralığındaki okumalar; machineId verilirse yalnız o makine.</summary>
-    Task<IReadOnlyList<RecordedReading>> ReadingsBetween(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, Guid? machineId, CancellationToken ct);
+    /// <summary>[from, to) aralığındaki okuma farklarının makine başına toplamı (veritabanında GROUP BY; satırlar belleğe çekilmez).</summary>
+    Task<IReadOnlyList<MachineSum>> SumReadingDeltas(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, Guid? machineId, CancellationToken ct);
 
     Task<IReadOnlyList<RecordedReading>> Latest(TenantId tenantId, Guid machineId, int take, CancellationToken ct);
 
@@ -36,7 +43,8 @@ public interface IMeterLedger
 
     void Add(MeterAdjustment adjustment);
 
-    Task<IReadOnlyList<MeterAdjustment>> AdjustmentsBetween(TenantId tenantId, DateOnly from, DateOnly to, Guid? machineId, CancellationToken ct);
+    /// <summary>Düzeltmelerin makine ve iş günü başına toplamı (veritabanında GROUP BY).</summary>
+    Task<IReadOnlyList<MachineDaySum>> SumAdjustments(TenantId tenantId, DateOnly from, DateOnly to, Guid? machineId, CancellationToken ct);
 }
 
 public interface IIncidentRepository
@@ -56,8 +64,8 @@ public interface IAlertRepository
 {
     Task<MeterAlert?> Get(TenantId tenantId, Guid alertId, CancellationToken ct);
 
-    /// <summary>Aynı makine ve ayrıntıyla hâlâ açık uyarı var mı (aynı reddedilen okumanın tekrarında çoğalmasın).</summary>
-    Task<bool> ExistsOpen(TenantId tenantId, Guid machineId, AlertKind kind, string detail, CancellationToken ct);
+    /// <summary>Makine ve türde hâlâ açık uyarı var mı (en çok bir açık uyarı; veritabanında kısmi UNIQUE ile de güvence altında).</summary>
+    Task<bool> ExistsOpen(TenantId tenantId, Guid machineId, AlertKind kind, CancellationToken ct);
 
     Task<IReadOnlyList<MeterAlert>> List(TenantId tenantId, bool openOnly, int take, CancellationToken ct);
 

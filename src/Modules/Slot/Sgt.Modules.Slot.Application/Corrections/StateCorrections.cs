@@ -141,10 +141,11 @@ public sealed class ListStateCorrectionsHandler(IStateCorrectionRepository corre
     {
         ArgumentNullException.ThrowIfNull(query);
         var list = await corrections.ListPending(query.TenantId, clock.UtcNow, Math.Clamp(query.Take, 1, 200), ct);
+        var byId = (await machines.GetMany(query.TenantId, list.Select(c => c.MachineId).Distinct().ToList(), ct)).ToDictionary(m => m.Id);
         var views = new List<StateCorrectionView>(list.Count);
         foreach (var c in list)
         {
-            var machine = await machines.Get(query.TenantId, c.MachineId, ct);
+            var machine = byId.GetValueOrDefault(c.MachineId);
             var stale = machine is null || c.CheckStillApplicable(machine, null).IsFailure;
             views.Add(new StateCorrectionView(
                 c.Id, c.MachineId, machine?.AssetNumber ?? string.Empty, machine?.LastReadAt, machine?.LastMeters, c.NewLastReadAt, c.NewMeters,

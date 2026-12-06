@@ -89,6 +89,7 @@ public static class SlotEndpoints
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new ImportReadingsCommand(request.TenantId, body.Csv, audit), ct)).ToHttp(Results.Ok)))
             .RequirePermission("slot.meters:import")
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(ImportRequestMaxBytes))
             .Produces<ImportReport>(StatusCodes.Status200OK)
             .ProducesCommandProblems();
 
@@ -160,6 +161,9 @@ public static class SlotEndpoints
 
         return app;
     }
+
+    /// <summary>İçe aktarma gövdesi üst sınırı: CSV sınırı (4 MiB) + JSON kaçış payı; aşımı Kestrel 413 ile keser.</summary>
+    private const long ImportRequestMaxBytes = 6 * 1024 * 1024;
 
     private static SlotMeters ToMeters(ReadingRequest body) => new(body.CoinIn, body.CoinOut, body.Jackpot, body.GamesPlayed, body.Drop ?? 0);
 

@@ -4,6 +4,13 @@ namespace Sgt.Modules.Slot.Domain;
 
 public static class SlotErrors
 {
+    /// <summary>Veritabanındaki sütun uzunluklarıyla aynı üst sınırlar; aşım 500 yerine doğrulama hatası olur.</summary>
+    public const int MaxReferenceLength = 200;
+
+    public const int MaxNoteLength = 500;
+
+    public const int MaxMachineFieldLength = 100;
+
     public static readonly Error InvalidAssetNumber = new("Slot.InvalidAssetNumber", "Varlık numarası 1-30 karakter (harf, rakam, -) olmalıdır.");
     public static readonly Error InvalidDenomination = new("Slot.InvalidDenomination", "Kupür sıfırdan büyük olmalıdır.");
     public static readonly Error InvalidTheoreticalHold = new("Slot.InvalidTheoreticalHold", "Teorik hold yüzdesi 0 ile 100 arasında, en çok 2 ondalıklı olmalıdır.");
@@ -33,5 +40,10 @@ public static class SlotErrors
     public static readonly Error MachineChangedSinceRequest = new("Slot.MachineChangedSinceRequest", "Makine isteğten sonra değişti (yeni okuma veya düzeltme); isteği yeniden açın.", ErrorKind.Conflict);
     public static readonly Error CorrectionBeforeLastReading = new("Slot.CorrectionBeforeLastReading", "Yeni son okuma zamanı kayıtlı son okumadan eski; kayıtları geçersiz saymak için açıkça onaylayın (supersedesReadings).", ErrorKind.Conflict);
     public static readonly Error InvalidCsv = new("Slot.InvalidCsv", "CSV başlığı geçersiz veya satır sayısı sınırı (5000) aşıldı.");
+    public static readonly Error CsvTooLarge = new("Slot.CsvTooLarge", "CSV boyutu sınırı (4 MiB) aşıldı; dosyayı bölün.");
+    public static readonly Error ReferenceTooLong = new("Slot.ReferenceTooLong", "Referans en çok 200 karakter olabilir.");
+    public static readonly Error NoteTooLong = new("Slot.NoteTooLong", "Açıklama en çok 500 karakter olabilir.");
+    public static readonly Error MachineFieldTooLong = new("Slot.MachineFieldTooLong", "Konum, marka ve model en çok 100 karakter olabilir.");
+    public static readonly Error ResultTooLarge = new("Slot.ResultTooLarge", "Sonuç çok büyük; tarih aralığını veya makineyi daraltın.");
     public static readonly Error InvalidCsvRow = new("Slot.InvalidCsvRow", "Satır biçimi geçersiz.");
 }

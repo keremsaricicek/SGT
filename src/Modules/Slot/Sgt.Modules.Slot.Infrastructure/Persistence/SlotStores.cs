@@ -146,6 +146,11 @@ internal sealed class SlotMachineRepository(SlotDbContext db) : ISlotMachineRepo
         return Load(m => m.TenantId == tenantId.Value && m.AssetNumber == asset, ct);
     }
 
+    public async Task<IReadOnlyList<SlotMachine>> GetMany(TenantId tenantId, IReadOnlyCollection<Guid> machineIds, CancellationToken ct) =>
+        machineIds.Count == 0
+            ? []
+            : (await db.Machines.AsNoTracking().Where(m => m.TenantId == tenantId.Value && machineIds.Contains(m.Id)).ToListAsync(ct)).Select(SlotMapping.ToDomain).ToList();
+
     public Task<bool> AssetExists(TenantId tenantId, string assetNumber, CancellationToken ct) =>
         db.Machines.AnyAsync(m => m.TenantId == tenantId.Value && m.AssetNumber == assetNumber, ct);
 
@@ -191,10 +196,18 @@ internal sealed class MeterLedger(SlotDbContext db) : IMeterLedger
 
     public void Add(TenantId tenantId, RecordedReading reading) => db.Readings.Add(SlotMapping.ToRow(tenantId, reading));
 
-    public async Task<IReadOnlyList<RecordedReading>> ReadingsBetween(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, Guid? machineId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<MachineSum>> SumReadingDeltas(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, Guid? machineId, CancellationToken ct) =>
         (await db.Readings.AsNoTracking()
             .Where(r => r.TenantId == tenantId.Value && r.ReadAt >= from && r.ReadAt < to && (machineId == null || r.MachineId == machineId))
-            .ToListAsync(ct)).Select(SlotMapping.ToDomain).ToList();
+            .GroupBy(r => r.MachineId)
+            .Select(g => new
+            {
+                MachineId = g.Key,
+                CoinIn = g.Sum(r => r.DeltaCoinIn), CoinOut = g.Sum(r => r.DeltaCoinOut), Jackpot = g.Sum(r => r.DeltaJackpot),
+                Games = g.Sum(r => r.DeltaGamesPlayed), Drop = g.Sum(r => r.DeltaCashDrop),
+            })
+            .ToListAsync(ct))
+        .Select(x => new MachineSum(x.MachineId, new SlotMeters(x.CoinIn, x.CoinOut, x.Jackpot, x.Games, x.Drop))).ToList();
 
     public async Task<IReadOnlyList<RecordedReading>> Latest(TenantId tenantId, Guid machineId, int take, CancellationToken ct) =>
         (await db.Readings.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.MachineId == machineId)
@@ -208,10 +221,18 @@ internal sealed class MeterLedger(SlotDbContext db) : IMeterLedger
 
     public void Add(MeterAdjustment adjustment) => db.Adjustments.Add(SlotMapping.ToRow(adjustment));
 
-    public async Task<IReadOnlyList<MeterAdjustment>> AdjustmentsBetween(TenantId tenantId, DateOnly from, DateOnly to, Guid? machineId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<MachineDaySum>> SumAdjustments(TenantId tenantId, DateOnly from, DateOnly to, Guid? machineId, CancellationToken ct) =>
         (await db.Adjustments.AsNoTracking()
             .Where(r => r.TenantId == tenantId.Value && r.BusinessDate >= from && r.BusinessDate <= to && (machineId == null || r.MachineId == machineId))
-            .ToListAsync(ct)).Select(SlotMapping.ToDomain).ToList();
+            .GroupBy(r => new { r.MachineId, r.BusinessDate })
+            .Select(g => new
+            {
+                g.Key.MachineId, g.Key.BusinessDate,
+                CoinIn = g.Sum(r => r.DeltaCoinIn), CoinOut = g.Sum(r => r.DeltaCoinOut), Jackpot = g.Sum(r => r.DeltaJackpot),
+                Games = g.Sum(r => r.DeltaGamesPlayed), Drop = g.Sum(r => r.DeltaCashDrop),
+            })
+            .ToListAsync(ct))
+        .Select(x => new MachineDaySum(x.MachineId, x.BusinessDate, new SlotMeters(x.CoinIn, x.CoinOut, x.Jackpot, x.Games, x.Drop))).ToList();
 }
 
 internal sealed class IncidentRepository(SlotDbContext db) : IIncidentRepository
@@ -315,10 +336,10 @@ internal sealed class AlertRepository(SlotDbContext db) : IAlertRepository
         return SlotMapping.ToDomain(row);
     }
 
-    public Task<bool> ExistsOpen(TenantId tenantId, Guid machineId, AlertKind kind, string detail, CancellationToken ct)
+    public Task<bool> ExistsOpen(TenantId tenantId, Guid machineId, AlertKind kind, CancellationToken ct)
     {
         var kindName = kind.ToString();
-        return db.Alerts.AnyAsync(r => r.TenantId == tenantId.Value && r.MachineId == machineId && r.Kind == kindName && r.Detail == detail && r.AcknowledgedAt == null, ct);
+        return db.Alerts.AnyAsync(r => r.TenantId == tenantId.Value && r.MachineId == machineId && r.Kind == kindName && r.AcknowledgedAt == null, ct);
     }
 
     public async Task<IReadOnlyList<MeterAlert>> List(TenantId tenantId, bool openOnly, int take, CancellationToken ct) =>

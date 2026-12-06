@@ -34,6 +34,16 @@ public sealed class MeterRecorder(
             return SlotErrors.ReferenceRequired;
         }
 
+        if (reference.Length > SlotErrors.MaxReferenceLength)
+        {
+            return SlotErrors.ReferenceTooLong;
+        }
+
+        if (input.Note is { Length: > SlotErrors.MaxNoteLength })
+        {
+            return SlotErrors.NoteTooLong;
+        }
+
         var machine = await machines.GetByAsset(tenantId, input.AssetNumber ?? string.Empty, ct);
         if (machine is null)
         {
@@ -92,7 +102,7 @@ public sealed class MeterAlertRaiser(IAlertRepository alerts, ISlotUnitOfWork un
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentNullException.ThrowIfNull(attempted);
         var alert = MeterAlert.MeterDecreased(tenantId, machine.Id, machine.AssetNumber, previous, attempted.Meters, attempted.ReadAt, clock.UtcNow);
-        if (await alerts.ExistsOpen(tenantId, machine.Id, alert.Kind, alert.Detail, ct))
+        if (await alerts.ExistsOpen(tenantId, machine.Id, alert.Kind, ct))
         {
             return;
         }

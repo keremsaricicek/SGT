@@ -27,6 +27,9 @@ public sealed class GetPerformanceHandler(ISlotMachineRepository machines, IMete
 {
     public const int MaxDays = 31;
 
+    /// <summary>Makine×gün satırı üst sınırı; aşılırsa sessizce kesmek yerine hata döner.</summary>
+    public int MaxResultRows { get; init; } = 20000;
+
     public async Task<Result<PerformanceReport>> Handle(GetPerformanceQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -36,23 +39,33 @@ public sealed class GetPerformanceHandler(ISlotMachineRepository machines, IMete
             return SlotErrors.InvalidRange;
         }
 
-        var from = BusinessDay.For(query.From).Start;
-        var to = BusinessDay.For(query.To).End;
-        var readings = await ledger.ReadingsBetween(query.TenantId, from, to, query.MachineId, ct);
-        var adjustments = await ledger.AdjustmentsBetween(query.TenantId, query.From, query.To, query.MachineId, ct);
-
+        // Her iş günü için veritabanında makine başına GROUP BY (en çok 31 sorgu); satırlar belleğe çekilmez.
         var activity = new Dictionary<(Guid Machine, DateOnly Day), SlotMeters>();
-        foreach (var r in readings)
+        for (var day = query.From; day <= query.To; day = day.AddDays(1))
         {
-            Add(activity, (r.MachineId, LocalDate(r.Reading.ReadAt)), r.Delta);
+            var window = BusinessDay.For(day);
+            foreach (var sum in await ledger.SumReadingDeltas(query.TenantId, window.Start, window.End, query.MachineId, ct))
+            {
+                Add(activity, (sum.MachineId, day), sum.Sum);
+            }
+
+            if (activity.Count > MaxResultRows)
+            {
+                return SlotErrors.ResultTooLarge;
+            }
         }
 
-        foreach (var a in adjustments)
+        foreach (var a in await ledger.SumAdjustments(query.TenantId, query.From, query.To, query.MachineId, ct))
         {
-            Add(activity, (a.MachineId, a.BusinessDate), a.Delta);
+            Add(activity, (a.MachineId, a.Day), a.Sum);
         }
 
-        var known = (await machines.List(query.TenantId, 0, ListMachinesHandler.MaxPage * 5, ct)).ToDictionary(m => m.Id);
+        if (activity.Count > MaxResultRows)
+        {
+            return SlotErrors.ResultTooLarge;
+        }
+
+        var known = (await machines.GetMany(query.TenantId, activity.Keys.Select(k => k.Machine).Distinct().ToList(), ct)).ToDictionary(m => m.Id);
         var rows = activity
             .Where(a => known.ContainsKey(a.Key.Machine))
             .Select(a => ToRow(known[a.Key.Machine], a.Key.Day, a.Value))
@@ -61,8 +74,6 @@ public sealed class GetPerformanceHandler(ISlotMachineRepository machines, IMete
         var totals = rows.GroupBy(r => r.Currency).OrderBy(g => g.Key, StringComparer.Ordinal).Select(Total).ToList();
         return new PerformanceReport(rows, totals);
     }
-
-    private static DateOnly LocalDate(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, BusinessCalendar.TimeZone).DateTime);
 
     private static void Add(Dictionary<(Guid, DateOnly), SlotMeters> sums, (Guid, DateOnly) key, SlotMeters delta) =>
         sums[key] = sums.TryGetValue(key, out var current) ? current.Plus(delta) : delta;

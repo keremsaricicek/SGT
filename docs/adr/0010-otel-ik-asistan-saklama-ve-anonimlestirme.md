@@ -34,3 +34,12 @@ ve `suppressTransaction: true` ile kurulur; yazmaları kilitlemez. Yarım kalan 
 
 ## Misafir arama
 Ad/soyad araması `lower(kolon) text_pattern_ops` ifade indeksleriyle önek aramasıdır; imleçli sayfalar (soyad, ad, kimlik) ve `hasMore` döner.
+
+## S Slot (06.12.2026)
+- `slot.meter_readings`, `meter_adjustments`, `state_corrections`: değer/denetim kanıtıdır; UPDATE/DELETE/TRUNCATE tetikleyiciyle engellidir
+  (`state_corrections` yalnız Pending→Approved/Rejected ilerler). Silinmez; yasal süre sonrası dönem (ay) bazlı soğuk depoya arşiv, süre sahip onayına tabidir.
+- `meter_readings.note` / `state_corrections.note` serbest metindir: kişisel veri girilmemelidir (arayüz uyarısı; en çok 500 karakter).
+- `alerts`: kayıt kalır; makine ve tür başına tek açık uyarı vardır, görüldü olarak işaretlenenler 24 ay sonra arşivlenebilir.
+- Yedek: `slot` şeması günlük `pg_dump` kapsamındadır (docs/kurulum.md); toplu CSV içe aktarma sonrası ek yedek önerilir.
+- `slot.outbox_messages` / `inbox_messages`: işlenmiş (`processed_at` dolu) satırlar 30 gün sonra temizlenir; dead-letter satırlar elle incelenene kadar kalır.
+  Temizlik işi henüz yok (iş listesinde); o zamana dek tablolar büyür, `ix_outbox_messages_next_attempt_at` kısmi indeksi bekleyenleri hızlı tutar.

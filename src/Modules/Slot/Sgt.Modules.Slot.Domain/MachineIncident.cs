@@ -57,6 +57,11 @@ public sealed class MachineIncident
             return SlotErrors.ReferenceRequired;
         }
 
+        if (reference.Trim().Length > SlotErrors.MaxReferenceLength)
+        {
+            return SlotErrors.ReferenceTooLong;
+        }
+
         if (!Enum.IsDefined(kind) || string.IsNullOrWhiteSpace(description) || description.Length > 500)
         {
             return SlotErrors.InvalidIncident;
