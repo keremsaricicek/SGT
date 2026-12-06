@@ -7,7 +7,7 @@ namespace Sgt.DemoData.Steps;
 /// o günün saatinde yazılır (saat yalnız ileri gider, bkz. <see cref="DayPlan"/>). Rastgelelik kullanılmaz: düzen gün ve personel
 /// sırasından türer, aynı tohum aynı veriyi üretir.
 /// </summary>
-public sealed class WeekRecords(FoodBeverageDesk fb, HotelDesk hotel, StaffDesk staff)
+public sealed class WeekRecords(FoodBeverageDesk fb, HotelDesk hotel, StaffDesk staff, DemoOutbox outbox)
 {
     /// <summary>Kayıtların yazıldığı gün sayısı (bugünden geriye).</summary>
     public const int WindowDays = 7;
@@ -34,11 +34,13 @@ public sealed class WeekRecords(FoodBeverageDesk fb, HotelDesk hotel, StaffDesk 
         var guests = run.Players.Where(p => !p.IsRestricted).ToList();
         var barGuest = guests[(dayIndex * 2) % guests.Count];
         var restaurantGuest = guests[((dayIndex * 2) + 1) % guests.Count];
-        plan.At(At(19, 0), async ct => { await fb.Sell(run, "Bar 1", barGuest.Id, "Cash", null, false, ct); });
-        plan.At(At(21, 30), async ct => { await fb.Sell(run, "Masa 4", restaurantGuest.Id, "Cash", null, true, ct); });
+        // Nakit adisyon kasa vardiyasına işlenir (olay); boşaltma satışla aynı anda biter, vardiya yarış etmez.
+        plan.At(At(19, 0), async ct => { await fb.Sell(run, "Bar 1", barGuest.Id, "Cash", null, false, ct); await outbox.DrainAll(ct); });
+        plan.At(At(21, 30), async ct => { await fb.Sell(run, "Masa 4", restaurantGuest.Id, "Cash", null, true, ct); await outbox.DrainAll(ct); });
 
         // Otel: bir oda her gün başlat / bitir / denetle (farklı kullanıcılar).
-        var room = run.Rooms[dayIndex % run.Rooms.Count];
+        var rooms = HotelDesk.HousekeepingRoomIndexes;
+        var room = run.Rooms[rooms[dayIndex % rooms.Length]];
         plan.At(At(10, 30), ct => hotel.Clean(run, room, HousekeepingAction.Start, DemoUsers.Cashier, ct));
         plan.At(At(11, 15), ct => hotel.Clean(run, room, HousekeepingAction.Finish, DemoUsers.Cashier, ct));
         plan.At(At(12, 0), ct => hotel.Clean(run, room, HousekeepingAction.Inspect, DemoUsers.CasinoManager, ct));

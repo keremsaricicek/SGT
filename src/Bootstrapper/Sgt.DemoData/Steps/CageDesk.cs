@@ -22,13 +22,16 @@ public sealed class CageDesk(DemoCommands commands)
 
     private static UserId Cashier => DemoUsers.Cashier.Id;
 
-    public Task<Guid> OpenShift(DemoRun run, CancellationToken ct) =>
-        commands.Ask<ICommandHandler<OpenShiftCommand, Guid>, Guid>(
-            "vardiya açılışı", h => h.Handle(new OpenShiftCommand(run.Tenant, Opening, run.Audit(Cashier)), ct));
+    public Task<Guid> OpenShift(DemoRun run, CancellationToken ct) => OpenShiftAs(run, Cashier, ct);
 
-    public Task SellChips(DemoRun run, Guid shiftId, Guid playerId, decimal amount, string currency, CancellationToken ct) =>
+    /// <summary>Vardiya açılışı belirli bir kullanıcıyla (vardiyayı yalnız açan işletir: Finance.NotShiftOwner).</summary>
+    public Task<Guid> OpenShiftAs(DemoRun run, UserId actor, CancellationToken ct) =>
+        commands.Ask<ICommandHandler<OpenShiftCommand, Guid>, Guid>(
+            "vardiya açılışı", h => h.Handle(new OpenShiftCommand(run.Tenant, Opening, run.Audit(actor)), ct));
+
+    public Task SellChips(DemoRun run, Guid shiftId, Guid playerId, decimal amount, string currency, CancellationToken ct, UserId? actor = null) =>
         commands.Ask<SellChipsHandler, CageTransactionResult>(
-            "çip satışı", h => h.Handle(Chip(run, shiftId, playerId, amount, currency), ct));
+            "çip satışı", h => h.Handle(Chip(run, shiftId, playerId, amount, currency, actor), ct));
 
     public Task RedeemChips(DemoRun run, Guid shiftId, Guid playerId, decimal amount, string currency, CancellationToken ct) =>
         commands.Ask<RedeemChipsHandler, CageTransactionResult>(
@@ -57,8 +60,8 @@ public sealed class CageDesk(DemoCommands commands)
             "vardiya kapanışı", h => h.Handle(new CloseShiftCommand(run.Tenant, shiftId, counted, null, run.Audit(Cashier)), ct));
     }
 
-    private static ChipCommand Chip(DemoRun run, Guid shiftId, Guid playerId, decimal amount, string currency) =>
-        new(run.Tenant, shiftId, run.NextGuid(), playerId, amount, currency, run.Audit(Cashier));
+    private static ChipCommand Chip(DemoRun run, Guid shiftId, Guid playerId, decimal amount, string currency, UserId? actor = null) =>
+        new(run.Tenant, shiftId, run.NextGuid(), playerId, amount, currency, run.Audit(actor ?? Cashier));
 
     private static ExchangeCommand Exchange(DemoRun run, Guid shiftId, Guid playerId, decimal amount, string currency) =>
         new(run.Tenant, shiftId, run.NextGuid(), playerId, amount, currency, run.Audit(Cashier));

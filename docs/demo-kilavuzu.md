@@ -34,3 +34,18 @@ Aynı oyuncu (Volkov) casino kartında, slot/kasa özetinde ve otel folyosunda g
 - Eksik veya yanlış gördüğünüz her şeyi not edin; teknik ekip düzeltir.
 - Başka kullanıcılar: `kasiyer1`, `pitboss`, `slotmudur`, `host` (şifreler `deploy/.env` içinde). Bunlar yalnız kendi rollerinin ekranlarını görür.
 - Daha büyük veri (500 oyuncu, 30 gün) için `deploy/.env` içinde `SGT_DEMO_SCALE=Full` yapıp `build/demo.sh reset --yes` çalıştırın.
+
+## Son 7 gün ve yazma adımları (Spec 056)
+- Demo verisi bugüne kadar **7 güne** yayılır: her gün F&B adisyonları (bar ve restoran, nakit), otel oda temizliği
+  (her gün farklı bir oda) ve personel vardiyaları yazılmış olur. Daha uzun demo (Full) için de son 7 gün dolu gelir.
+- Bugünün açık kasa vardiyası **müdürdür**; böylece müdür buy-in yapabilir (kasiyer hesap ekranına erişmez).
+- Sunumda elle yapılabilecek üç işlem (betik de bunları yapar):
+  1. **Buy-in**: Oyuncu hesabı (`/hesap/P000002`) > Buy-in > tutar 5.000 TRY.
+  2. **Comp talebi ve onay**: Host comp ister (2.500 TRY, onay eşiği 2.000 TRY) > müdür Comp ekranında kararı kaydeder.
+  3. **Folio tahsilatı**: Volkov'un S Vista rezervasyonu > Tahsilat al > 200 TRY nakit.
+- Betik (tarayıcıda, gerçek formlarla): `clients/web/scripts/demo-scenario.mjs`. Önce bu üç yazma adımını yapar, sonra
+  okuma kontrollerini koyu ve açık temada çalıştırır; en çok 6 görüntü `docs/denetim/2026-12-06-demo/` içine yazılır.
+  Çalıştırma: `SGT_FAKE_OIDC=http://127.0.0.1:8099 SGT_OIDC_AUTHORITY=http://127.0.0.1:8099/realms/sgt node scripts/demo-scenario.mjs`
+  (yerel sahte OIDC için `node scripts/demo-fake-oidc.mjs 8099`).
+- Betik her çalıştırıldığında üç yazma adımını yeniden yapar (yeni buy-in, comp talebi ve tahsilat kaydı oluşur); önce
+  `build/demo.sh reset --yes` ile temiz veri alın, sonra bir kez çalıştırın.

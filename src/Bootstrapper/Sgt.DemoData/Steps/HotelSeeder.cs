@@ -8,11 +8,11 @@ using Sgt.Modules.Loyalty.Application.DirectComps;
 namespace Sgt.DemoData.Steps;
 
 /// <summary>
-/// S Vista: misafirler (oyuncularla aynı kişiler, belge eşleşmesiyle bağlı) ve konaklamalar. Oda tipleri, odalar ve temizlik
-/// kurulumda (<see cref="HotelDesk"/>) yazılır. Casino host'u bir oyuncu için oda comp'u verir ve rezervasyon ister; müdür onaylar;
+/// S Vista: misafirler (oyuncularla aynı kişiler, belge eşleşmesiyle bağlı) ve konaklamalar. Oda tipleri ve odalar
+/// kurulumda (<see cref="HotelDesk"/>) yazılır; konaklama odaları burada temizlenip hazırlanır. Casino host'u bir oyuncu için oda comp'u verir ve rezervasyon ister; müdür onaylar;
 /// giriş, gece ücreti, F&amp;B oda hesabı ve comp ödemesi folioya işler.
 /// </summary>
-public sealed class HotelSeeder(DemoCommands commands, FoodBeverageDesk fb, DemoOutbox outbox) : IDemoStep
+public sealed class HotelSeeder(DemoCommands commands, FoodBeverageDesk fb, HotelDesk hotel, DemoOutbox outbox) : IDemoStep
 {
     public int Order => 80;
 
@@ -46,6 +46,11 @@ public sealed class HotelSeeder(DemoCommands commands, FoodBeverageDesk fb, Demo
             "oda comp", h => h.Handle(new GiveDirectCompCommand(run.Tenant, compId, players[0].Id, "Room", "TRY", 6_000m, "Oda ikramı (demo)", run.Audit(DemoUsers.Host.Id)), ct));
         await commands.Try<ICommandHandler<DecideDirectCompCommand>>(h => h.Handle(new DecideDirectCompCommand(run.Tenant, compId, true, run.Audit(DemoUsers.CasinoManager.Id)), ct));
         await outbox.DrainAll(ct);
+
+        foreach (var index in HotelDesk.GuestRoomIndexes)
+        {
+            await hotel.Ready(run, rooms[index], ct);
+        }
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(run.Clock.UtcNow, BusinessCalendar.TimeZone).DateTime);
         var casinoStay = await CasinoStay(run, typeIds[1], today, players[0].Id, guests[0], rooms[6], ct);

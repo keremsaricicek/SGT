@@ -27,7 +27,8 @@ public sealed class LiveFloor(CageDesk cage, PitDesk pit) : IDemoStep
             run.Clock.Set(run.Timeline.Now);
         }
 
-        var shiftId = await cage.OpenShift(run, ct);
+        // Bugünün açık vardiyası müdürdür: demo sunumunda müdür buy-in yapabilsin (kasiyer hesap ekranına erişmez).
+        var shiftId = await cage.OpenShiftAs(run, DemoUsers.CasinoManager.Id, ct);
         var tables = run.Tables.Where((_, i) => i % TablesEvery == 0).ToList();
         foreach (var table in tables)
         {
@@ -40,7 +41,7 @@ public sealed class LiveFloor(CageDesk cage, PitDesk pit) : IDemoStep
         {
             var table = run.Pick(tables);
             var buyIn = table.MinBet * run.Next(10, 31);
-            await cage.SellChips(run, shiftId, player.Id, buyIn, table.Currency, ct);
+            await cage.SellChips(run, shiftId, player.Id, buyIn, table.Currency, ct, DemoUsers.CasinoManager.Id);
             await pit.StartRating(run, table.Id, player.Id, ct);
         }
     }

@@ -35,6 +35,8 @@ public sealed class DaySimulator(RateBoard rates, CageDesk cage, PitDesk pit, Da
         {
             foreach (var day in run.Timeline.PastDays)
             {
+                // Önceki günün arka plan boşaltması bitmeden yeni günün kasa işlemleri başlamaz (vardiya satırı yarışı).
+                await drain.Pending;
                 var plan = new DayPlan();
                 var rated = PlanDay(run, day, plan, ratedBefore, drain);
                 await plan.Run(run.Clock, ct);

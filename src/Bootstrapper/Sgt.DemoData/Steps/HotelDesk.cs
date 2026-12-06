@@ -16,6 +16,12 @@ public sealed class HotelDesk(DemoCommands commands)
         ("STD", "Standart Oda", 2, 3_200m), ("DLX", "Deluxe Oda", 3, 4_800m), ("STE", "Suit", 4, 8_500m),
     ];
 
+    /// <summary>Konaklama odaları (<see cref="DemoRun.Rooms"/> dizinleri): kurulumda hazırlanır, bugünkü misafirler bunlara yerleşir.</summary>
+    public static readonly int[] GuestRoomIndexes = [0, 6, 11];
+
+    /// <summary>Son yedi gün her biri farklı bir oda temizler (konaklama odaları hariç); günün sırası bu dizinden alınır.</summary>
+    public static readonly int[] HousekeepingRoomIndexes = [1, 2, 3, 4, 5, 7, 8, 9, 10];
+
     public async Task DefineRooms(DemoRun run, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -35,14 +41,14 @@ public sealed class HotelDesk(DemoCommands commands)
             await commands.Ask<ICommandHandler<DefineRoomCommand, Guid>, Guid>(
                 "oda", h => h.Handle(new DefineRoomCommand(run.Tenant, id, number, floor, type, run.Audit(DemoUsers.CasinoManager.Id)), ct));
         }
+    }
 
-        // Kurulumda her oda temizlenir: başlat, bitir (kat görevlisi), denetle (farklı kullanıcı).
-        foreach (var room in run.Rooms)
-        {
-            await Clean(run, room, HousekeepingAction.Start, DemoUsers.Cashier, ct);
-            await Clean(run, room, HousekeepingAction.Finish, DemoUsers.Cashier, ct);
-            await Clean(run, room, HousekeepingAction.Inspect, DemoUsers.CasinoManager, ct);
-        }
+    /// <summary>Konaklama için hazır oda: başlat, bitir (kat görevlisi), denetle (farklı kullanıcı).</summary>
+    public async Task Ready(DemoRun run, Guid room, CancellationToken ct)
+    {
+        await Clean(run, room, HousekeepingAction.Start, DemoUsers.Cashier, ct);
+        await Clean(run, room, HousekeepingAction.Finish, DemoUsers.Cashier, ct);
+        await Clean(run, room, HousekeepingAction.Inspect, DemoUsers.CasinoManager, ct);
     }
 
     /// <summary>Temizlik adımı: tek bir işlem (başlat / bitir / denetle) bir odada.</summary>
