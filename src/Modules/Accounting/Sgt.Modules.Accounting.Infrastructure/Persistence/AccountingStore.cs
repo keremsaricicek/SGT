@@ -10,6 +10,9 @@ using Sgt.Modules.Accounting.Domain;
 namespace Sgt.Modules.Accounting.Infrastructure.Persistence;
 
 /// <summary>Bir istek boyunca saklanacak yeni yevmiyeler ve okunan karar satırları (aynı unit of work içinde yazılır).</summary>
+/// <summary>Bakiye özeti üretilecek kapanış (Generation: 0 ilk kilit, ≥1 yeniden kapatma).</summary>
+internal sealed record ClosedMonth(TenantId TenantId, int Year, int Month, int Generation);
+
 internal sealed class TrackedAccounting
 {
     public List<Journal> NewJournals { get; } = [];
@@ -25,7 +28,7 @@ internal sealed class TrackedAccounting
     public Dictionary<string, AccountRow> Accounts { get; } = [];
 
     /// <summary>Bu işlemde kapatılan dönemler: kilitle aynı işlemde bakiye özeti üretilir.</summary>
-    public List<PeriodLock> ClosedPeriods { get; } = [];
+    public List<ClosedMonth> ClosedPeriods { get; } = [];
 }
 
 internal static class AuditMapping
@@ -376,7 +379,8 @@ internal sealed class PeriodRepository(AccountingDbContext db, TrackedAccounting
         var (year, month) = (date.Year, date.Month);
         return db.PeriodLocks.AsNoTracking().AnyAsync(
             p => p.TenantId == tenantId.Value && p.Year == year && p.Month == month
-                && !db.PeriodReopenings.Any(r => r.TenantId == p.TenantId && r.Year == p.Year && r.Month == p.Month && r.Status == "Approved"), ct);
+                && !db.PeriodReopenings.Any(r => r.TenantId == p.TenantId && r.Year == p.Year && r.Month == p.Month && r.Status == "Approved"
+                    && !db.PeriodReclosures.Any(c => c.TenantId == r.TenantId && c.ReopeningId == r.Id)), ct);
     }
 
     public Task<bool> Exists(TenantId tenantId, int year, int month, CancellationToken ct) =>
@@ -393,7 +397,34 @@ internal sealed class PeriodRepository(AccountingDbContext db, TrackedAccounting
         var row = new PeriodLockRow { TenantId = periodLock.TenantId.Value, Id = periodLock.Id, Year = periodLock.Year, Month = periodLock.Month, LockedAt = periodLock.LockedAt };
         AuditMapping.Copy(periodLock.Audit, row);
         db.PeriodLocks.Add(row);
-        tracked.ClosedPeriods.Add(periodLock);
+        tracked.ClosedPeriods.Add(new ClosedMonth(periodLock.TenantId, periodLock.Year, periodLock.Month, 0));
+    }
+
+    public async Task<Guid?> OpenReopeningId(TenantId tenantId, int year, int month, CancellationToken ct) =>
+        await db.PeriodReopenings.AsNoTracking()
+            .Where(r => r.TenantId == tenantId.Value && r.Year == year && r.Month == month && r.Status == "Approved"
+                && !db.PeriodReclosures.Any(c => c.TenantId == r.TenantId && c.ReopeningId == r.Id))
+            .Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
+
+    public async Task<PeriodReclosure?> GetReclosure(TenantId tenantId, Guid id, CancellationToken ct)
+    {
+        var r = await db.PeriodReclosures.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId.Value && x.Id == id, ct);
+        return r is null ? null : new PeriodReclosure(r.Id, new TenantId(r.TenantId), r.Year, r.Month, r.ReopeningId, r.Generation, AuditMapping.ToAudit(r), r.ClosedAt);
+    }
+
+    public async Task<int> LastGeneration(TenantId tenantId, int year, int month, CancellationToken ct) =>
+        await db.PeriodReclosures.AsNoTracking().Where(r => r.TenantId == tenantId.Value && r.Year == year && r.Month == month).MaxAsync(r => (int?)r.Generation, ct) ?? 0;
+
+    public void AddReclosure(PeriodReclosure reclosure)
+    {
+        var row = new PeriodReclosureRow
+        {
+            TenantId = reclosure.TenantId.Value, Id = reclosure.Id, Year = reclosure.Year, Month = reclosure.Month, ReopeningId = reclosure.ReopeningId,
+            Generation = reclosure.Generation, ClosedAt = reclosure.At,
+        };
+        AuditMapping.Copy(reclosure.Audit, row);
+        db.PeriodReclosures.Add(row);
+        tracked.ClosedPeriods.Add(new ClosedMonth(reclosure.TenantId, reclosure.Year, reclosure.Month, reclosure.Generation));
     }
 
     public async Task<IReadOnlyList<PeriodLock>> List(TenantId tenantId, int? beforeKey, int take, CancellationToken ct)
@@ -524,13 +555,13 @@ internal sealed class AccountingUnitOfWork(AccountingDbContext db, TrackedAccoun
     }
 
     /// <summary>Kapanan ayın hesap + para birimi bazında NET hareketi (append-only özet). Kapalı ay değişmediği için özet her zaman doğrudur; raporlar açılışı buradan okur.</summary>
-    private async Task SnapshotPeriod(PeriodLock period, CancellationToken ct)
+    private async Task SnapshotPeriod(ClosedMonth period, CancellationToken ct)
     {
         var start = new DateOnly(period.Year, period.Month, 1);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
-            INSERT INTO accounting.period_balances (tenant_id, year, month, account_code, currency, amount, try_amount)
-            SELECT l.tenant_id, {period.Year}, {period.Month}, l.account_code, l.currency, SUM(l.amount), SUM(l.try_amount)
+            INSERT INTO accounting.period_balances (tenant_id, year, month, generation, account_code, currency, amount, try_amount)
+            SELECT l.tenant_id, {period.Year}, {period.Month}, {period.Generation}, l.account_code, l.currency, SUM(l.amount), SUM(l.try_amount)
             FROM accounting.journals j
             JOIN accounting.journal_lines l ON l.tenant_id = j.tenant_id AND l.journal_id = j.id
             WHERE j.tenant_id = {period.TenantId.Value} AND j.entry_date >= {start} AND j.entry_date < {start.AddMonths(1)}
@@ -578,6 +609,7 @@ internal sealed class ReportReader(AccountingDbContext db) : IReportReader
             SELECT b.account_code, b.currency, SUM(b.amount) AS amount, SUM(b.try_amount) AS try_amount
             FROM accounting.period_balances b
             WHERE b.tenant_id = @tenant AND (b.year * 100 + b.month) = ANY(@closed)
+                AND b.generation = (SELECT max(m.generation) FROM accounting.period_balances m WHERE m.tenant_id = b.tenant_id AND m.year = b.year AND m.month = b.month)
             GROUP BY b.account_code, b.currency),
         live AS (
             SELECT l.account_code, l.currency,
@@ -635,7 +667,8 @@ internal sealed class ReportReader(AccountingDbContext db) : IReportReader
     {
         await using var command = new NpgsqlCommand(
             "SELECT l.year, l.month FROM accounting.period_locks l WHERE l.tenant_id = @tenant "
-            + "AND NOT EXISTS (SELECT 1 FROM accounting.period_reopenings r WHERE r.tenant_id = l.tenant_id AND r.year = l.year AND r.month = l.month AND r.status = 'Approved') ORDER BY l.year, l.month", connection, (NpgsqlTransaction)transaction.GetDbTransaction());
+            + "AND NOT EXISTS (SELECT 1 FROM accounting.period_reopenings r WHERE r.tenant_id = l.tenant_id AND r.year = l.year AND r.month = l.month AND r.status = 'Approved' "
+            + "AND NOT EXISTS (SELECT 1 FROM accounting.period_reclosures c WHERE c.tenant_id = r.tenant_id AND c.reopening_id = r.id)) ORDER BY l.year, l.month", connection, (NpgsqlTransaction)transaction.GetDbTransaction());
         command.Parameters.AddWithValue("tenant", tenantId.Value);
         var months = new List<(int, int)>();
         await using var reader = await command.ExecuteReaderAsync(ct);

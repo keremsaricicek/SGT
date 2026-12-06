@@ -134,6 +134,14 @@ internal sealed partial class HotelUnitOfWork
             }
 
             PublishChanges(charge.TenantId, "UnmatchedCharge", charge.Id, charge.PendingChanges);
+
+            // Spec 053: elle reddedilen (geçerli) kayıt için muhasebeye alacak kapanışı. Geçersiz kayıt (tutar 0, para birimi XXX) zaten tanınmamıştır.
+            if (charge.PendingChanges.FirstOrDefault(c => c.Kind == "UnmatchedChargeRejected") is { } rejected && charge is { Status: UnmatchedStatus.Rejected, Amount: > 0 })
+            {
+                Add(new FbRoomChargeRejectedV1(
+                    Guid.NewGuid(), rejected.Audit.CorrelationId, rejected.At, charge.TenantId, rejected.Audit, charge.TabId, charge.Id, charge.RoomReference, charge.Currency, charge.Amount));
+            }
+
             charge.ClearPendingChanges();
         }
     }

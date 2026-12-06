@@ -4,7 +4,7 @@ using Sgt.Modules.Accounting.Domain;
 
 namespace Sgt.Modules.Accounting.Application.Periods;
 
-/// <summary>RequestId istemcinin idempotency anahtarıdır. Kapatma geri alınmaz (Spec 034 KK9).</summary>
+/// <summary>RequestId istemcinin idempotency anahtarıdır. Kapatma geri alınmaz; yalnız dört gözlü yeniden açma (Spec 052) ve ardından yeniden kapatma vardır.</summary>
 public sealed record ClosePeriodCommand(TenantId TenantId, Guid RequestId, int Year, int Month, AuditContext Audit);
 
 public sealed record ListPeriodsQuery(TenantId TenantId, string? Cursor, int Limit);
@@ -25,12 +25,28 @@ public sealed class ClosePeriodHandler(IPeriodRepository periods, IAccountingOut
             return existing.Year == command.Year && existing.Month == command.Month ? existing.Id : AccountingErrors.DuplicateRequestMismatch;
         }
 
-        if (await periods.Exists(command.TenantId, command.Year, command.Month, ct))
+        var existingReclosure = await periods.GetReclosure(command.TenantId, command.RequestId, ct);
+        if (existingReclosure is not null)
         {
-            return AccountingErrors.PeriodAlreadyClosed;
+            return existingReclosure.IsSameRequest(command.Year, command.Month) ? existingReclosure.Id : AccountingErrors.DuplicateRequestMismatch;
         }
 
         var at = clock.UtcNow;
+        if (await periods.Exists(command.TenantId, command.Year, command.Month, ct))
+        {
+            // Kilit var: yalnız onaylı yeniden açılmış (etkin açık) dönem tekrar kapatılabilir.
+            if (await periods.OpenReopeningId(command.TenantId, command.Year, command.Month, ct) is not { } reopeningId)
+            {
+                return AccountingErrors.PeriodAlreadyClosed;
+            }
+
+            var generation = await periods.LastGeneration(command.TenantId, command.Year, command.Month, ct) + 1;
+            periods.AddReclosure(new PeriodReclosure(command.RequestId, command.TenantId, command.Year, command.Month, reopeningId, generation, command.Audit, at));
+            outbox.Add(Changes.Of(command.TenantId, command.Audit, at, command.RequestId, "PeriodReclosed", $"{command.Year}-{command.Month:00} nesil {generation}"));
+            await unitOfWork.Commit(ct);
+            return command.RequestId;
+        }
+
         var periodLock = new PeriodLock(command.RequestId, command.TenantId, command.Year, command.Month, command.Audit, at);
         periods.Add(periodLock);
         outbox.Add(Changes.Of(command.TenantId, command.Audit, at, periodLock.Id, "PeriodClosed", $"{command.Year}-{command.Month:00}"));

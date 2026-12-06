@@ -461,6 +461,10 @@ namespace Sgt.Modules.Accounting.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("month");
 
+                    b.Property<int>("Generation")
+                        .HasColumnType("integer")
+                        .HasColumnName("generation");
+
                     b.Property<string>("AccountCode")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -480,7 +484,7 @@ namespace Sgt.Modules.Accounting.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("try_amount");
 
-                    b.HasKey("TenantId", "Year", "Month", "AccountCode", "Currency")
+                    b.HasKey("TenantId", "Year", "Month", "Generation", "AccountCode", "Currency")
                         .HasName("pk_period_balances");
 
                     b.ToTable("period_balances", "accounting");
@@ -536,6 +540,70 @@ namespace Sgt.Modules.Accounting.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_period_locks_tenant_id_year_month");
 
                     b.ToTable("period_locks", "accounting");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Accounting.Infrastructure.Persistence.PeriodReclosureRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<int>("Generation")
+                        .HasColumnType("integer")
+                        .HasColumnName("generation");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer")
+                        .HasColumnName("month");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<Guid>("ReopeningId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reopening_id");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_period_reclosures");
+
+                    b.HasIndex("TenantId", "ReopeningId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_period_reclosures_tenant_id_reopening_id");
+
+                    b.HasIndex("TenantId", "Year", "Month", "Generation")
+                        .IsUnique()
+                        .HasDatabaseName("ix_period_reclosures_tenant_id_year_month_generation");
+
+                    b.ToTable("period_reclosures", "accounting");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Accounting.Infrastructure.Persistence.PeriodReopeningRow", b =>
@@ -623,7 +691,7 @@ namespace Sgt.Modules.Accounting.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Year", "Month")
                         .IsUnique()
                         .HasDatabaseName("ux_period_reopenings_one_active")
-                        .HasFilter("status IN ('Pending','Approved')");
+                        .HasFilter("status = 'Pending'");
 
                     b.ToTable("period_reopenings", "accounting");
                 });
@@ -868,6 +936,16 @@ namespace Sgt.Modules.Accounting.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_journal_lines_journals_tenant_id_journal_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Accounting.Infrastructure.Persistence.PeriodReclosureRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Accounting.Infrastructure.Persistence.PeriodReopeningRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReopeningId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_period_reclosures_period_reopenings_tenant_id_reopening_id");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Accounting.Infrastructure.Persistence.ReversalRow", b =>

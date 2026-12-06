@@ -157,10 +157,16 @@ public static class AccountingEndpoints
             .RequirePermission("accounting.period:reopen_approve").ProducesNoContentCommand();
     }
 
-    private static void MapDefaultMappings(RouteGroupBuilder api) =>
-        api.MapPost("/mappings/apply-defaults", async (ReasonRequest body, IRequestContext request, ICommandHandler<ApplyDefaultMappingsCommand, DefaultMappingsResult> handler, CancellationToken ct) =>
+    private static void MapDefaultMappings(RouteGroupBuilder api)
+    {
+        api.MapPost("/mappings/propose-defaults", async (ReasonRequest body, IRequestContext request, ICommandHandler<ApplyDefaultMappingsCommand, DefaultMappingsResult> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new ApplyDefaultMappingsCommand(request.TenantId, audit), ct)).ToHttp(Results.Ok)))
-            .RequirePermission("accounting.mapping:approve").Produces<DefaultMappingsResult>(StatusCodes.Status200OK).ProducesCommandProblems();
+            .RequirePermission("accounting.mapping:propose").Produces<DefaultMappingsResult>(StatusCodes.Status200OK).ProducesCommandProblems();
+
+        api.MapPost("/mappings/approve-defaults", async (ReasonRequest body, IRequestContext request, ICommandHandler<ApproveDefaultMappingsCommand, ApproveDefaultsResult> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new ApproveDefaultMappingsCommand(request.TenantId, audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("accounting.mapping:approve").Produces<ApproveDefaultsResult>(StatusCodes.Status200OK).ProducesCommandProblems();
+    }
 
     private static void MapSuspenseAndPeriods(RouteGroupBuilder api)
     {

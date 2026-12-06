@@ -202,6 +202,8 @@ public sealed class HotelCasinoApiTests(ApiFactory api) : IClassFixture<ApiFacto
         await FbCharge(other, "YOK-998", 5m);
         Assert.Equal(HttpStatusCode.BadRequest, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/unmatched-charges/{other}/reject", new { note = "", reasonCode = "HOTEL" })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/unmatched-charges/{other}/reject", new { note = "Oda bulunamadı", reasonCode = "HOTEL" })).StatusCode);
+        Assert.Equal(1, await _h.Count($"SELECT count(*) FROM hotel.outbox_messages WHERE type LIKE '%FbRoomChargeRejectedV1%' AND payload::text LIKE '%{other}%'"));
+        Assert.Equal(0, await _h.Count($"SELECT count(*) FROM hotel.outbox_messages WHERE type LIKE '%FbRoomChargeRejectedV1%' AND payload::text LIKE '%{lost}%'"));
         Assert.Equal(HttpStatusCode.Conflict, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/unmatched-charges/{other}/assign", new { reservationId = res, reasonCode = "HOTEL" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await s.Desk.PostAsJsonAsync($"/api/v1/hotel/unmatched-charges/{Guid.NewGuid()}/reject", new { note = "x", reasonCode = "HOTEL" })).StatusCode);
 

@@ -65,6 +65,7 @@ public static class AccountingInfrastructureModule
         AddConsumer<FbCompRedeemedV1, FbCompPostingConsumer>(services);
         AddConsumer<FbRoomChargeRequestedV1, FbRoomChargePostingConsumer>(services);
         AddConsumer<HotelFolioChangedV1, HotelFolioPostingConsumer>(services);
+        AddConsumer<FbRoomChargeRejectedV1, FbRoomChargeRejectedPostingConsumer>(services);
         AddConsumer<PayrollPaidV1, PayrollPaidPostingConsumer>(services);
         AddConsumer<StaffAdvanceApprovedV1, StaffAdvancePostingConsumer>(services);
         AddConsumer<TroncDistributedV1, TroncPostingConsumer>(services);
@@ -90,6 +91,7 @@ public static class AccountingInfrastructureModule
         services.AddScoped<ICommandHandler<ReprocessSuspenseCommand, ReprocessSummary>, ReprocessSuspenseHandler>();
         services.AddScoped<IQueryHandler<ListSuspenseQuery, Result<SuspensePage>>, ListSuspenseHandler>();
         services.AddScoped<ICommandHandler<ApplyDefaultMappingsCommand, DefaultMappingsResult>, ApplyDefaultMappingsHandler>();
+        services.AddScoped<ICommandHandler<ApproveDefaultMappingsCommand, ApproveDefaultsResult>, ApproveDefaultMappingsHandler>();
         services.AddScoped<ICommandHandler<ClosePeriodCommand, Guid>, ClosePeriodHandler>();
         services.AddScoped<ICommandHandler<RequestPeriodReopeningCommand, Guid>, RequestPeriodReopeningHandler>();
         services.AddScoped<ICommandHandler<DecidePeriodReopeningCommand>, DecidePeriodReopeningHandler>();

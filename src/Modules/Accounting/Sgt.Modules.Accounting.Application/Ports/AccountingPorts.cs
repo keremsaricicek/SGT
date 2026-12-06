@@ -124,6 +124,17 @@ public interface IPeriodRepository
 
     void Add(PeriodLock periodLock);
 
+    /// <summary>Onaylanmış ve henüz yeniden kapatılmamış açma talebinin kimliği (dönem etkin açıksa); yoksa null.</summary>
+    Task<Guid?> OpenReopeningId(TenantId tenantId, int year, int month, CancellationToken ct);
+
+    Task<PeriodReclosure?> GetReclosure(TenantId tenantId, Guid id, CancellationToken ct);
+
+    /// <summary>Dönemin son kapanış nesli (yalnız ilk kilit varsa 0).</summary>
+    Task<int> LastGeneration(TenantId tenantId, int year, int month, CancellationToken ct);
+
+    /// <summary>Kilit yazımıyla aynı işlemde yeni nesil bakiye özeti üretilir.</summary>
+    void AddReclosure(PeriodReclosure reclosure);
+
     /// <summary>(yıl, ay) azalan, imleçli; beforeKey = yıl*100+ay; Take+1 satır döner.</summary>
     Task<IReadOnlyList<PeriodLock>> List(TenantId tenantId, int? beforeKey, int take, CancellationToken ct);
 }

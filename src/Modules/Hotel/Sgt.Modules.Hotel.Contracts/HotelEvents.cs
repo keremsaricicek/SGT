@@ -114,3 +114,22 @@ public sealed record HotelPaymentRefundedV1(
 {
     public string Summary => $"Otel ödeme iadesi {FolioId}: {Method} {Amount} {Currency}";
 }
+
+/// <summary>
+/// Otelin eşleşmeyen F&amp;B oda hesabı kaydını reddetmesi (Spec 053 KK1). F&amp;B adisyonu oda hesabına yazılmış sayılmış (muhasebe alacağı tanınmış) ama
+/// hiçbir folio'ya yazılmadı: muhasebe alacağı kapatır. Currency/Amount orijinal F&amp;B ödemesinin birim ve tutarıdır (geçersiz kayıt için bu olay üretilmez).
+/// </summary>
+public sealed record FbRoomChargeRejectedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid TabId,
+    Guid PaymentId,
+    string RoomReference,
+    string Currency,
+    decimal Amount) : IAuditableEvent
+{
+    public string Summary => $"Reddedilen F&B oda hesabı {TabId}: {Amount} {Currency}";
+}

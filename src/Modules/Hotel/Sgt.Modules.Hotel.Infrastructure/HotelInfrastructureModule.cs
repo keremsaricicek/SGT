@@ -33,6 +33,7 @@ public static class HotelInfrastructureModule
         services.AddIntegrationEventType<HotelFolioChangedV1>();
         services.AddIntegrationEventType<HotelPaymentReceivedV1>();
         services.AddIntegrationEventType<HotelPaymentRefundedV1>();
+        services.AddIntegrationEventType<FbRoomChargeRejectedV1>();
 
         services.AddScoped<TrackedHotel>();
         services.AddScoped<IRoomTypeRepository, RoomTypeRepository>();

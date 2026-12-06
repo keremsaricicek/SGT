@@ -97,9 +97,26 @@ internal sealed class FakePeriods : IPeriodRepository
 {
     public List<PeriodLock> Locks { get; } = [];
 
-    public HashSet<(int Year, int Month)> Reopened { get; } = [];
+    /// <summary>Onaylı ve henüz yeniden kapatılmamış açmalar (dönem → talep kimliği).</summary>
+    public Dictionary<(int Year, int Month), Guid> Reopened { get; } = [];
 
-    public Task<bool> IsClosed(TenantId tenantId, DateOnly date, CancellationToken ct) => Task.FromResult(Locks.Any(l => l.Covers(date)) && !Reopened.Contains((date.Year, date.Month)));
+    public List<PeriodReclosure> Reclosures { get; } = [];
+
+    public Task<bool> IsClosed(TenantId tenantId, DateOnly date, CancellationToken ct) => Task.FromResult(Locks.Any(l => l.Covers(date)) && !Reopened.ContainsKey((date.Year, date.Month)));
+
+    public Task<Guid?> OpenReopeningId(TenantId tenantId, int year, int month, CancellationToken ct) =>
+        Task.FromResult(Reopened.TryGetValue((year, month), out var id) ? (Guid?)id : null);
+
+    public Task<PeriodReclosure?> GetReclosure(TenantId tenantId, Guid id, CancellationToken ct) => Task.FromResult(Reclosures.FirstOrDefault(r => r.Id == id));
+
+    public Task<int> LastGeneration(TenantId tenantId, int year, int month, CancellationToken ct) =>
+        Task.FromResult(Reclosures.Where(r => r.Year == year && r.Month == month).Select(r => r.Generation).DefaultIfEmpty(0).Max());
+
+    public void AddReclosure(PeriodReclosure reclosure)
+    {
+        Reclosures.Add(reclosure);
+        Reopened.Remove((reclosure.Year, reclosure.Month));
+    }
 
     public Task<bool> Exists(TenantId tenantId, int year, int month, CancellationToken ct) => Task.FromResult(Locks.Any(l => l.Year == year && l.Month == month));
 
@@ -124,14 +141,14 @@ internal sealed class FakeReopenings(FakePeriods periods) : IPeriodReopeningRepo
         Items[reopening.Id] = reopening;
         if (reopening.Decision.Status == DecisionStatus.Approved)
         {
-            periods.Reopened.Add((reopening.Year, reopening.Month));
+            periods.Reopened[(reopening.Year, reopening.Month)] = reopening.Id;
         }
     }
 
     public Task<bool> HasPending(TenantId tenantId, int year, int month, CancellationToken ct) =>
         Task.FromResult(Items.Values.Any(r => r.Year == year && r.Month == month && r.Decision.IsPending));
 
-    public Task<bool> IsReopened(TenantId tenantId, int year, int month, CancellationToken ct) => Task.FromResult(periods.Reopened.Contains((year, month)));
+    public Task<bool> IsReopened(TenantId tenantId, int year, int month, CancellationToken ct) => Task.FromResult(periods.Reopened.ContainsKey((year, month)));
 
     public Task<IReadOnlyList<PeriodReopening>> List(TenantId tenantId, ReopeningPageRequest page, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PeriodReopening>>(Items.Values.Where(r => page.Status is null || r.Decision.Status == page.Status).Take(page.Take).ToList());

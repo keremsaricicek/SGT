@@ -214,6 +214,20 @@ public sealed class TroncPostingConsumer(IAutoPoster poster, IAccountingInbox in
 }
 
 /// <summary>
+/// Otelin reddettiği F&amp;B oda hesabı kaydı (Spec 053 KK1): orijinal <c>fb.room_charge</c> alacağı AYNI birim/tutarla negatif gerçekle kapanır.
+/// Yeni anahtar tanımlamaz (Keys boş); eşleme <c>fb.room_charge</c>'tan gelir. Kaynak kimliği ödeme kimliğinden türetilir ki orijinal kayıtla çakışmasın;
+/// aynı ret iki kez gelse tek kayıt oluşur.
+/// </summary>
+public sealed class FbRoomChargeRejectedPostingConsumer(IAutoPoster poster, IAccountingInbox inbox, IAccountingUnitOfWork unitOfWork) : PostingConsumer<FbRoomChargeRejectedV1>(poster, inbox, unitOfWork)
+{
+    public override IReadOnlyList<SourceKeyInfo> Keys { get; } = [];
+
+    protected override Guid SourceId(FbRoomChargeRejectedV1 e) => new(System.Security.Cryptography.SHA256.HashData(e.PaymentId.ToByteArray().Concat("room-charge-rejected"u8.ToArray()).ToArray())[..16]);
+
+    protected override IReadOnlyList<SourceFact> Facts(FbRoomChargeRejectedV1 e) => One("fb.room_charge", e.Currency, -e.Amount, $"F&B oda hesabı reddedildi {e.TabId}");
+}
+
+/// <summary>
 /// Otel (S Vista) folio hareketleri (HotelFolioChangedV1) → gelir, depozito, tahsilat gerçekleri (Folio para biriminde, brüt tutar; vergi oranı eşlemede
 /// yapılandırılır, brüt − net = vergi). Eşleme tohumu yoktur: her anahtar için eşleme tanımlanana kadar gerçekler askıya düşer (kaybolmaz).
 /// Tekrar kararı folio kaleminin kimliğine dayanır (farklı olay kimlikli çift teslimat çift kayıt üretmez).
