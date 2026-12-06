@@ -67,6 +67,14 @@ internal sealed class FakeEmployees : IEmployeeRepository
         Task.FromResult<IReadOnlyList<EmployeeSummary>>(_employees.Values.OrderBy(e => e.Number.Value)
             .Select((e, i) => new EmployeeSummary(e.Id.Value, e.Number.Value, e.Details.FirstName, e.Details.LastName, e.Status, i + 1)).Take(page.Take).ToList());
 
+    public Task<IReadOnlyList<EmployeeSummary>> Lookup(TenantId tenantId, string? term, long? afterSequence, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<EmployeeSummary>>(_employees.Values.Where(e => e.IsActive).OrderBy(e => e.Number.Value)
+            .Select((e, i) => new EmployeeSummary(e.Id.Value, e.Number.Value, e.Details.FirstName, e.Details.LastName, e.Status, i + 1))
+            .Where(r => (afterSequence is null || r.Sequence > afterSequence)
+                && (string.IsNullOrEmpty(term) || r.FirstName.StartsWith(term, StringComparison.OrdinalIgnoreCase) || r.LastName.StartsWith(term, StringComparison.OrdinalIgnoreCase)
+                    || r.Number.StartsWith(term, StringComparison.OrdinalIgnoreCase)))
+            .Take(take).ToList());
+
     public Task<IReadOnlyDictionary<EmployeeId, string>> ActiveNumbers(TenantId tenantId, IReadOnlyCollection<EmployeeId> ids, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<EmployeeId, string>>(_employees.Values.Where(e => ids.Contains(e.Id) && e.IsActive).ToDictionary(e => e.Id, e => e.Number.Value));
 

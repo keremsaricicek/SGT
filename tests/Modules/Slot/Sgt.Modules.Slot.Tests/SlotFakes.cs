@@ -14,8 +14,16 @@ internal sealed class FakeMachines : ISlotMachineRepository
 
     public void Update(SlotMachine machine) => _items[machine.Id] = machine;
 
-    public Task<SlotMachine?> Get(TenantId tenantId, Guid machineId, CancellationToken ct) =>
-        Task.FromResult(_items.Values.FirstOrDefault(m => m.TenantId == tenantId && m.Id == machineId));
+    public int GetCalls { get; private set; }
+
+    public Task<IReadOnlyList<SlotMachine>> GetMany(TenantId tenantId, IReadOnlyCollection<Guid> machineIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<SlotMachine>>(_items.Values.Where(m => m.TenantId == tenantId && machineIds.Contains(m.Id)).ToList());
+
+    public Task<SlotMachine?> Get(TenantId tenantId, Guid machineId, CancellationToken ct)
+    {
+        GetCalls++;
+        return Task.FromResult(_items.Values.FirstOrDefault(m => m.TenantId == tenantId && m.Id == machineId));
+    }
 
     public Task<SlotMachine?> GetByAsset(TenantId tenantId, string assetNumber, CancellationToken ct) =>
         Task.FromResult(_items.Values.FirstOrDefault(m => m.TenantId == tenantId && string.Equals(m.AssetNumber, assetNumber.Trim(), StringComparison.OrdinalIgnoreCase)));
@@ -38,10 +46,11 @@ internal sealed class FakeLedger : IMeterLedger
 
     public void Add(TenantId tenantId, RecordedReading reading) => Readings.Add((tenantId, reading));
 
-    public Task<IReadOnlyList<RecordedReading>> ReadingsBetween(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, Guid? machineId, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<RecordedReading>>(Readings
+    public Task<IReadOnlyList<MachineSum>> SumReadingDeltas(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, Guid? machineId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MachineSum>>(Readings
             .Where(r => r.Tenant == tenantId && r.Reading.Reading.ReadAt >= from && r.Reading.Reading.ReadAt < to && (machineId is null || r.Reading.MachineId == machineId))
-            .Select(r => r.Reading).ToList());
+            .GroupBy(r => r.Reading.MachineId)
+            .Select(g => new MachineSum(g.Key, g.Aggregate(SlotMeters.Zero, (s, r) => s.Plus(r.Reading.Delta)))).ToList());
 
     public Task<IReadOnlyList<RecordedReading>> Latest(TenantId tenantId, Guid machineId, int take, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<RecordedReading>>(Readings.Where(r => r.Tenant == tenantId && r.Reading.MachineId == machineId)
@@ -52,9 +61,11 @@ internal sealed class FakeLedger : IMeterLedger
 
     public void Add(MeterAdjustment adjustment) => Adjustments.Add(adjustment);
 
-    public Task<IReadOnlyList<MeterAdjustment>> AdjustmentsBetween(TenantId tenantId, DateOnly from, DateOnly to, Guid? machineId, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<MeterAdjustment>>(Adjustments
-            .Where(a => a.TenantId == tenantId && a.BusinessDate >= from && a.BusinessDate <= to && (machineId is null || a.MachineId == machineId)).ToList());
+    public Task<IReadOnlyList<MachineDaySum>> SumAdjustments(TenantId tenantId, DateOnly from, DateOnly to, Guid? machineId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<MachineDaySum>>(Adjustments
+            .Where(a => a.TenantId == tenantId && a.BusinessDate >= from && a.BusinessDate <= to && (machineId is null || a.MachineId == machineId))
+            .GroupBy(a => (a.MachineId, a.BusinessDate))
+            .Select(g => new MachineDaySum(g.Key.MachineId, g.Key.BusinessDate, g.Aggregate(SlotMeters.Zero, (s, a) => s.Plus(a.Delta)))).ToList());
 }
 
 internal sealed class FakeAlerts : IAlertRepository
@@ -64,8 +75,8 @@ internal sealed class FakeAlerts : IAlertRepository
     public Task<MeterAlert?> Get(TenantId tenantId, Guid alertId, CancellationToken ct) =>
         Task.FromResult(Items.FirstOrDefault(a => a.TenantId == tenantId && a.Id == alertId));
 
-    public Task<bool> ExistsOpen(TenantId tenantId, Guid machineId, AlertKind kind, string detail, CancellationToken ct) =>
-        Task.FromResult(Items.Any(a => a.TenantId == tenantId && a.MachineId == machineId && a.Kind == kind && a.Detail == detail && a.IsOpen));
+    public Task<bool> ExistsOpen(TenantId tenantId, Guid machineId, AlertKind kind, CancellationToken ct) =>
+        Task.FromResult(Items.Any(a => a.TenantId == tenantId && a.MachineId == machineId && a.Kind == kind && a.IsOpen));
 
     public Task<IReadOnlyList<MeterAlert>> List(TenantId tenantId, bool openOnly, int take, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<MeterAlert>>(Items.Where(a => a.TenantId == tenantId && (!openOnly || a.IsOpen)).Take(take).ToList());
