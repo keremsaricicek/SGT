@@ -19,11 +19,12 @@ import { Tabs } from "@/shared/ui/Tabs";
 import type { SgtApi } from "@/shared/api/client";
 import { createTitoService, PAYOUT_STATUSES } from "../api/titoService";
 import type { TitoPayout, TitoRedemption } from "../api/titoService";
-import { PayoutForm, RedeemDecisionForm, RedeemForm } from "./TitoForms";
+import { PayoutForm, RedeemForm } from "./TitoForms";
+import { TicketDecisionForm } from "./TicketDecisionForm";
 import { SCREEN_CAGE_TITO } from "../screens";
 
 type Dialog =
-  | { readonly kind: "redeem" | "redeemDecide" | "pay"; readonly id?: string; readonly summary?: string; readonly payout?: TitoPayout }
+  | { readonly kind: "redeem" | "redeemDecide" | "pay"; readonly id?: string; readonly payout?: TitoPayout }
   | null;
 
 function RedeemTab({ notice, onRedeem }: { notice: string | null; onRedeem: () => void }) {
@@ -96,7 +97,7 @@ function CageTitoContent() {
   const canApprove = policy.can(SCREEN_CAGE_TITO, "approve");
 
   // Onay kutusundan gelen bozdurma kararı: yetki varsa karar penceresi açılır (bağlantı kapanınca düşer).
-  const fromLink: Dialog = link && canApprove ? { kind: "redeemDecide", id: link.id, summary: link.summary } : null;
+  const fromLink: Dialog = link && canApprove ? { kind: "redeemDecide", id: link.id } : null;
   const dialog = picked ?? fromLink;
   const setDialog = setPicked;
 
@@ -145,7 +146,7 @@ function CageTitoContent() {
           />
         ) : null}
         {dialog?.kind === "redeemDecide" && dialog.id ? (
-          <RedeemDecisionForm ticketId={dialog.id} summary={dialog.summary ?? ""} onCancel={closeDialog} onDone={done} />
+          <TicketDecisionForm kind="redeem" ticketId={dialog.id} onCancel={closeDialog} onDone={done} />
         ) : null}
         {dialog?.kind === "pay" && dialog.payout ? (
           <PayoutForm payout={dialog.payout} defaultShiftId={mine.shiftId ?? ""} onCancel={closeDialog} onDone={done} />

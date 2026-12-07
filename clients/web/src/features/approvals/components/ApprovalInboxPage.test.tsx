@@ -27,17 +27,17 @@ describe("ortak onay kutusu", () => {
     expect(screen.getByText("TITO bilet bozdurma (eşik üstü)")).toBeTruthy();
   });
 
-  it("karar bağlantısı hedef ekranı ve kimliği adres çubuğunda taşır; özetten kimlik temizlenir", () => {
+  it("karar bağlantısı yalnız hedef ekran ve kimliği taşır; özet adreste yer almaz", () => {
     const target = decisionTarget(PATH);
     expect(target.href).toBe("/kasa/tito");
-    expect(decisionHref(target, TALEP_ID, `Bilet ${TALEP_ID}`)).toBe(`/kasa/tito?karar=${TALEP_ID}&ozet=${encodeURIComponent("Bilet —")}`);
+    expect(decisionHref(target, TALEP_ID)).toBe(`/kasa/tito?karar=${TALEP_ID}`);
     expect(safeSummary(`x ${OWN_ID} y`)).toBe("x — y");
   });
 
   it("ekranı olmayan karar ucu için bağlantı üretilmez", () => {
     const target = decisionTarget("/api/v1/cage/adjustments/{id}/decision");
     expect(target.href).toBeNull();
-    expect(decisionHref(target, TALEP_ID, "x")).toBeNull();
+    expect(decisionHref(target, TALEP_ID)).toBeNull();
     expect(decisionTarget("/bilinmeyen/{id}").kind).toBeNull();
   });
 });

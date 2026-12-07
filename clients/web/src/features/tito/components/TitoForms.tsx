@@ -5,7 +5,6 @@ import { ShiftSelectField } from "@/shared/cage/ShiftSelectField";
 import { parsePositiveAmount, newRequestId } from "@/shared/format/decimal";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 import { CurrencyField, AmountField } from "@/shared/ui/MoneyFields";
-import { DecisionForm } from "@/shared/ui/DecisionForm";
 import { OperationForm } from "@/shared/ui/OperationForm";
 import { TextField } from "@/shared/ui/form";
 import { Amount } from "@/shared/ui/layout";
@@ -115,25 +114,6 @@ export function VoidRequestForm({ ticketId, onCancel, onDone }: FormProps & { ti
       <p className="hint span-all">{t("tito.void.hint")}</p>
       <TextField label={t("tito.col.note")} required value={note} onChange={(e) => setNote(e.target.value)} />
     </OperationForm>
-  );
-}
-
-/** İptal ya da bozdurma kararı (dört göz): onayla/reddet + gerekçe. Talep sahibine sunucu karar verdirmez. */
-export function VoidDecisionForm({ ticketId, summary, onCancel, onDone }: FormProps & { ticketId: string; summary: string }) {
-  const { t } = useI18n();
-  return (
-    <DecisionForm onCancel={onCancel} onDone={() => onDone()} decide={(approve, reasonCode) => (api) => createTitoService(api).decideVoid(ticketId, approve, reasonCode)}>
-      {summary ? <p className="span-all">{t("tito.decision.pending")}: {summary}</p> : null}
-    </DecisionForm>
-  );
-}
-
-export function RedeemDecisionForm({ ticketId, summary, onCancel, onDone }: FormProps & { ticketId: string; summary: string }) {
-  const { t } = useI18n();
-  return (
-    <DecisionForm onCancel={onCancel} onDone={() => onDone()} decide={(approve, reasonCode) => (api) => createTitoService(api).decideRedeem(ticketId, approve, reasonCode)}>
-      {summary ? <p className="span-all">{t("tito.decision.pending")}: {summary}</p> : null}
-    </DecisionForm>
   );
 }
 

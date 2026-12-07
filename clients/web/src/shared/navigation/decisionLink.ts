@@ -2,10 +2,9 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 
-/** Onay kutusundan gelen "karara git" bağlantısı: ?karar=<talep kimliği>&ozet=<kısa özet>. */
+/** Onay kutusundan gelen "karara git" bağlantısı: ?karar=<talep kimliği>. Metin (özet) bağlantıdan alınmaz. */
 export interface DecisionLink {
   readonly id: string;
-  readonly summary: string;
 }
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -15,7 +14,7 @@ export function parseDecisionLink(search: string): DecisionLink | null {
   const params = new URLSearchParams(search);
   const id = params.get("karar");
   if (!id || !GUID.test(id)) return null;
-  return { id, summary: params.get("ozet") ?? "" };
+  return { id };
 }
 
 /** Bağlantı yalnızca bir kez açılır: kapanınca adres çubuğundan parametreler silinir. */
@@ -23,7 +22,7 @@ export function clearDecisionLink(): void {
   try {
     const url = new URL(window.location.href);
     url.searchParams.delete("karar");
-    url.searchParams.delete("ozet");
+    url.searchParams.delete("ozet"); // eski bağlantılardaki artık kullanılmayan parametre
     window.history.replaceState(window.history.state, "", url.toString());
     window.dispatchEvent(new Event(CHANGED));
   } catch {

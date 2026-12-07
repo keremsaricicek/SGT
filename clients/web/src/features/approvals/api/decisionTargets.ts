@@ -37,8 +37,8 @@ export function safeSummary(summary: string): string {
   return summary.replace(GUID_TEXT, "—");
 }
 
-/** Karar penceresine geçiş adresi: hedef ekran + talep kimliği (yalnızca adres çubuğunda, ekranda değil). */
-export function decisionHref(target: DecisionTarget, id: string, summary: string): string | null {
+/** Karar penceresine geçiş adresi: yalnız hedef ekran ve talep kimliği. Özet adreste taşınmaz (sahte özet riski). */
+export function decisionHref(target: DecisionTarget, id: string): string | null {
   if (!target.href) return null;
-  return `${target.href}?karar=${encodeURIComponent(id)}&ozet=${encodeURIComponent(safeSummary(summary))}`;
+  return `${target.href}?karar=${encodeURIComponent(id)}`;
 }

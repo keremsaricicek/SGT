@@ -40,3 +40,38 @@ export function createApprovalsService(api: SgtApi) {
     },
   };
 }
+
+const MAX_PAGES = 20;
+
+/**
+ * Kimlikle bekleyen talebi sunucudan bulur (yalnız bekleyen kayıtlar listede gelir).
+ * Karar ucu da eşleşmeli; bulunamazsa null. Bağlantıdaki metne güvenilmez.
+ */
+export async function findPendingItem(api: SgtApi, module: string, id: string, decisionPath: string): Promise<ApprovalInboxItem | null> {
+  const service = createApprovalsService(api);
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await service.page(module, cursor);
+    const hit = result.items.find((item) => item.id === id && item.decisionPath === decisionPath);
+    if (hit) return hit;
+    if (result.nextCursor === null) return null;
+    cursor = result.nextCursor;
+  }
+  return null;
+}
+
+/** Verilen karar ucu için karar verilebilir (kendi talebi olmayan) talep kimlikleri. */
+export async function decidableIds(api: SgtApi, module: string, decisionPath: string): Promise<Set<string>> {
+  const service = createApprovalsService(api);
+  const ids = new Set<string>();
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await service.page(module, cursor);
+    for (const item of result.items) {
+      if (item.canDecide && item.decisionPath === decisionPath) ids.add(item.id);
+    }
+    if (result.nextCursor === null) break;
+    cursor = result.nextCursor;
+  }
+  return ids;
+}

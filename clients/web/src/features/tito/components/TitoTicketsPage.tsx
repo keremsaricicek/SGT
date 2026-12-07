@@ -16,14 +16,17 @@ import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { Tabs } from "@/shared/ui/Tabs";
 import { createTitoService, TITO_STATUSES } from "../api/titoService";
 import type { ExpireTitoReport, TitoStatusCode, TitoTicket } from "../api/titoService";
-import { ExpireForm, IssueTicketForm, MachineRedeemForm, VoidDecisionForm, VoidRequestForm } from "./TitoForms";
+import { ExpireForm, IssueTicketForm, MachineRedeemForm, VoidRequestForm } from "./TitoForms";
+import { TicketDecisionForm } from "./TicketDecisionForm";
+import { DECISION_PATHS } from "../api/decisionLookup";
+import { decidableIds } from "@/shared/approvals/approvalsService";
 import { TitoReconciliation } from "./TitoReconciliation";
 import { SCREEN_SLOT_TITO } from "../screens";
 
 type Dialog =
   | { readonly kind: "issue" | "machine" | "expire" }
   | { readonly kind: "void"; readonly ticketId: string }
-  | { readonly kind: "voidDecide"; readonly ticketId: string; readonly summary: string }
+  | { readonly kind: "voidDecide"; readonly ticketId: string }
   | null;
 
 const TONES: Partial<Record<TitoStatusCode, "warning" | "danger" | "success" | "info">> = {
@@ -53,9 +56,11 @@ function TicketsContent() {
   const tickets = useApiQuery(`slot/tito#${status}#${token}`, (api) => createTitoService(api).list((status || null) as TitoStatusCode | null));
   const link = useDecisionLink();
   const canVoidApprove = policy.can(SCREEN_SLOT_TITO, "void_approve");
+  // Karar düğmesi yalnız karar verilebilir (kendi açmadığı) bekleyen iptal talepleri için gösterilir.
+  const decidable = useApiQuery(canVoidApprove ? "approvals/decidable#Slot#void" : null, (api) => decidableIds(api, "Slot", DECISION_PATHS.void));
 
   // Onay kutusundan gelen iptal kararı: yetki varsa karar penceresi açılır (bağlantı kapanınca düşer).
-  const fromLink: Dialog = link && canVoidApprove ? { kind: "voidDecide", ticketId: link.id, summary: link.summary } : null;
+  const fromLink: Dialog = link && canVoidApprove ? { kind: "voidDecide", ticketId: link.id } : null;
   const dialog = picked ?? fromLink;
   const setDialog = setPicked;
 
@@ -105,9 +110,9 @@ function TicketsContent() {
                     <Button size="small" onClick={() => setDialog({ kind: "void", ticketId: r.ticketId })}>{t("tito.action.voidRequest")}</Button>
                   </Can>
                 ) : null}
-                {r.status === "VoidPending" ? (
+                {r.status === "VoidPending" && decidable.data?.has(r.ticketId) ? (
                   <Can screen={SCREEN_SLOT_TITO} action="void_approve">
-                    <Button size="small" onClick={() => setDialog({ kind: "voidDecide", ticketId: r.ticketId, summary: r.validationNumber })}>
+                    <Button size="small" onClick={() => setDialog({ kind: "voidDecide", ticketId: r.ticketId })}>
                       {t("tito.action.voidDecide")}
                     </Button>
                   </Can>
@@ -165,7 +170,7 @@ function TicketsContent() {
           />
         ) : null}
         {dialog?.kind === "void" ? <VoidRequestForm ticketId={dialog.ticketId} onCancel={closeDialog} onDone={done} /> : null}
-        {dialog?.kind === "voidDecide" ? <VoidDecisionForm ticketId={dialog.ticketId} summary={dialog.summary} onCancel={closeDialog} onDone={done} /> : null}
+        {dialog?.kind === "voidDecide" ? <TicketDecisionForm kind="void" ticketId={dialog.ticketId} onCancel={closeDialog} onDone={done} /> : null}
       </OperationDialog>
     </Page>
   );

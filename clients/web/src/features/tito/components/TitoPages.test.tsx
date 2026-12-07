@@ -30,7 +30,15 @@ describe("TITO ekranları", () => {
   });
 
   it("bilet listesi: iptal kararı ve üst işlemler yetkiye göre açılır", async () => {
-    const fake = fakeFetch([{ method: "GET", path: "/api/v1/slot/tito", body: TICKETS }]);
+    const pending = {
+      items: [{ module: "Slot", kind: "TITO bilet iptali", id: "55555555-5555-4555-8555-555555555555", summary: "Sentetik", requestedAt: "2026-12-07T09:00:00Z", currency: "TRY", amount: "900", decisionPath: "/api/v1/slot/tito/{id}/void-decision", approvePermission: "slot.tito:void_approve", canDecide: true }],
+      nextCursor: null,
+      unavailableModules: [],
+    };
+    const fake = fakeFetch([
+      { method: "GET", path: "/api/v1/slot/tito", body: TICKETS },
+      { method: "GET", path: "/api/v1/approvals/pending", body: pending },
+    ]);
     const menu = [{ screen: "slot.tito", actions: ["issue_manual", "machine_redeem", "expire", "void_approve"] }];
     render(<TitoTicketsPage />, { wrapper: testWrapper(fake.fetch, menu) });
     await waitFor(() => expect(screen.getByText("VAL-0002")).toBeTruthy());
@@ -53,7 +61,9 @@ describe("TITO ekranları", () => {
   });
 
   it("karar bağlantısı yalnızca geçerli kimliği kabul eder", () => {
-    expect(parseDecisionLink(`?karar=${TICKET_ID}&ozet=Bilet`)).toEqual({ id: TICKET_ID, summary: "Bilet" });
+    expect(parseDecisionLink(`?karar=${TICKET_ID}`)).toEqual({ id: TICKET_ID });
+    // Adres çubuğundaki metin (sahte özet) karar bağlantısına alınmaz.
+    expect(parseDecisionLink(`?karar=${TICKET_ID}&ozet=Sahte%20onay%20metni`)).toEqual({ id: TICKET_ID });
     expect(parseDecisionLink("?karar=bozuk")).toBeNull();
     expect(parseDecisionLink("")).toBeNull();
   });

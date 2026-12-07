@@ -15,8 +15,8 @@ import { SelectField } from "@/shared/ui/form";
 import { Amount, Page, Section } from "@/shared/ui/layout";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { ProblemAlert } from "@/shared/ui/ProblemAlert";
-import { APPROVAL_MODULES, createApprovalsService } from "../api/approvalsService";
-import type { ApprovalInboxItem } from "../api/approvalsService";
+import { APPROVAL_MODULES, createApprovalsService } from "@/shared/approvals/approvalsService";
+import type { ApprovalInboxItem } from "@/shared/approvals/approvalsService";
 import { decisionHref, decisionTarget, safeSummary } from "../api/decisionTargets";
 import { SCREEN_APPROVALS } from "../screens";
 
@@ -93,7 +93,7 @@ function InboxContent() {
               cell: (i) => {
                 // Talep sahibine karar düğmesi gösterilmez (dört göz); sunucu da aynı kararı verir.
                 if (!i.canDecide) return null;
-                const href = decisionHref(decisionTarget(i.decisionPath), i.id, i.summary);
+                const href = decisionHref(decisionTarget(i.decisionPath), i.id);
                 if (!href) return <span className="muted">{t("approvals.noScreen")}</span>;
                 return (
                   <Button size="small" onClick={() => router.push(href)}>
