@@ -3,7 +3,7 @@
 import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import { useCursorList } from "@/shared/hooks/useCursorList";
 import { createHotelService } from "../api/hotelService";
-import type { ReservationFilter, ReservationItem, MaintenanceView, ServiceBookingView } from "../api/hotelService";
+import type { ReservationFilter, ReservationItem, MaintenanceView, ServiceBookingView, NightAuditView, InvoiceSummaryView } from "../api/hotelService";
 
 export function useRoomTypes() {
   return useApiQuery("hotel/room-types", (api) => createHotelService(api).roomTypes());
@@ -49,4 +49,32 @@ export function useServiceBookings(resourceId: string, from: string, to: string,
   return useCursorList<ServiceBookingView>(key, (api, cursor) =>
     createHotelService(api).serviceBookings(resourceId, from, to, cursor),
   );
+}
+
+export function useRatePlans(roomTypeId?: string) {
+  return useApiQuery(`hotel/rate-plans?${roomTypeId ?? ""}`, (api) => createHotelService(api).ratePlans(roomTypeId));
+}
+
+export function useReservationFolios(reservationId: string) {
+  return useApiQuery(`hotel/reservations/${reservationId}/folios`, (api) => createHotelService(api).reservationFolios(reservationId));
+}
+
+export function useCityLedgerAccounts() {
+  return useApiQuery("hotel/city-ledger/accounts", (api) => createHotelService(api).cityLedgerAccounts());
+}
+
+export function useCityLedgerAccount(accountId: string) {
+  return useApiQuery(`hotel/city-ledger/accounts/${accountId}`, (api) => createHotelService(api).cityLedgerAccount(accountId));
+}
+
+export function useInvoice(invoiceId: string) {
+  return useApiQuery(`hotel/invoices/${invoiceId}`, (api) => createHotelService(api).invoice(invoiceId));
+}
+
+export function useNightAudits(refreshToken: number) {
+  return useCursorList<NightAuditView>(`hotel/night-audits#${refreshToken}`, (api, cursor) => createHotelService(api).nightAudits(cursor));
+}
+
+export function useInvoices(refreshToken: number) {
+  return useCursorList<InvoiceSummaryView>(`hotel/invoices#${refreshToken}`, (api, cursor) => createHotelService(api).invoices(cursor));
 }

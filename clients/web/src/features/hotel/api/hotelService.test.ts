@@ -51,4 +51,22 @@ describe("HotelService", () => {
       `/api/v1/hotel/rooms/${ID}/housekeeping/inspect`,
     ]);
   });
+
+  it("fiyat planı, teklif ve gece denetimi uçlarına doğru gövde ve sorgu ile gider", async () => {
+    const fake = fakeFetch([
+      { method: "GET", path: "/api/v1/hotel/quote", body: { ratePlanId: null, currency: "TRY", nights: [], total: "0" } },
+      { method: "POST", path: "/api/v1/hotel/night-audits", body: { businessDate: "2026-12-06", staysProcessed: 2, nightsPosted: 2, noShows: 0, alreadyClosed: false, closedAt: "2026-12-07T00:00:00Z" } },
+      { method: "POST", path: `/api/v1/hotel/rate-plans/${ID}/seasons`, status: 201, body: { id: ID2 } },
+    ]);
+    const svc = createHotelService(testApi(fake.fetch));
+    await svc.quote(ID, null, "2026-12-10", "2026-12-12");
+    const quoteQuery = fake.requests[0]?.url.searchParams;
+    expect(quoteQuery?.get("roomTypeId")).toBe(ID);
+    expect(quoteQuery?.has("ratePlanId")).toBe(false);
+    const audit = await svc.runNightAudit({ businessDate: "2026-12-06", reasonCode: "NIGHT" });
+    expect(audit.staysProcessed).toBe(2);
+    expect(fake.requests[1]?.body).toEqual({ businessDate: "2026-12-06", reasonCode: "NIGHT" });
+    await svc.addRateSeason(ID, { seasonId: ID2, from: "2026-12-10", to: "2026-12-20", rate: "2500.00", minNights: 1, closedToArrival: false, closedToDeparture: false, reasonCode: "SEASON" });
+    expect(fake.requests[2]?.body).toMatchObject({ seasonId: ID2, rate: "2500.00" });
+  });
 });

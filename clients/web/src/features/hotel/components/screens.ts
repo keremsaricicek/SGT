@@ -9,3 +9,7 @@ export const SCREEN_PAYMENTS = "hotel.payments";
 export const SCREEN_HOUSEKEEPING = "hotel.housekeeping";
 export const SCREEN_MAINTENANCE = "hotel.maintenance";
 export const SCREEN_SERVICES = "hotel.services";
+export const SCREEN_RATE_PLANS = "hotel.rate_plans";
+export const SCREEN_NIGHT_AUDIT = "hotel.night_audit";
+export const SCREEN_INVOICES = "hotel.invoices";
+export const SCREEN_CITY_LEDGER = "hotel.city_ledger";

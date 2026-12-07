@@ -17,7 +17,7 @@ function HousekeepingContent() {
   const { t } = useI18n();
   const rooms = useRooms();
   const types = useRoomTypes();
-  const typeCode = (id: string) => types.data?.find((x) => x.id === id)?.code ?? id.slice(0, 8);
+  const typeCode = (id: string) => types.data?.find((x) => x.id === id)?.code ?? "—";
   const reload = () => rooms.reload();
   return (
     <Page title={t("screen.hotel.housekeeping")}>

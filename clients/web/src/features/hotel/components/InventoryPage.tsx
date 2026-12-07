@@ -5,6 +5,7 @@ import { Can, ScreenGuard } from "@/shared/access/AccessProvider";
 import { useRequestId } from "@/shared/hooks/useRequestId";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 import { CURRENCIES } from "@/shared/format/decimal";
+import { ActionButton } from "@/shared/ui/ActionButton";
 import { Button } from "@/shared/ui/Button";
 import { DataGrid } from "@/shared/ui/DataGrid";
 import { SelectField, TextField } from "@/shared/ui/form";
@@ -91,6 +92,92 @@ function RoomForm({ roomTypes, onCancel, onDone }: { roomTypes: readonly RoomTyp
   );
 }
 
+function RoomTypeEditForm({ roomType, onCancel, onDone }: { roomType: RoomTypeView; onCancel: () => void; onDone: () => void }) {
+  const { t } = useI18n();
+  const [name, setName] = useState(roomType.name);
+  const [maxOccupancy, setMaxOccupancy] = useState(String(roomType.maxOccupancy));
+  return (
+    <OperationForm
+      submitLabel={t("common.save")}
+      onCancel={onCancel}
+      onDone={onDone}
+      build={(reasonCode) =>
+        name.trim() && Number(maxOccupancy) > 0
+          ? (api) => createHotelService(api).updateRoomType(roomType.id, { name: name.trim(), maxOccupancy: Number(maxOccupancy), reasonCode })
+          : null
+      }
+    >
+      <TextField label={t("common.name")} value={name} onChange={(e) => setName(e.target.value)} required />
+      <TextField label={t("hotel.roomType.maxOccupancy")} inputMode="numeric" value={maxOccupancy} onChange={(e) => setMaxOccupancy(e.target.value)} required />
+    </OperationForm>
+  );
+}
+
+function RoomTypeRowActions({ roomType, onChanged }: { roomType: RoomTypeView; onChanged: () => void }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="row-actions">
+      <Can screen={SCREEN_ROOM_TYPES} action="edit">
+        <Button size="small" onClick={() => setOpen(true)}>{t("common.edit")}</Button>
+      </Can>
+      <Can screen={SCREEN_ROOM_TYPES} action="deactivate">
+        <ActionButton
+          label={roomType.active ? t("hotel.deactivate") : t("hotel.activate")}
+          title={roomType.name}
+          call={(rc) => (api) => createHotelService(api).setRoomTypeActive(roomType.id, !roomType.active, rc)}
+          onDone={onChanged}
+        />
+      </Can>
+      <OperationDialog open={open} title={t("hotel.roomType.edit")} onClose={() => setOpen(false)}>
+        <RoomTypeEditForm roomType={roomType} onCancel={() => setOpen(false)} onDone={() => { setOpen(false); onChanged(); }} />
+      </OperationDialog>
+    </span>
+  );
+}
+
+function RoomEditForm({ room, onCancel, onDone }: { room: RoomView; onCancel: () => void; onDone: () => void }) {
+  const { t } = useI18n();
+  const [number, setNumber] = useState(room.number);
+  const [floor, setFloor] = useState(String(room.floor));
+  return (
+    <OperationForm
+      submitLabel={t("common.save")}
+      onCancel={onCancel}
+      onDone={onDone}
+      build={(reasonCode) =>
+        number.trim() ? (api) => createHotelService(api).updateRoom(room.id, { number: number.trim(), floor: Number(floor), reasonCode }) : null
+      }
+    >
+      <TextField label={t("hotel.room.number")} value={number} onChange={(e) => setNumber(e.target.value)} required />
+      <TextField label={t("hotel.room.floor")} inputMode="numeric" value={floor} onChange={(e) => setFloor(e.target.value)} required />
+    </OperationForm>
+  );
+}
+
+function RoomRowActions({ room, onChanged }: { room: RoomView; onChanged: () => void }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="row-actions">
+      <Can screen={SCREEN_ROOMS} action="edit">
+        <Button size="small" onClick={() => setOpen(true)}>{t("common.edit")}</Button>
+      </Can>
+      <Can screen={SCREEN_ROOMS} action="deactivate">
+        <ActionButton
+          label={room.active ? t("hotel.deactivate") : t("hotel.activate")}
+          title={room.number}
+          call={(rc) => (api) => createHotelService(api).setRoomActive(room.id, !room.active, rc)}
+          onDone={onChanged}
+        />
+      </Can>
+      <OperationDialog open={open} title={t("hotel.room.edit")} onClose={() => setOpen(false)}>
+        <RoomEditForm room={room} onCancel={() => setOpen(false)} onDone={() => { setOpen(false); onChanged(); }} />
+      </OperationDialog>
+    </span>
+  );
+}
+
 function RoomTypesSection() {
   const { t } = useI18n();
   const types = useRoomTypes();
@@ -117,6 +204,13 @@ function RoomTypesSection() {
           { key: "occ", header: t("hotel.roomType.maxOccupancy"), align: "end", cell: (x) => x.maxOccupancy },
           { key: "rate", header: t("hotel.roomType.nightlyRate"), align: "end", cell: (x) => <><span className="muted">{x.currency}</span> <Amount value={x.nightlyRate} /></> },
           { key: "tax", header: t("hotel.taxRate"), align: "end", cell: (x) => `%${x.taxRatePercent}` },
+          { key: "status", header: t("common.status"), cell: (x) => <StatusBadge status={x.active ? "Active" : "Inactive"} /> },
+          {
+            key: "actions",
+            header: <span className="visually-hidden">{t("common.operations")}</span>,
+            className: "actions",
+            cell: (x) => <RoomTypeRowActions roomType={x} onChanged={() => types.reload()} />,
+          },
         ]}
       />
       <OperationDialog open={open} title={t("hotel.roomType.define")} onClose={() => setOpen(false)}>
@@ -132,7 +226,7 @@ function RoomsSection() {
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState(false);
   const rooms = useRooms(filter || undefined);
-  const typeName = (id: string) => types.data?.find((x) => x.id === id)?.code ?? id.slice(0, 8);
+  const typeName = (id: string) => types.data?.find((x) => x.id === id)?.code ?? "—";
   return (
     <Section
       title={t("hotel.rooms")}
@@ -162,6 +256,13 @@ function RoomsSection() {
           { key: "floor", header: t("hotel.room.floor"), align: "end", cell: (x) => x.floor },
           { key: "type", header: t("hotel.roomType"), cell: (x) => typeName(x.roomTypeId) },
           { key: "status", header: t("common.status"), cell: (x) => <StatusBadge status={x.status} /> },
+          { key: "active", header: t("common.active"), cell: (x) => <StatusBadge status={x.active ? "Active" : "Inactive"} /> },
+          {
+            key: "actions",
+            header: <span className="visually-hidden">{t("common.operations")}</span>,
+            className: "actions",
+            cell: (x) => <RoomRowActions room={x} onChanged={() => rooms.reload()} />,
+          },
         ]}
       />
       <OperationDialog open={open} title={t("hotel.room.define")} onClose={() => setOpen(false)}>

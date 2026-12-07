@@ -33,6 +33,23 @@ export type MaintenanceView = Schemas["MaintenanceView"];
 export type ServiceResourceView = Schemas["ServiceResourceView"];
 export type ServiceBookingView = Schemas["ServiceBookingView"];
 export type AvailabilityView = Schemas["AvailabilityView"];
+export type RatePlanView = Schemas["RatePlanView"];
+export type RateSeasonView = Schemas["RateSeasonView"];
+export type StayQuoteView = Schemas["StayQuoteView"];
+export type NightAuditView = Schemas["NightAuditView"];
+export type InvoiceSummaryView = Schemas["InvoiceSummaryView"];
+export type InvoiceView = Schemas["InvoiceView"];
+export type InvoiceLineView = Schemas["InvoiceLineView"];
+export type IssuedInvoice = Schemas["IssuedInvoice"];
+export type FolioSummaryView = Schemas["FolioSummaryView"];
+export type CityLedgerAccountView = Schemas["CityLedgerAccountView"];
+export type CityLedgerDetailView = Schemas["CityLedgerDetailView"];
+export type CityLedgerEntryView = Schemas["CityLedgerEntryView"];
+export type TransferToCityLedgerResult = Schemas["TransferToCityLedgerResult"];
+export type SettleCityLedgerResult = Schemas["SettleCityLedgerResult"];
+
+/** Gece denetimi geçmişi sayfa boyutu (sunucu varsayılanıyla aynı). */
+export const NIGHT_AUDIT_PAGE_SIZE = 30;
 
 export interface ReservationFilter {
   readonly status?: string;
@@ -78,6 +95,29 @@ export interface HotelService {
   completeBooking(bookingId: string, reasonCode: string): Promise<void>;
   cancelBooking(bookingId: string, reasonCode: string): Promise<void>;
   noShowBooking(bookingId: string, reasonCode: string): Promise<void>;
+  updateRoomType(roomTypeId: string, body: Schemas["UpdateRoomTypeRequest"]): Promise<void>;
+  setRoomTypeActive(roomTypeId: string, active: boolean, reasonCode: string): Promise<void>;
+  updateRoom(roomId: string, body: Schemas["UpdateRoomRequest"]): Promise<void>;
+  setRoomActive(roomId: string, active: boolean, reasonCode: string): Promise<void>;
+  ratePlans(roomTypeId?: string): Promise<RatePlanView[]>;
+  defineRatePlan(body: Schemas["DefineRatePlanRequest"]): Promise<void>;
+  addRateSeason(ratePlanId: string, body: Schemas["AddRateSeasonRequest"]): Promise<void>;
+  setRatePlanActive(ratePlanId: string, active: boolean, reasonCode: string): Promise<void>;
+  quote(roomTypeId: string, ratePlanId: string | null, arrival: string, departure: string): Promise<StayQuoteView>;
+  runNightAudit(body: Schemas["RunNightAuditRequest"]): Promise<NightAuditView>;
+  nightAudits(cursor: string | null): Promise<CursorPage<NightAuditView>>;
+  invoices(cursor: string | null): Promise<CursorPage<InvoiceSummaryView>>;
+  invoice(invoiceId: string): Promise<InvoiceView>;
+  issueInvoice(folioId: string, body: Schemas["IssueInvoiceRequest"]): Promise<IssuedInvoice>;
+  issueReceipt(folioId: string, entryId: string, body: Schemas["IssueReceiptRequest"]): Promise<IssuedInvoice>;
+  reservationFolios(reservationId: string): Promise<FolioSummaryView[]>;
+  openSplitFolio(reservationId: string, body: Schemas["OpenSplitFolioRequest"]): Promise<void>;
+  transferCharge(folioId: string, body: Schemas["TransferChargeRequest"]): Promise<void>;
+  cityLedgerAccounts(): Promise<CityLedgerAccountView[]>;
+  cityLedgerAccount(accountId: string): Promise<CityLedgerDetailView>;
+  defineCityLedgerAccount(body: Schemas["DefineCityLedgerAccountRequest"]): Promise<void>;
+  transferToCityLedger(folioId: string, body: Schemas["TransferToCityLedgerRequest"]): Promise<TransferToCityLedgerResult>;
+  settleCityLedger(accountId: string, body: Schemas["SettleCityLedgerRequest"]): Promise<SettleCityLedgerResult>;
 }
 
 export function createHotelService(api: SgtApi): HotelService {
@@ -194,5 +234,67 @@ export function createHotelService(api: SgtApi): HotelService {
       api.done(client.POST("/api/v1/hotel/service-bookings/{bookingId}/cancel", { params: { path: { bookingId } }, body: reason(reasonCode) })),
     noShowBooking: (bookingId, reasonCode) =>
       api.done(client.POST("/api/v1/hotel/service-bookings/{bookingId}/no-show", { params: { path: { bookingId } }, body: reason(reasonCode) })),
+    updateRoomType: (roomTypeId, body) =>
+      api.done(client.POST("/api/v1/hotel/room-types/{roomTypeId}/update", { params: { path: { roomTypeId } }, body })),
+    setRoomTypeActive: (roomTypeId, active, reasonCode) =>
+      api.done(client.POST("/api/v1/hotel/room-types/{roomTypeId}/active", { params: { path: { roomTypeId } }, body: { active, reasonCode } })),
+    updateRoom: (roomId, body) => api.done(client.POST("/api/v1/hotel/rooms/{roomId}/update", { params: { path: { roomId } }, body })),
+    setRoomActive: (roomId, active, reasonCode) =>
+      api.done(client.POST("/api/v1/hotel/rooms/{roomId}/active", { params: { path: { roomId } }, body: { active, reasonCode } })),
+    ratePlans: (roomTypeId) =>
+      api.data<RatePlanView[]>(client.GET("/api/v1/hotel/rate-plans", { params: { query: roomTypeId ? { roomTypeId } : {} } })),
+    defineRatePlan: (body) => api.done(client.POST("/api/v1/hotel/rate-plans", { body })),
+    addRateSeason: (ratePlanId, body) =>
+      api.done(client.POST("/api/v1/hotel/rate-plans/{ratePlanId}/seasons", { params: { path: { ratePlanId } }, body })),
+    setRatePlanActive: (ratePlanId, active, reasonCode) =>
+      api.done(client.POST("/api/v1/hotel/rate-plans/{ratePlanId}/active", { params: { path: { ratePlanId } }, body: { active, reasonCode } })),
+    quote: (roomTypeId, ratePlanId, arrival, departure) =>
+      api.data<StayQuoteView>(
+        client.GET("/api/v1/hotel/quote", {
+          params: { query: { roomTypeId, arrival, departure, ...(ratePlanId ? { ratePlanId } : {}) } },
+        }),
+      ),
+    runNightAudit: (body) => api.data<NightAuditView>(client.POST("/api/v1/hotel/night-audits", { body })),
+    async nightAudits(cursor) {
+      const items = await api.data<NightAuditView[]>(
+        client.GET("/api/v1/hotel/night-audits", {
+          params: { query: { ...(cursor ? { before: cursor } : {}), take: NIGHT_AUDIT_PAGE_SIZE } },
+        }),
+      );
+      const last = items[items.length - 1];
+      return { items, nextCursor: items.length >= NIGHT_AUDIT_PAGE_SIZE && last ? last.businessDate : null };
+    },
+    async invoices(cursor) {
+      const before = decodeHotelCursor(cursor);
+      const page = await api.data<Schemas["InvoicePage"]>(
+        client.GET("/api/v1/hotel/invoices", {
+          params: { query: { ...(before ? { beforeAt: before.at, beforeId: before.id } : {}), take: HOTEL_PAGE_SIZE } },
+        }),
+      );
+      return toPage(page.items, page.nextBeforeAt, page.nextBeforeId);
+    },
+    invoice: (invoiceId) => api.data<InvoiceView>(client.GET("/api/v1/hotel/invoices/{invoiceId}", { params: { path: { invoiceId } } })),
+    issueInvoice: (folioId, body) =>
+      api.data<IssuedInvoice>(client.POST("/api/v1/hotel/folios/{folioId}/invoice", { params: { path: { folioId } }, body })),
+    issueReceipt: (folioId, entryId, body) =>
+      api.data<IssuedInvoice>(
+        client.POST("/api/v1/hotel/folios/{folioId}/payments/{entryId}/receipt", { params: { path: { folioId, entryId } }, body }),
+      ),
+    reservationFolios: (reservationId) =>
+      api.data<FolioSummaryView[]>(client.GET("/api/v1/hotel/reservations/{reservationId}/folios", { params: { path: { reservationId } } })),
+    openSplitFolio: (reservationId, body) =>
+      api.done(client.POST("/api/v1/hotel/reservations/{reservationId}/folios", { params: { path: { reservationId } }, body })),
+    transferCharge: (folioId, body) =>
+      api.done(client.POST("/api/v1/hotel/folios/{folioId}/transfers", { params: { path: { folioId } }, body })),
+    cityLedgerAccounts: () => api.data<CityLedgerAccountView[]>(client.GET("/api/v1/hotel/city-ledger/accounts")),
+    cityLedgerAccount: (accountId) =>
+      api.data<CityLedgerDetailView>(client.GET("/api/v1/hotel/city-ledger/accounts/{accountId}", { params: { path: { accountId } } })),
+    defineCityLedgerAccount: (body) => api.done(client.POST("/api/v1/hotel/city-ledger/accounts", { body })),
+    transferToCityLedger: (folioId, body) =>
+      api.data<TransferToCityLedgerResult>(client.POST("/api/v1/hotel/folios/{folioId}/city-ledger", { params: { path: { folioId } }, body })),
+    settleCityLedger: (accountId, body) =>
+      api.data<SettleCityLedgerResult>(
+        client.POST("/api/v1/hotel/city-ledger/accounts/{accountId}/settlements", { params: { path: { accountId } }, body }),
+      ),
   };
 }

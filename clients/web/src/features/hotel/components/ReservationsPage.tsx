@@ -17,8 +17,8 @@ import { OperationDialog, OperationForm } from "@/shared/ui/OperationForm";
 import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { StatusBadge } from "@/shared/ui/status";
 import { createHotelService } from "../api/hotelService";
-import type { AvailabilityView, ReservationItem } from "../api/hotelService";
-import { useRoomTypes, useReservations } from "../hooks/useHotel";
+import type { AvailabilityView, ReservationItem, StayQuoteView } from "../api/hotelService";
+import { useRatePlans, useRoomTypes, useReservations } from "../hooks/useHotel";
 import { useApi } from "@/shared/api/ApiProvider";
 import { SCREEN_RESERVATIONS } from "./screens";
 import { GuestSearchField } from "./GuestSearchField";
@@ -41,10 +41,13 @@ function NewReservationForm({ onCancel, onDone }: { onCancel: () => void; onDone
   const [departure, setDeparture] = useState("");
   const [adults, setAdults] = useState("1");
   const [guestId, setGuestId] = useState<string | null>(null);
+  const [ratePlanId, setRatePlanId] = useState("");
   const [availability, setAvailability] = useState<AvailabilityView | null>(null);
+  const [quote, setQuote] = useState<StayQuoteView | null>(null);
   const [checkError, setCheckError] = useState<unknown>(null);
+  const plans = useRatePlans(roomTypeId || undefined);
   const runner = useApi();
-  const reservationId = useRequestId(JSON.stringify([roomTypeId, arrival, departure, adults, guestId]));
+  const reservationId = useRequestId(JSON.stringify([roomTypeId, arrival, departure, adults, guestId, ratePlanId]));
   const nights = nightCount(arrival, departure);
 
   const check = async () => {
@@ -53,8 +56,10 @@ function NewReservationForm({ onCancel, onDone }: { onCancel: () => void; onDone
     try {
       const result = await runner.run((api) => createHotelService(api).availability(roomTypeId, arrival, departure));
       setAvailability(result);
+      setQuote(await runner.run((api) => createHotelService(api).quote(roomTypeId, ratePlanId || null, arrival, departure)));
     } catch (error: unknown) {
       setAvailability(null);
+      setQuote(null);
       setCheckError(error);
     }
   };
@@ -67,14 +72,29 @@ function NewReservationForm({ onCancel, onDone }: { onCancel: () => void; onDone
       build={(reasonCode) =>
         roomTypeId && nights !== null && Number(adults) > 0
           ? (api) =>
-              createHotelService(api).createReservation({ reservationId, roomTypeId, arrival, departure, adults: Number(adults), guestId, reasonCode })
+              createHotelService(api).createReservation({
+                reservationId,
+                roomTypeId,
+                arrival,
+                departure,
+                adults: Number(adults),
+                guestId,
+                ratePlanId: ratePlanId || null,
+                reasonCode,
+              })
           : null
       }
     >
-      <SelectField label={t("hotel.roomType")} value={roomTypeId} onChange={(e) => setRoomTypeId(e.target.value)} required>
+      <SelectField label={t("hotel.roomType")} value={roomTypeId} onChange={(e) => { setRoomTypeId(e.target.value); setRatePlanId(""); setQuote(null); }} required>
         <option value="">{t("common.select")}</option>
         {(types.data ?? []).map((rt) => (
           <option key={rt.id} value={rt.id}>{rt.code} · {rt.name}</option>
+        ))}
+      </SelectField>
+      <SelectField label={t("hotel.ratePlan")} value={ratePlanId} onChange={(e) => { setRatePlanId(e.target.value); setQuote(null); }} disabled={!roomTypeId}>
+        <option value="">{t("hotel.ratePlan.standard")}</option>
+        {(plans.data ?? []).filter((p) => p.active).map((p) => (
+          <option key={p.id} value={p.id}>{p.code} · {p.name}</option>
         ))}
       </SelectField>
       <TextField label={t("hotel.reservation.arrival")} type="date" value={arrival} onChange={(e) => setArrival(e.target.value)} required />
@@ -83,6 +103,7 @@ function NewReservationForm({ onCancel, onDone }: { onCancel: () => void; onDone
       <p className="span-all muted">
         {nights !== null ? t("hotel.reservation.nights", { count: nights }) : t("hotel.reservation.badDates")}
         {availability ? ` · ${t("hotel.reservation.free", { count: availability.minFree })}` : ""}
+        {quote ? ` · ${t("hotel.ratePlan.total")}: ${quote.total} ${quote.currency}` : ""}
       </p>
       <div className="span-all">
         <Button size="small" icon="search" onClick={() => void check()} disabled={!roomTypeId || nights === null}>
@@ -105,7 +126,7 @@ function ReservationsContent() {
   const [token, setToken] = useState(0);
   const [open, setOpen] = useState(false);
   const list = useReservations({ status: status || undefined, roomTypeId: roomTypeId || undefined, arrivalFrom: arrivalFrom || undefined, arrivalTo: arrivalTo || undefined }, token);
-  const typeCode = (id: string) => types.data?.find((x) => x.id === id)?.code ?? id.slice(0, 8);
+  const typeCode = (id: string) => types.data?.find((x) => x.id === id)?.code ?? "—";
 
   return (
     <Page

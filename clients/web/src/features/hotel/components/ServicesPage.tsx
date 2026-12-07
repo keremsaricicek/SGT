@@ -114,7 +114,7 @@ function ServicesContent() {
   const [dialog, setDialog] = useState<"resource" | "booking" | null>(null);
   const list = useServiceBookings(resourceId, from, to, token);
   const reload = () => setToken((n) => n + 1);
-  const resourceName = (id: string) => resources.data?.find((r) => r.id === id)?.name ?? id.slice(0, 8);
+  const resourceName = (id: string) => resources.data?.find((r) => r.id === id)?.name ?? "—";
   return (
     <Page
       title={t("screen.hotel.services")}

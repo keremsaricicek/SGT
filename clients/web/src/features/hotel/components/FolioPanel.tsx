@@ -17,12 +17,99 @@ import { OperationDialog, OperationForm } from "@/shared/ui/OperationForm";
 import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { StatusBadge } from "@/shared/ui/status";
 import { createHotelService } from "../api/hotelService";
-import type { FolioEntryView, FolioReversalView, FolioView } from "../api/hotelService";
-import { useFolio } from "../hooks/useHotel";
+import type { FolioEntryView, FolioReversalView, FolioSummaryView, FolioView } from "../api/hotelService";
+import type { Translate } from "@/shared/i18n/I18nProvider";
+import { useFolio, useReservationFolios } from "../hooks/useHotel";
 import { SCREEN_FOLIOS, SCREEN_PAYMENTS } from "./screens";
 
 export const CHARGE_KINDS = ["RoomCharge", "FoodBeverage", "Spa", "MeetingRoom", "Laundry", "Other"] as const;
 export const PAYMENT_METHODS = ["Cash", "Card", "BankTransfer", "Comp"] as const;
+/** Bir rezervasyonda en fazla folyo sayısı (ana folyo dahil); sunucu kuralıyla aynı. */
+export const MAX_FOLIOS_PER_RESERVATION = 4;
+
+function SplitForm({ reservationId, onCancel, onDone }: { reservationId: string; onCancel: () => void; onDone: () => void }) {
+  const { t } = useI18n();
+  const [name, setName] = useState("");
+  const folioId = useRequestId(JSON.stringify([reservationId, name]));
+  return (
+    <OperationForm
+      submitLabel={t("hotel.folio.split")}
+      onCancel={onCancel}
+      onDone={onDone}
+      build={(reasonCode) =>
+        name.trim() ? (api) => createHotelService(api).openSplitFolio(reservationId, { folioId, label: name.trim(), reasonCode }) : null
+      }
+    >
+      <TextField label={t("hotel.folio.splitLabel")} value={name} onChange={(e) => setName(e.target.value)} required />
+    </OperationForm>
+  );
+}
+
+/** Folyo adı: pencere numarası ve varsa etiket; kimlik gösterilmez. */
+export function folioName(t: Translate, folio: FolioSummaryView): string {
+  return folio.label ? `${t("hotel.folio.window", { n: folio.window })} · ${folio.label}` : t("hotel.folio.window", { n: folio.window });
+}
+
+function TransferForm({
+  reservationId,
+  entries,
+  folios,
+  onCancel,
+  onDone,
+}: {
+  reservationId: string;
+  entries: readonly FolioEntryView[];
+  folios: readonly FolioSummaryView[];
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const { t } = useI18n();
+  const charges = entries.filter((e) => (CHARGE_KINDS as readonly string[]).includes(e.kind) && !e.reversesEntryId);
+  const targets = folios.filter((f) => f.id !== reservationId);
+  const [entryId, setEntryId] = useState(charges[0]?.id ?? "");
+  const [toFolioId, setToFolioId] = useState(targets[0]?.id ?? "");
+  const transferId = useRequestId(JSON.stringify([reservationId, entryId, toFolioId]));
+  return (
+    <OperationForm
+      submitLabel={t("hotel.folio.transfer")}
+      onCancel={onCancel}
+      onDone={onDone}
+      build={(reasonCode) =>
+        entryId && toFolioId
+          ? (api) => createHotelService(api).transferCharge(reservationId, { transferId, entryId, toFolioId, reasonCode })
+          : null
+      }
+    >
+      <SelectField label={t("hotel.folio.entry")} value={entryId} onChange={(e) => setEntryId(e.target.value)} required>
+        {charges.map((e) => (
+          <option key={e.id} value={e.id}>{label(t, `hotel.folio.kind.${e.kind}`)} · {e.amount} · {e.description}</option>
+        ))}
+      </SelectField>
+      <SelectField label={t("hotel.folio.target")} value={toFolioId} onChange={(e) => setToFolioId(e.target.value)} required>
+        {targets.map((f) => (
+          <option key={f.id} value={f.id}>{folioName(t, f)}</option>
+        ))}
+      </SelectField>
+    </OperationForm>
+  );
+}
+
+function SplitFoliosGrid({ folios, reservationId }: { folios: readonly FolioSummaryView[]; reservationId: string }) {
+  const { t } = useI18n();
+  return (
+    <DataGrid<FolioSummaryView>
+      label={t("hotel.folio.folios")}
+      rows={folios}
+      rowKey={(x) => x.id}
+      density="compact"
+      columns={[
+        { key: "name", header: t("hotel.folio.folioName"), cell: (x) => (x.id === reservationId ? t("hotel.folio.main") : folioName(t, x)) },
+        { key: "status", header: t("common.status"), cell: (x) => <StatusBadge status={x.status} /> },
+        { key: "balance", header: t("hotel.folio.balance"), align: "end", cell: (x) => <Amount value={x.balance} /> },
+      ]}
+    />
+  );
+}
 
 function ChargeForm({ reservationId, onCancel, onDone }: { reservationId: string; onCancel: () => void; onDone: () => void }) {
   const { t } = useI18n();
@@ -167,7 +254,9 @@ function ReversalsGrid({ reversals, folioId, entries }: { reversals: readonly Fo
 export function FolioPanel({ reservationId }: { reservationId: string }) {
   const { t } = useI18n();
   const folio = useFolio(reservationId);
-  const [dialog, setDialog] = useState<"charge" | "payment" | "reversal" | null>(null);
+  const folios = useReservationFolios(reservationId);
+  const [dialog, setDialog] = useState<"charge" | "payment" | "reversal" | "split" | "transfer" | null>(null);
+  const folioCount = folios.data?.length ?? 1;
   const data = folio.data;
   return (
     <Section
@@ -196,8 +285,17 @@ export function FolioPanel({ reservationId }: { reservationId: string }) {
             <Can screen={SCREEN_FOLIOS} action="reverse_request">
               <Button size="small" icon="undo" onClick={() => setDialog("reversal")}>{t("hotel.folio.requestReversal")}</Button>
             </Can>
+            <Can screen={SCREEN_FOLIOS} action="split">
+              <Button size="small" icon="add" onClick={() => setDialog("split")} disabled={folioCount >= MAX_FOLIOS_PER_RESERVATION}>
+                {t("hotel.folio.split")}
+              </Button>
+            </Can>
+            <Can screen={SCREEN_FOLIOS} action="transfer">
+              <Button size="small" icon="link" onClick={() => setDialog("transfer")} disabled={folioCount < 2}>{t("hotel.folio.transfer")}</Button>
+            </Can>
           </div>
           <EntriesGrid entries={data.entries} />
+          {folios.data && folios.data.length > 1 ? <SplitFoliosGrid folios={folios.data} reservationId={reservationId} /> : null}
           {data.reversals.length > 0 ? <ReversalsGrid reversals={data.reversals} folioId={data.id} entries={data.entries} /> : null}
           <OperationDialog open={dialog === "charge"} title={t("hotel.folio.addCharge")} onClose={() => setDialog(null)}>
             <ChargeForm reservationId={reservationId} onCancel={() => setDialog(null)} onDone={() => { setDialog(null); folio.reload(); }} />
@@ -207,6 +305,18 @@ export function FolioPanel({ reservationId }: { reservationId: string }) {
           </OperationDialog>
           <OperationDialog open={dialog === "reversal"} title={t("hotel.folio.requestReversal")} onClose={() => setDialog(null)}>
             <ReversalForm folio={data} onCancel={() => setDialog(null)} onDone={() => { setDialog(null); folio.reload(); }} />
+          </OperationDialog>
+          <OperationDialog open={dialog === "split"} title={t("hotel.folio.split")} onClose={() => setDialog(null)}>
+            <SplitForm reservationId={reservationId} onCancel={() => setDialog(null)} onDone={() => { setDialog(null); folios.reload(); }} />
+          </OperationDialog>
+          <OperationDialog open={dialog === "transfer"} title={t("hotel.folio.transfer")} onClose={() => setDialog(null)}>
+            <TransferForm
+              reservationId={reservationId}
+              entries={data.entries}
+              folios={folios.data ?? []}
+              onCancel={() => setDialog(null)}
+              onDone={() => { setDialog(null); folio.reload(); folios.reload(); }}
+            />
           </OperationDialog>
         </>
       ) : null}

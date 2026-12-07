@@ -6,3 +6,7 @@ export { GuestsPage } from "./components/GuestsPage";
 export { HousekeepingPage } from "./components/HousekeepingPage";
 export { MaintenancePage } from "./components/MaintenancePage";
 export { ServicesPage } from "./components/ServicesPage";
+export { RatePlansPage } from "./components/RatePlansPage";
+export { NightAuditPage } from "./components/NightAuditPage";
+export { InvoicesPage } from "./components/InvoicesPage";
+export { CityLedgerPage } from "./components/CityLedgerPage";
