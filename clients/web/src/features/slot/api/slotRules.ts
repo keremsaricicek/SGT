@@ -167,3 +167,26 @@ export function parseGamesDelta(value: string): number | null {
 export function hasNonZeroDelta(values: readonly (string | number | null)[]): boolean {
   return values.some((v) => v !== null && Number(v) !== 0);
 }
+
+/** Vergi oranı (el ödemesi): 0–100 arası, en çok iki ondalık. Hesap yapılmaz; sunucu tutarı hesaplar. */
+export function parseTaxPercent(value: string): string | null {
+  return parseHoldPercent(value);
+}
+
+/** Sayılmış çekmece tutarı (drop sayımı): sıfır dahil, işaretsiz. */
+export function parseCountedAmount(value: string): string | null {
+  return parseMeterAmount(value);
+}
+
+/** Fark değeri sıfır mı? Ondalık metin olarak kontrol edilir (kayan nokta kullanılmaz). */
+export function isZeroAmount(value: number | string | null | undefined): boolean {
+  if (value === null || value === undefined) return true;
+  return /^-?0+(\.0+)?$/.test(String(value).trim());
+}
+
+/** Ters kayıt gerekçesi metni: boş değil, en çok 500 karakter. */
+export function validNote(value: string, max = 500): string | null {
+  const text = value.trim();
+  return text.length > 0 && text.length <= max ? text : null;
+}
+
