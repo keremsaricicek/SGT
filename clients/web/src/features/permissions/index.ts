@@ -4,3 +4,4 @@ export { RoleDetailPage } from "./components/RoleDetailPage";
 export { UsersPage } from "./components/UsersPage";
 export { UserAccessPage } from "./components/UserAccessPage";
 export { PermissionHistoryPage } from "./components/PermissionHistoryPage";
+export { LicensesPage } from "./components/LicensesPage";

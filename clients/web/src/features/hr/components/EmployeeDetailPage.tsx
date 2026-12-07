@@ -16,6 +16,7 @@ import { createHrService } from "../api/hrService";
 import type { ContractView, CredentialView, EmployeeDocumentView } from "../api/hrService";
 import { useEmployee, useEmployeeFile } from "../hooks/useHr";
 import { SCREEN_DOCUMENTS, SCREEN_EMPLOYEES } from "./screens";
+import { EmployeeCardSection } from "./EmployeeCardSection";
 
 export const DOCUMENT_KINDS = ["Identity", "Contract", "WorkPermit", "Certificate", "Other"] as const;
 export const ALLOWED_UPLOAD_TYPES = ["application/pdf", "image/png", "image/jpeg"] as const;
@@ -170,6 +171,7 @@ function DetailContent({ employeeId }: { employeeId: string }) {
               <div><dt>{t("hr.employee.terminationDate")}</dt><dd>{formatDate(locale, e.terminationDate)}</dd></div>
             </dl>
           </Section>
+          <EmployeeCardSection employeeId={employeeId} onChanged={() => { employee.reload(); reload(); }} />
           {files.data ? (
             <FileLists employeeId={employeeId} contracts={files.data.contracts} credentials={files.data.credentials} documents={files.data.documents} reload={reload} />
           ) : null}

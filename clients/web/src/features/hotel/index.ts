@@ -12,3 +12,5 @@ export { InvoicesPage } from "./components/InvoicesPage";
 export { CityLedgerPage } from "./components/CityLedgerPage";
 export { GroupBlocksPage } from "./components/GroupBlocksPage";
 export { PackagesPage } from "./components/PackagesPage";
+export { TaxSettingsPage } from "./components/TaxSettingsPage";
+export { UnmatchedChargesPage } from "./components/UnmatchedChargesPage";

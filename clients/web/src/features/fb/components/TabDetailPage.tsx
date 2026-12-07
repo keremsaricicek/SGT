@@ -22,6 +22,7 @@ import type { PaymentInput, Tab, TabLine, VoidRequest } from "../api/types";
 import { PAYMENT_METHODS } from "../api/types";
 import { useMenu, useTab } from "../hooks/useFb";
 import { SCREEN_TABS } from "./screens";
+import { PaymentCorrectionSection } from "./PaymentCorrectionSection";
 
 interface FormProps {
   readonly onCancel: () => void;
@@ -279,6 +280,7 @@ function TabDetailContent({ tabId }: { tabId: string }) {
           />
         </Section>
       </div>
+      <PaymentCorrectionSection tab={tab} onChanged={query.reload} />
       <OperationDialog open={active !== null} title={title} onClose={close}>
         {tab && active?.mode === "addLine" ? <AddLineForm tab={tab} onCancel={close} onDone={done} /> : null}
         {tab && active?.mode === "place" ? <PlaceForm tab={tab} onCancel={close} onDone={done} /> : null}

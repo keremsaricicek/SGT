@@ -11,6 +11,7 @@ import { enApprovals } from "./en.approvals";
 import { enTito } from "./en.tito";
 import { enCodeLists } from "./en.codeLists";
 import { enPrint } from "./en.print";
+import { enGaps } from "./en.gaps";
 
 /** English dictionary. Must define every key of the Turkish dictionary. */
 export const en: Record<MessageKey, string> = {
@@ -653,4 +654,5 @@ export const en: Record<MessageKey, string> = {
   ...enTito,
   ...enCodeLists,
   ...enPrint,
+  ...enGaps,
 };

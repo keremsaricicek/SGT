@@ -10,6 +10,7 @@ import { trApprovals } from "./tr.approvals";
 import { trTito } from "./tr.tito";
 import { trCodeLists } from "./tr.codeLists";
 import { trPrint } from "./tr.print";
+import { trGaps } from "./tr.gaps";
 
 /** Türkçe sözlük (varsayılan dil). Anahtarlar tüm dillerde aynıdır; en.ts bu tipe uymak zorundadır. */
 export const tr = {
@@ -652,6 +653,7 @@ export const tr = {
   ...trTito,
   ...trCodeLists,
   ...trPrint,
+  ...trGaps,
 } as const;
 
 export type MessageKey = keyof typeof tr;

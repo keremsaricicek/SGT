@@ -16,6 +16,7 @@ import { createAccountingService } from "../api/accountingService";
 import type { Period } from "../api/types";
 import { usePeriods } from "../hooks/useAccounting";
 import { SCREEN_PERIOD } from "./screens";
+import { PeriodReopenSection } from "./PeriodReopenSection";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
@@ -81,6 +82,7 @@ function PeriodsContent() {
         />
         <LoadMore show={list.hasMore} pending={list.loadingMore} onClick={() => void list.loadMore()} />
       </Section>
+      <PeriodReopenSection />
       <OperationDialog open={open} title={t("acc.period.close")} onClose={() => setOpen(false)}>
         <CloseForm
           onCancel={() => setOpen(false)}

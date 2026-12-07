@@ -16,3 +16,6 @@ export const SCREEN_BLACKLIST = "hr.blacklist";
 export const SCREEN_GAMING_BAN = "hr.gaming_ban";
 export const SCREEN_OVERTIME = "hr.overtime";
 export const SCREEN_TRONC = "hr.tronc";
+export const SCREEN_PAYROLL_RATES = "hr.payroll_rates";
+export const SCREEN_PAYROLL_CANCELLATIONS = "hr.payroll_cancellations";
+export const SCREEN_BACKGROUND_CHECKS = "hr.background_checks";

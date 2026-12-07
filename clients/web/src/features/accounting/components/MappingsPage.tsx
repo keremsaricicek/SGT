@@ -21,6 +21,7 @@ import { DECISION_STATUSES } from "../api/types";
 import { useAccountOptions, useMappings, useProposals, useSourceKeys } from "../hooks/useAccounting";
 import { AccountSelect } from "./AccountSelect";
 import { SCREEN_MAPPING } from "./screens";
+import { DefaultMappingActions } from "./DefaultMappingActions";
 
 /** Vergi oranı boşsa vergisiz eşleme (null); doluysa 0–100 arası sayı. Geçersizse undefined. */
 export function parseOptionalRate(value: string): string | null | undefined {
@@ -109,6 +110,7 @@ function MappingsContent() {
           <Can screen={SCREEN_MAPPING} action="propose">
             <Button icon="add" onClick={() => setActive({ mode: "propose" })}>{t("acc.mapping.propose")}</Button>
           </Can>
+          <DefaultMappingActions onDone={() => setToken((n) => n + 1)} />
           <Button
             icon="refresh"
             onClick={() => {
