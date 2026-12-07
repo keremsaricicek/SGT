@@ -390,6 +390,52 @@ public sealed class FrontOfficeTests
         Assert.DoesNotContain(_keys.Items.Values, k => k.ReservationId == id2);
     }
 
+    private sealed class FailingUnitOfWork : Sgt.Modules.Hotel.Application.Ports.IHotelUnitOfWork
+    {
+        public Task Commit(CancellationToken ct) => throw new InvalidOperationException("commit failed");
+    }
+
+    [Fact]
+    public async Task MoveRoom_And_IssueKey_Take_Back_The_New_Device_Card_When_The_Commit_Fails()
+    {
+        var type = await Type();
+        var a = await Room(type, "101");
+        var b = await Room(type, "102");
+        var id = await InHouse(type, a);
+        await new IssueKeyHandler(_reservations, _rooms, _keys, _lock, _clock, _uow).Handle(new IssueKeyCommand(T.Tenant, id, Guid.NewGuid(), T.Audit()), default);
+        var before = _lock.Issued.Count;
+        var failing = new FailingUnitOfWork();
+
+        var move = new MoveRoomHandler(_reservations, _rooms, Access(), _tax, _clock, failing, new StayKeyReplacer(new StayKeyCanceller(_keys, _lock), _keys, _lock));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => move.Handle(new MoveRoomCommand(T.Tenant, id, b.Id, false, 0m, null, T.Audit()), default));
+        Assert.Equal(before + 1, _lock.Issued.Count);
+        Assert.Contains(_lock.Issued[^1], _lock.Cancelled);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new IssueKeyHandler(_reservations, _rooms, _keys, _lock, _clock, failing).Handle(new IssueKeyCommand(T.Tenant, id, Guid.NewGuid(), T.Audit()), default));
+        Assert.Contains(_lock.Issued[^1], _lock.Cancelled);
+    }
+
+    [Fact]
+    public async Task MoveRoom_Does_Not_Touch_The_Device_When_Validation_Fails_Before_Any_Card_Is_Made()
+    {
+        var type = await Type();
+        var a = await Room(type, "101");
+        var other = await Type("DLX");
+        var deluxe = await Room(other, "201");
+        var id = await InHouse(type, a);
+        await new IssueKeyHandler(_reservations, _rooms, _keys, _lock, _clock, _uow).Handle(new IssueKeyCommand(T.Tenant, id, Guid.NewGuid(), T.Audit()), default);
+        var issued = _lock.Issued.Count;
+        var move = new MoveRoomHandler(_reservations, _rooms, Access(), _tax, _clock, _uow, new StayKeyReplacer(new StayKeyCanceller(_keys, _lock), _keys, _lock));
+
+        // Upgrade olmadan tip değişimi reddedilir, ücretli ama kimliksiz istek reddedilir: cihaza dokunulmaz, kart etkin kalır.
+        Assert.False((await move.Handle(new MoveRoomCommand(T.Tenant, id, deluxe.Id, false, 0m, null, T.Audit()), default)).IsSuccess);
+        Assert.False((await move.Handle(new MoveRoomCommand(T.Tenant, id, deluxe.Id, true, 25m, null, T.Audit()), default)).IsSuccess);
+        Assert.Equal(issued, _lock.Issued.Count);
+        Assert.Empty(_lock.Cancelled);
+        Assert.Single(_keys.Items.Values, k => k.Status == RoomKeyStatus.Active);
+    }
+
     [Fact]
     public async Task StayKeyCanceller_Marks_Keys_Cancelled_Even_When_The_Device_Is_Unreachable()
     {

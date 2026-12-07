@@ -136,11 +136,6 @@ public sealed class MoveRoomHandler(
         }
 
         from?.MarkDirty(command.Audit, now);
-        if (keyReplacer is not null)
-        {
-            await keyReplacer.Replace(command.TenantId, reservation, fromId, target.Number, command.Audit, now, ct);
-        }
-
         if (command.ExtraCharge > 0)
         {
             var folio = await access.GetOrOpen(command.TenantId, reservation, command.Audit, ct);
@@ -153,7 +148,18 @@ public sealed class MoveRoomHandler(
             }
         }
 
-        await unitOfWork.Commit(ct);
+        // Cihazda kart basma en sona bırakılır: doğrulama ve ek ücret başarılı olmadan fiziksel kart üretilmez; commit düşerse geri alınır.
+        var newCard = keyReplacer is null ? null : await keyReplacer.Replace(command.TenantId, reservation, fromId, target.Number, command.Audit, now, ct);
+        try
+        {
+            await unitOfWork.Commit(ct);
+        }
+        catch
+        {
+            await keyReplacer!.Undo(command.TenantId, newCard, CancellationToken.None);
+            throw;
+        }
+
         return Result.Success();
     }
 }

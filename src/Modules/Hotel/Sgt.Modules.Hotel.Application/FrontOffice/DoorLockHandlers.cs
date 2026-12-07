@@ -64,7 +64,16 @@ public sealed class IssueKeyHandler(
         }
 
         keys.Add(key.Value);
-        await unitOfWork.Commit(ct);
+        try
+        {
+            await unitOfWork.Commit(ct);
+        }
+        catch
+        {
+            await doorLock.CancelKey(command.TenantId, issued.Value, CancellationToken.None);
+            throw;
+        }
+
         return key.Value.Id;
     }
 }
@@ -121,12 +130,16 @@ public sealed class StayKeyReplacer(StayKeyCanceller canceller, IRoomKeyReposito
         return new Guid(hash.AsSpan(0, 16));
     }
 
-    public async Task Replace(TenantId tenantId, Reservation stay, Guid fromRoomId, string newRoomNumber, AuditContext audit, DateTimeOffset at, CancellationToken ct)
+    /// <summary>Commit başarısız olursa cihazda basılmış yeni kartı geri alır (takipsiz fiziksel kart kalmaz).</summary>
+    public Task Undo(TenantId tenantId, string? vendorRef, CancellationToken ct) => vendorRef is null ? Task.CompletedTask : doorLock.CancelKey(tenantId, vendorRef, ct);
+
+    /// <summary>Yeni kartın cihaz referansını döndürür (yoksa null). Çağıran, commit başarısız olursa Undo çağırır.</summary>
+    public async Task<string?> Replace(TenantId tenantId, Reservation stay, Guid fromRoomId, string newRoomNumber, AuditContext audit, DateTimeOffset at, CancellationToken ct)
     {
         var active = (await keys.ListByReservation(tenantId, stay.Id, ct)).Where(k => k.Status == RoomKeyStatus.Active).ToList();
         if (active.Count == 0)
         {
-            return;
+            return null;
         }
 
         var validTo = active.Max(k => k.ValidTo);
@@ -134,23 +147,24 @@ public sealed class StayKeyReplacer(StayKeyCanceller canceller, IRoomKeyReposito
         var newKeyId = ReplacementKeyId(stay.Id, fromRoomId, stay.RoomId ?? Guid.Empty);
         if (await keys.Get(tenantId, newKeyId, ct) is not null)
         {
-            return;
+            return null;
         }
 
         var issued = await doorLock.IssueKey(tenantId, newRoomNumber, at, validTo, ct);
         if (issued.IsFailure)
         {
-            return; // Cihaz yanıt vermedi: eski kartlar iptal, yeni kart resepsiyonda elle basılır.
+            return null; // Cihaz yanıt vermedi: eski kartlar iptal, yeni kart resepsiyonda elle basılır.
         }
 
         var key = RoomKey.Issue(newKeyId, tenantId, stay, issued.Value, at, validTo, 0, audit, at);
         if (key.IsFailure)
         {
             await doorLock.CancelKey(tenantId, issued.Value, ct);
-            return;
+            return null;
         }
 
         keys.Add(key.Value);
+        return issued.Value;
     }
 }
 
