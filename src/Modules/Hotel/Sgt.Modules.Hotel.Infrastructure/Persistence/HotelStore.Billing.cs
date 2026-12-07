@@ -309,11 +309,15 @@ internal sealed partial class HotelUnitOfWork
             {
                 var entry = account.NewEntries.FirstOrDefault(e => e.Id == c.Id);
                 Add(new HotelCityLedgerChangedV1(
-                    c.Id, c.Audit.CorrelationId, c.At, account.TenantId, c.Audit, account.Id, c.Kind, entry?.Id, entry?.FolioId, entry?.Method, account.Currency,
+                    DerivedEventId(c.Id), c.Audit.CorrelationId, c.At, account.TenantId, c.Audit, account.Id, c.Kind, entry?.Id, entry?.FolioId, entry?.Method, account.Currency,
                     entry?.Amount.Amount ?? 0m, c.Detail));
             }
 
             account.ClearPending();
         }
     }
+
+    // Folio ve cari defter aynı işlemde aynı değişiklik kimliğini taşır; outbox kimliği çakışmasın diye cari olayına türetilmiş kimlik verilir.
+    private static Guid DerivedEventId(Guid changeId) =>
+        new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"city-ledger:{changeId}")).AsSpan(0, 16));
 }

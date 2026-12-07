@@ -4,6 +4,7 @@ using Sgt.BuildingBlocks;
 using Sgt.Modules.Finance.Application.Ports;
 using Sgt.Modules.Finance.Domain;
 using Sgt.Modules.HumanResources.Contracts;
+using Sgt.Modules.Slot.Contracts;
 
 namespace Sgt.Modules.Finance.Application.StaffPayouts;
 
@@ -95,8 +96,32 @@ public sealed class StaffAdvanceApprovedConsumer(StaffPayoutRecorder recorder, I
     }
 }
 
+/// <summary>
+/// Onaylanan el ödemesi (HandpayApprovedV1): net tutar için bekleyen kasa ödemesi yazar (Kind Handpay). Kasiyer <see cref="ApplyStaffPayoutHandler"/> ile
+/// açık vardiyasından nakit öder. Inbox idempotent; bozuk tutar/para birimi kalıcı "Rejected" olur.
+/// </summary>
+public sealed class HandpayApprovedConsumer(StaffPayoutRecorder recorder, IFinanceInbox inbox, IFinanceUnitOfWork unitOfWork) : IIntegrationEventHandler<HandpayApprovedV1>
+{
+    private const string HandlerName = nameof(HandpayApprovedConsumer);
+
+    public async Task Handle(HandpayApprovedV1 integrationEvent, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+        var e = integrationEvent;
+        if (await inbox.AlreadyProcessed(e.EventId, HandlerName, ct))
+        {
+            return;
+        }
+
+        await recorder.Record(e.TenantId, StaffPayoutKind.Handpay, e.HandpayId, e.Currency, e.NetAmount, e.Audit, e.OccurredAt, ct);
+        inbox.MarkProcessed(e.EventId, HandlerName);
+        await unitOfWork.Commit(ct);
+    }
+}
+
 /// <summary>Bekleyen personel ödemesini uygular. Method Cash: komutu veren kasiyerin açık vardiyası + çekmece yeterli olmalı. Method Bank: vardiya verilmez.</summary>
-public sealed record ApplyStaffPayoutCommand(TenantId TenantId, Guid PayoutId, string Method, Guid? ShiftId, AuditContext Audit);
+/// <param name="Handpay">true: yalnız Handpay türü, false: yalnız personel türleri uygulanır (iki ekranın yetkisi karışmaz); Handpay yalnız Cash.</param>
+public sealed record ApplyStaffPayoutCommand(TenantId TenantId, Guid PayoutId, string Method, Guid? ShiftId, AuditContext Audit, bool Handpay = false);
 
 public sealed class ApplyStaffPayoutHandler(IStaffPayoutRepository payouts, IShiftRepository shifts, IFinanceUnitOfWork unitOfWork, IClock clock) : ICommandHandler<ApplyStaffPayoutCommand>
 {
@@ -113,6 +138,16 @@ public sealed class ApplyStaffPayoutHandler(IStaffPayoutRepository payouts, IShi
         if (payout is null)
         {
             return FinanceErrors.StaffPayoutNotFound;
+        }
+
+        if ((payout.Kind == StaffPayoutKind.Handpay) != command.Handpay)
+        {
+            return FinanceErrors.StaffPayoutNotFound;
+        }
+
+        if (payout.Kind == StaffPayoutKind.Handpay && method != StaffPayoutMethod.Cash)
+        {
+            return FinanceErrors.StaffPayoutBadMethod;
         }
 
         if (payout.Status == StaffPayoutStatus.Applied && payout.Method == method && payout.ShiftId == command.ShiftId)
@@ -161,7 +196,7 @@ public sealed class ApplyStaffPayoutHandler(IStaffPayoutRepository payouts, IShi
     }
 }
 
-public sealed record ListStaffPayoutsQuery(TenantId TenantId, StaffPayoutStatus? Status, string? Cursor, int Limit);
+public sealed record ListStaffPayoutsQuery(TenantId TenantId, StaffPayoutStatus? Status, string? Cursor, int Limit, bool Handpay = false);
 
 public sealed record StaffPayoutPage(IReadOnlyList<StaffPayoutView> Items, string? NextCursor);
 
@@ -182,7 +217,7 @@ public sealed class ListStaffPayoutsHandler(IStaffPayoutQuery query) : IQueryHan
             beforeId = id;
         }
 
-        var rows = await query.List(request.TenantId, new StaffPayoutFilter(request.Status, before, beforeId, limit + 1), ct);
+        var rows = await query.List(request.TenantId, new StaffPayoutFilter(request.Status, before, beforeId, limit + 1, request.Handpay), ct);
         var items = rows.Take(limit).ToList();
         return new StaffPayoutPage(items, rows.Count > limit ? $"{items[^1].ReceivedAt.UtcTicks}.{items[^1].Id}" : null);
     }

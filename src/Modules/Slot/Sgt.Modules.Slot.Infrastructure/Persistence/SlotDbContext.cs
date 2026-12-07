@@ -4,7 +4,7 @@ using Sgt.BuildingBlocks.Infrastructure.Messaging;
 namespace Sgt.Modules.Slot.Infrastructure.Persistence;
 
 /// <summary>S Slot şeması. meter_readings ve meter_adjustments append-only'dir (DB tetikleyicisi UPDATE/DELETE'i reddeder).</summary>
-public sealed class SlotDbContext(DbContextOptions<SlotDbContext> options) : DbContext(options)
+public sealed partial class SlotDbContext(DbContextOptions<SlotDbContext> options) : DbContext(options)
 {
     public const string Schema = "slot";
 
@@ -24,6 +24,7 @@ public sealed class SlotDbContext(DbContextOptions<SlotDbContext> options) : DbC
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.AddOutboxAndInbox();
+        ConfigureOps(modelBuilder);
 
         modelBuilder.Entity<SlotMachineRow>(e =>
         {

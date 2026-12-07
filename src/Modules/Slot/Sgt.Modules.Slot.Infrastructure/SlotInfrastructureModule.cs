@@ -5,6 +5,13 @@ using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.GamingFloor.Contracts;
 using Sgt.Modules.Slot.Application.Alerts;
 using Sgt.Modules.Slot.Application.Corrections;
+using Sgt.Modules.Slot.Application.Counts;
+using Sgt.Modules.Slot.Application.Handpays;
+using Sgt.Modules.Slot.Application.Integration;
+using Sgt.Modules.Slot.Application.Sessions;
+using Sgt.Modules.Slot.Domain;
+using Sgt.Modules.Slot.Infrastructure.Integration;
+using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.Slot.Application.Incidents;
 using Sgt.Modules.Slot.Application.Machines;
 using Sgt.Modules.Slot.Application.Meters;
@@ -54,6 +61,33 @@ public static class SlotInfrastructureModule
         services.AddScoped<IQueryHandler<GetPerformanceQuery, Result<PerformanceReport>>, GetPerformanceHandler>();
         services.AddScoped<IQueryHandler<ListIncidentsQuery, IReadOnlyList<IncidentView>>, ListIncidentsHandler>();
         services.AddScoped<IQueryHandler<ListAlertsQuery, IReadOnlyList<AlertView>>, ListAlertsHandler>();
+
+        services.AddIntegrationEventType<HandpayApprovedV1>();
+        services.AddIntegrationEventType<SlotDropCountedV1>();
+        services.AddIntegrationEventType<SlotSessionEndedV1>();
+        services.AddIntegrationEventType<StaffPayoutChangedV1>();
+        services.AddScoped<IHandpayRepository, HandpayRepository>();
+        services.AddScoped<IDropCountRepository, DropCountRepository>();
+        services.AddScoped<ISlotSessionRepository, SlotSessionRepository>();
+        services.AddScoped<IVendorMapRepository, VendorMapRepository>();
+        services.AddScoped<ISourceIngestLog, SourceIngestLog>();
+        services.AddScoped<ISlotInbox, SlotInbox>();
+        services.AddSingleton<ISlotDataSourceFactory, SlotDataSourceFactory>();
+        services.AddScoped<ICommandHandler<RecordHandpayCommand, Guid>, RecordHandpayHandler>();
+        services.AddScoped<ICommandHandler<DecideHandpayCommand>, DecideHandpayHandler>();
+        services.AddScoped<IQueryHandler<ListHandpaysQuery, IReadOnlyList<HandpayView>>, ListHandpaysHandler>();
+        services.AddScoped<IIntegrationEventHandler<StaffPayoutChangedV1>, HandpayPaidConsumer>();
+        services.AddScoped<ICommandHandler<RecordDropCountCommand, Guid>, RecordDropCountHandler>();
+        services.AddScoped<ICommandHandler<RequestDropReversalCommand, Guid>, RequestDropReversalHandler>();
+        services.AddScoped<ICommandHandler<DecideDropReversalCommand>, DecideDropReversalHandler>();
+        services.AddScoped<IQueryHandler<ListDropCountsQuery, IReadOnlyList<DropCountView>>, ListDropCountsHandler>();
+        services.AddScoped<IQueryHandler<ListDropReversalsQuery, IReadOnlyList<DropReversalView>>, ListDropReversalsHandler>();
+        services.AddScoped<ICommandHandler<CardInCommand, Guid>, CardInHandler>();
+        services.AddScoped<ICommandHandler<CardOutCommand>, CardOutHandler>();
+        services.AddScoped<IQueryHandler<ListSessionsQuery, IReadOnlyList<SessionView>>, ListSessionsHandler>();
+        services.AddScoped<ICommandHandler<DefineVendorMappingCommand>, DefineVendorMappingHandler>();
+        services.AddScoped<IQueryHandler<ListVendorMappingsQuery, IReadOnlyList<VendorMappingView>>, ListVendorMappingsHandler>();
+        services.AddScoped<ICommandHandler<IngestFeedCommand, IngestReport>, IngestFeedHandler>();
         return services;
     }
 

@@ -6,6 +6,9 @@ public enum AlertKind
 {
     /// <summary>Sayaç önceki okumadan küçük geldi ve sıfırlama işaretlenmedi (anormal düşüş).</summary>
     MeterDecrease,
+
+    /// <summary>Slot kumbara sayımı ile sayaç drop farkı eşiği aştı.</summary>
+    DropVariance,
 }
 
 /// <summary>Operatörün görmesi gereken uyarı. Üretildikten sonra yalnızca "görüldü" olarak işaretlenir.</summary>
@@ -53,6 +56,10 @@ public sealed class MeterAlert
         var detail = $"{assetNumber} {readAt:u}: sayaç düştü ({string.Join(", ", dropped)}).";
         return new MeterAlert(Guid.NewGuid(), tenantId, machineId, AlertKind.MeterDecrease, detail, raisedAt);
     }
+
+    public static MeterAlert DropVarianceExceeded(TenantId tenantId, Guid machineId, string assetNumber, decimal variance, decimal threshold, DateTimeOffset raisedAt) =>
+        new(Guid.NewGuid(), tenantId, machineId, AlertKind.DropVariance,
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{assetNumber}: sayım farkı {variance} eşik {threshold} değerini aştı."), raisedAt);
 
     public static MeterAlert Restore(
         Guid id, TenantId tenantId, Guid machineId, AlertKind kind, string detail, DateTimeOffset raisedAt, DateTimeOffset? acknowledgedAt, UserId? acknowledgedBy) =>

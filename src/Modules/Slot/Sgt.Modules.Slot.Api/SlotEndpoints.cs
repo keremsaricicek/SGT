@@ -159,6 +159,7 @@ public static class SlotEndpoints
             .RequirePermission("slot.alerts:acknowledge")
             .ProducesNoContentCommand();
 
+        api.MapSlotOpsEndpoints();
         return app;
     }
 

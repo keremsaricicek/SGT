@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\Hotel\Sgt.Modules.Hotel.Contracts\Sgt.Modules.Hotel.Contracts.csproj" />
     <ProjectReference Include="..\..\Loyalty\Sgt.Modules.Loyalty.Contracts\Sgt.Modules.Loyalty.Contracts.csproj" />
     <ProjectReference Include="..\..\GamingFloor\Sgt.Modules.GamingFloor.Contracts\Sgt.Modules.GamingFloor.Contracts.csproj" />
+    <ProjectReference Include="..\..\Slot\Sgt.Modules.Slot.Contracts\Sgt.Modules.Slot.Contracts.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

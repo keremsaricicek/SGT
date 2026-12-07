@@ -46,4 +46,24 @@ public static class SlotErrors
     public static readonly Error MachineFieldTooLong = new("Slot.MachineFieldTooLong", "Konum, marka ve model en çok 100 karakter olabilir.");
     public static readonly Error ResultTooLarge = new("Slot.ResultTooLarge", "Sonuç çok büyük; tarih aralığını veya makineyi daraltın.");
     public static readonly Error InvalidCsvRow = new("Slot.InvalidCsvRow", "Satır biçimi geçersiz.");
+    public static readonly Error HandpayNotFound = new("Slot.HandpayNotFound", "El ödemesi kaydı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error InvalidHandpay = new("Slot.InvalidHandpay", "El ödemesi: varlık numarası, tür, tutar (> 0, en çok 2 ondalık), para birimi ve açıklama zorunludur.");
+    public static readonly Error InvalidTaxPercent = new("Slot.InvalidTaxPercent", "Vergi kesinti oranı 0 ile 100 (hariç) arasında, en çok 2 ondalıklı olmalıdır; net tutar sıfırdan büyük olmalıdır.");
+    public static readonly Error HandpayNotApproved = new("Slot.HandpayNotApproved", "El ödemesi onaylı durumda değil.", ErrorKind.Conflict);
+    public static readonly Error DropCountNotFound = new("Slot.DropCountNotFound", "Sayım kaydı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error InvalidDropCount = new("Slot.InvalidDropCount", "Sayılan tutar sıfırdan küçük olamaz ve en çok 2 ondalıklı olmalıdır; açıklama en çok 500 karakter.");
+    public static readonly Error NoMeterForCount = new("Slot.NoMeterForCount", "Sayım için makinenin en az bir sayaç okuması olmalıdır.", ErrorKind.Conflict);
+    public static readonly Error DropCountAlreadyReversed = new("Slot.DropCountAlreadyReversed", "Bu sayım için ters kayıt isteği zaten var veya uygulandı.", ErrorKind.Conflict);
+    public static readonly Error ReversalNotFound = new("Slot.ReversalNotFound", "Ters kayıt isteği bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error ReversalNoteRequired = new("Slot.ReversalNoteRequired", "Ters kayıt için açıklama (en çok 500 karakter) zorunludur.");
+    public static readonly Error SessionNotFound = new("Slot.SessionNotFound", "Oyuncu oturumu bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error SessionAlreadyEnded = new("Slot.SessionAlreadyEnded", "Oturum zaten kapandı.", ErrorKind.Conflict);
+    public static readonly Error MachineHasOpenSession = new("Slot.MachineHasOpenSession", "Makinede açık oyuncu oturumu var.", ErrorKind.Conflict);
+    public static readonly Error PlayerHasOpenSession = new("Slot.PlayerHasOpenSession", "Oyuncunun açık slot oturumu var.", ErrorKind.Conflict);
+    public static readonly Error SessionMeterWentBackwards = new("Slot.SessionMeterWentBackwards", "Oturum sayaçları geriye gitti (sıfırlama?); oturumu yönetici kapatsın.", ErrorKind.Conflict);
+    public static readonly Error PlayerRestricted = new("Slot.PlayerRestricted", "Oyuncu kısıtlı; slot oturumu açılamaz.", ErrorKind.Forbidden);
+    public static readonly Error PlayerNotFound = new("Slot.PlayerNotFound", "Oyuncu bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error InvalidFeed = new("Slot.InvalidFeed", "Kaynak verisi çözümlenemedi veya sınırı (5000 kayıt, 4 MiB) aştı.");
+    public static readonly Error UnknownSource = new("Slot.UnknownSource", "Bilinmeyen veri kaynağı.");
+    public static readonly Error InvalidVendorMapping = new("Slot.InvalidVendorMapping", "Kaynak makine kodu (1-60 karakter) ve geçerli varlık numarası gerekir.");
 }

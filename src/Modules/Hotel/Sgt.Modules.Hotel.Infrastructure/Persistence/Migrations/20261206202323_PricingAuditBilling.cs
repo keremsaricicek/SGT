@@ -538,12 +538,15 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION '%: DELETE yasak', TG_TABLE_NAME;
     END IF;
-    IF TG_TABLE_NAME = 'rate_plans' AND (NEW.tenant_id <> OLD.tenant_id OR NEW.id <> OLD.id OR NEW.room_type_id <> OLD.room_type_id OR NEW.code <> OLD.code OR NEW.name <> OLD.name
-       OR NEW.currency <> OLD.currency OR NEW.base_rate <> OLD.base_rate OR NEW.min_nights <> OLD.min_nights) THEN
-        RAISE EXCEPTION 'hotel.rate_plans: tanım alanları değişmez';
-    END IF;
-    IF TG_TABLE_NAME = 'city_ledger_accounts' AND (NEW.tenant_id <> OLD.tenant_id OR NEW.id <> OLD.id OR NEW.code <> OLD.code OR NEW.name <> OLD.name OR NEW.currency <> OLD.currency) THEN
-        RAISE EXCEPTION 'hotel.city_ledger_accounts: tanım alanları değişmez';
+    IF TG_TABLE_NAME = 'rate_plans' THEN
+        IF NEW.tenant_id <> OLD.tenant_id OR NEW.id <> OLD.id OR NEW.room_type_id <> OLD.room_type_id OR NEW.code <> OLD.code OR NEW.name <> OLD.name
+           OR NEW.currency <> OLD.currency OR NEW.base_rate <> OLD.base_rate OR NEW.min_nights <> OLD.min_nights THEN
+            RAISE EXCEPTION 'hotel.rate_plans: tanım alanları değişmez';
+        END IF;
+    ELSIF TG_TABLE_NAME = 'city_ledger_accounts' THEN
+        IF NEW.tenant_id <> OLD.tenant_id OR NEW.id <> OLD.id OR NEW.code <> OLD.code OR NEW.name <> OLD.name OR NEW.currency <> OLD.currency THEN
+            RAISE EXCEPTION 'hotel.city_ledger_accounts: tanım alanları değişmez';
+        END IF;
     END IF;
     RETURN NEW;
 END;

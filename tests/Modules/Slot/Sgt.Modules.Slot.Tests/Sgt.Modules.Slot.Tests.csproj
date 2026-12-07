@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\src\Modules\Slot\Sgt.Modules.Slot.Application\Sgt.Modules.Slot.Application.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Slot\Sgt.Modules.Slot.Infrastructure\Sgt.Modules.Slot.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

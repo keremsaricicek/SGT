@@ -5,6 +5,8 @@
     <ProjectReference Include="..\Sgt.Modules.Slot.Domain\Sgt.Modules.Slot.Domain.csproj" />
     <ProjectReference Include="..\Sgt.Modules.Slot.Contracts\Sgt.Modules.Slot.Contracts.csproj" />
     <ProjectReference Include="..\..\GamingFloor\Sgt.Modules.GamingFloor.Contracts\Sgt.Modules.GamingFloor.Contracts.csproj" />
+    <ProjectReference Include="..\..\Finance\Sgt.Modules.Finance.Contracts\Sgt.Modules.Finance.Contracts.csproj" />
+    <ProjectReference Include="..\..\CasinoPlayer\Sgt.Modules.CasinoPlayer.Contracts\Sgt.Modules.CasinoPlayer.Contracts.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

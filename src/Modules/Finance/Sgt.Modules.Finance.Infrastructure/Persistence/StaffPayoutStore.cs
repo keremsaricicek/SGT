@@ -73,6 +73,7 @@ internal sealed class StaffPayoutQuery(FinanceDbContext db) : IStaffPayoutQuery
     {
         ArgumentNullException.ThrowIfNull(filter);
         var query = db.StaffPayouts.AsNoTracking().Where(r => r.TenantId == tenantId.Value);
+        query = filter.Handpay ? query.Where(r => r.Kind == "Handpay") : query.Where(r => r.Kind != "Handpay");
         if (filter.Status is { } status)
         {
             var name = status.ToString();

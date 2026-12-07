@@ -2017,7 +2017,7 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_staff_payouts_flow", "(status = 'Applied') = (method IS NOT NULL AND resolved_at IS NOT NULL) AND (method IS NULL OR method IN ('Cash','Bank')) AND (method = 'Cash') = (shift_id IS NOT NULL) AND (status = 'Rejected') = (error_code IS NOT NULL) AND (status <> 'Pending' OR resolved_at IS NULL)");
 
-                            t.HasCheckConstraint("ck_staff_payouts_kind", "kind IN ('Payroll','Advance')");
+                            t.HasCheckConstraint("ck_staff_payouts_kind", "kind IN ('Payroll','Advance','Handpay')");
 
                             t.HasCheckConstraint("ck_staff_payouts_status", "status IN ('Pending','Applied','Rejected')");
                         });

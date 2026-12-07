@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Sgt.Modules.Finance.Application\Sgt.Modules.Finance.Application.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\Sgt.BuildingBlocks.Infrastructure\Sgt.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Slot\Sgt.Modules.Slot.Contracts\Sgt.Modules.Slot.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -6,6 +6,9 @@ public enum StaffPayoutKind
 {
     Payroll,
     Advance,
+
+    /// <summary>Slot el ödemesi (handpay/jackpot): oyuncuya net tutar; kaynak Slot'ta dört gözle onaylanmıştır. Yalnız nakit (Cash) ödenir.</summary>
+    Handpay,
 }
 
 public enum StaffPayoutMethod

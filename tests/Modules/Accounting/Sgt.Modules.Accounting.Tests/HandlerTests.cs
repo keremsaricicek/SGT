@@ -55,6 +55,7 @@ internal sealed class World
         new FbCompPostingConsumer(Auto, Inbox, Uow), new FbRoomChargePostingConsumer(Auto, Inbox, Uow),
         new PayrollPaidPostingConsumer(Auto, Inbox, Uow), new StaffAdvancePostingConsumer(Auto, Inbox, Uow), new TroncPostingConsumer(Auto, Inbox, Uow),
         new HotelFolioPostingConsumer(Auto, Inbox, Uow),
+        new HotelCityLedgerPostingConsumer(Auto, Inbox, Uow),
     ];
 
     public async Task Approve(string key, string debit, string credit, decimal? taxRate = null, string? taxAccount = null)

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
@@ -26,6 +26,8 @@ public static class LoyaltyInfrastructureModule
         services.AddOutbox<LoyaltyDbContext>("Loyalty");
         services.AddIntegrationEventType<LoyaltyChangedV1>();
         services.AddIntegrationEventType<PlayerRatedV1>();
+        services.AddIntegrationEventType<Sgt.Modules.Slot.Contracts.SlotSessionEndedV1>();
+        services.AddScoped<IIntegrationEventHandler<Sgt.Modules.Slot.Contracts.SlotSessionEndedV1>, SlotSessionEndedHandler>();
         services.AddIntegrationEventType<DirectCompChangedV1>();
         services.AddIntegrationEventType<CashCompGrantedV1>();
 

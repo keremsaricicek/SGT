@@ -162,6 +162,346 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                     b.ToTable("alerts", "slot");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.DropCountRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("AssetNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("asset_number");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date")
+                        .HasColumnName("business_date");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<decimal>("Counted")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("counted");
+
+                    b.Property<DateTimeOffset>("CountedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("counted_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("MachineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("machine_id");
+
+                    b.Property<decimal>("MeterDrop")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("meter_drop");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<bool>("OverThreshold")
+                        .HasColumnType("boolean")
+                        .HasColumnName("over_threshold");
+
+                    b.Property<decimal?>("PreviousMeterDrop")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("previous_meter_drop");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<decimal?>("Variance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("variance");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_drop_counts");
+
+                    b.HasIndex("TenantId", "MachineId", "CountedAt")
+                        .HasDatabaseName("ix_drop_counts_tenant_id_machine_id_counted_at");
+
+                    b.ToTable("drop_counts", "slot", t =>
+                        {
+                            t.HasCheckConstraint("ck_drop_counts_amounts", "counted >= 0 AND meter_drop >= 0 AND (previous_meter_drop IS NULL OR previous_meter_drop >= 0)");
+
+                            t.HasCheckConstraint("ck_drop_counts_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_drop_counts_variance", "(previous_meter_drop IS NULL) = (variance IS NULL) AND (variance IS NOT NULL OR NOT over_threshold)");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.DropReversalRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("count_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecidedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_correlation_id");
+
+                    b.Property<string>("DecidedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decided_reason_code");
+
+                    b.Property<string>("DecidedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decided_terminal");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid>("RequestedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_correlation_id");
+
+                    b.Property<string>("RequestedReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("requested_reason_code");
+
+                    b.Property<string>("RequestedTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("requested_terminal");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_drop_count_reversals");
+
+                    b.HasIndex("TenantId", "CountId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_drop_count_reversals_tenant_id_count_id")
+                        .HasFilter("status <> 'Rejected'");
+
+                    b.HasIndex("TenantId", "Status", "RequestedAt")
+                        .HasDatabaseName("ix_drop_count_reversals_tenant_id_status_requested_at");
+
+                    b.ToTable("drop_count_reversals", "slot", t =>
+                        {
+                            t.HasCheckConstraint("ck_drop_reversals_decision", "(status = 'Pending') = (decided_by IS NULL AND decided_at IS NULL AND decided_terminal IS NULL AND decided_reason_code IS NULL AND decided_correlation_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_drop_reversals_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
+
+                            t.HasCheckConstraint("ck_drop_reversals_status", "status IN ('Pending','Approved','Rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.HandpayRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AssetNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("asset_number");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecidedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_correlation_id");
+
+                    b.Property<string>("DecidedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decided_reason_code");
+
+                    b.Property<string>("DecidedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decided_terminal");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("gross_amount");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<Guid?>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid>("RequestedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_correlation_id");
+
+                    b.Property<string>("RequestedReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("requested_reason_code");
+
+                    b.Property<string>("RequestedTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("requested_terminal");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("tax_amount");
+
+                    b.Property<decimal>("TaxPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_percent");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_handpays");
+
+                    b.HasIndex("TenantId", "Status", "RequestedAt")
+                        .HasDatabaseName("ix_handpays_tenant_id_status_requested_at");
+
+                    b.ToTable("handpays", "slot", t =>
+                        {
+                            t.HasCheckConstraint("ck_handpays_amounts", "gross_amount > 0 AND tax_percent >= 0 AND tax_percent < 100 AND tax_amount >= 0 AND tax_amount < gross_amount");
+
+                            t.HasCheckConstraint("ck_handpays_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_handpays_decision", "(status = 'Pending') = (decided_by IS NULL AND decided_at IS NULL AND decided_terminal IS NULL AND decided_reason_code IS NULL AND decided_correlation_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_handpays_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
+
+                            t.HasCheckConstraint("ck_handpays_kind", "kind IN ('Jackpot','CancelCredit')");
+
+                            t.HasCheckConstraint("ck_handpays_paid", "(status = 'Paid') = (paid_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_handpays_status", "status IN ('Pending','Approved','Rejected','Paid')");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.IncidentRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -486,6 +826,168 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.SessionRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AssetNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("asset_number");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid?>("EndActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("end_actor_id");
+
+                    b.Property<decimal?>("EndCoinIn")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("end_coin_in");
+
+                    b.Property<decimal?>("EndCoinOut")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("end_coin_out");
+
+                    b.Property<Guid?>("EndCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("end_correlation_id");
+
+                    b.Property<decimal?>("EndDrop")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("end_drop");
+
+                    b.Property<long?>("EndGames")
+                        .HasColumnType("bigint")
+                        .HasColumnName("end_games");
+
+                    b.Property<decimal?>("EndJackpot")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("end_jackpot");
+
+                    b.Property<string>("EndReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("end_reason_code");
+
+                    b.Property<string>("EndTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("end_terminal");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid>("MachineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("machine_id");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<Guid>("StartActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("start_actor_id");
+
+                    b.Property<decimal>("StartCoinIn")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("start_coin_in");
+
+                    b.Property<decimal>("StartCoinOut")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("start_coin_out");
+
+                    b.Property<Guid>("StartCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("start_correlation_id");
+
+                    b.Property<decimal>("StartDrop")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("start_drop");
+
+                    b.Property<long>("StartGames")
+                        .HasColumnType("bigint")
+                        .HasColumnName("start_games");
+
+                    b.Property<decimal>("StartJackpot")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("start_jackpot");
+
+                    b.Property<string>("StartReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("start_reason_code");
+
+                    b.Property<string>("StartTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("start_terminal");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<decimal>("TheoreticalHold")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("theoretical_hold");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_slot_sessions");
+
+                    b.HasIndex("TenantId", "MachineId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_slot_sessions_tenant_id_machine_id")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("TenantId", "PlayerId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_slot_sessions_tenant_id_player_id")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("TenantId", "PlayerId", "StartedAt")
+                        .HasDatabaseName("ix_slot_sessions_tenant_id_player_id_started_at");
+
+                    b.ToTable("slot_sessions", "slot", t =>
+                        {
+                            t.HasCheckConstraint("ck_slot_sessions_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_slot_sessions_end", "(ended_at IS NULL) = (end_coin_in IS NULL AND end_coin_out IS NULL AND end_jackpot IS NULL AND end_games IS NULL AND end_drop IS NULL AND end_actor_id IS NULL AND end_terminal IS NULL AND end_reason_code IS NULL AND end_correlation_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_slot_sessions_monotonic", "ended_at IS NULL OR (end_coin_in >= start_coin_in AND end_coin_out >= start_coin_out AND end_jackpot >= start_jackpot AND end_games >= start_games AND ended_at >= started_at)");
+
+                            t.HasCheckConstraint("ck_slot_sessions_start", "start_coin_in >= 0 AND start_coin_out >= 0 AND start_jackpot >= 0 AND start_games >= 0 AND start_drop >= 0 AND theoretical_hold BETWEEN 0 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.SlotMachineRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -586,6 +1088,32 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_machines_theoretical_hold", "theoretical_hold_percent BETWEEN 0 AND 100");
                         });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.SourceIngestRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reference");
+
+                    b.Property<DateTimeOffset>("IngestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ingested_at");
+
+                    b.HasKey("TenantId", "Source", "Reference")
+                        .HasName("pk_source_ingests");
+
+                    b.ToTable("source_ingests", "slot");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.StateCorrectionRow", b =>
@@ -762,6 +1290,68 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_state_corrections_status", "status IN ('Pending','Approved','Rejected')");
                         });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.VendorMapRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("VendorMachineId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("vendor_machine_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("AssetNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("asset_number");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset>("MappedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mapped_at");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("TenantId", "Source", "VendorMachineId")
+                        .HasName("pk_vendor_machine_maps");
+
+                    b.ToTable("vendor_machine_maps", "slot");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.DropReversalRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Slot.Infrastructure.Persistence.DropCountRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_drop_count_reversals_drop_counts_tenant_id_count_id");
                 });
 #pragma warning restore 612, 618
         }

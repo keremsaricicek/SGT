@@ -97,3 +97,7 @@ public interface ISlotOutbox
 public interface ISlotUnitOfWork : IUnitOfWork
 {
 }
+
+public interface ISlotInbox : IInbox
+{
+}
