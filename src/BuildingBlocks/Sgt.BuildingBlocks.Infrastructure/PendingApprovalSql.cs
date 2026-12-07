@@ -53,7 +53,7 @@ public sealed class SqlPendingApprovalSource(string module, DbContext db, IReadO
             var currency = t.CurrencyColumn is null ? "NULL::text" : $"\"{t.CurrencyColumn}\"::text";
             var label = t.LabelColumn is null ? "NULL::text" : $"\"{t.LabelColumn}\"::text";
             var cursor = after is null ? string.Empty : $" AND (\"{t.RequestedAtColumn}\" > @after OR (\"{t.RequestedAtColumn}\" = @after AND id > @afterId))";
-            var sql = $"SELECT id AS \"Id\", \"{t.RequesterColumn}\" AS \"Requester\", \"{t.RequestedAtColumn}\" AS \"RequestedAt\", {amount} AS \"Amount\", {currency} AS \"Currency\", {label} AS \"Label\" " +
+            var sql = $"SELECT id AS \"id\", \"{t.RequesterColumn}\" AS \"requester\", \"{t.RequestedAtColumn}\" AS \"requested_at\", {amount} AS \"amount\", {currency} AS \"currency\", {label} AS \"label\" " +
                       $"FROM {t.Table} WHERE tenant_id = @tenant AND {t.Where}{cursor} ORDER BY \"{t.RequestedAtColumn}\", id LIMIT @take";
             var parameters = new List<NpgsqlParameter> { new("tenant", tenantId.Value), new("take", take) };
             if (after is not null)

@@ -175,6 +175,7 @@ public static class FinanceInfrastructureModule
         services.AddIntegrationEventType<MarkerChangedV1>();
         services.AddIntegrationEventType<CashCompPayoutChangedV1>();
         services.AddIntegrationEventType<CryptoPurchaseChangedV1>();
+        services.AddPendingApprovalSource();
         return services;
     }
 

@@ -157,6 +157,7 @@ app.MapHumanResourcesEndpoints();
 app.MapHotelEndpoints();
 app.MapSlotEndpoints();
 app.MapOutboxAdminEndpoints();
+app.MapApprovalInboxEndpoints();
 
 // "--migrate": yalnızca veritabanı şemasını günceller ve çıkar; üretimde dağıtım adımıdır (ADR-0007).
 var migrateOnly = args.Contains("--migrate", StringComparer.Ordinal);
