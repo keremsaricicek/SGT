@@ -71,6 +71,7 @@ public static class SlotInfrastructureModule
         services.AddScoped<ITitoRepository, TitoRepository>();
         services.AddScoped<ICommandHandler<IssueTitoCommand, Guid>, IssueTitoHandler>();
         services.AddScoped<ICommandHandler<RedeemTitoCommand, TitoRedemption>, RedeemTitoHandler>();
+        services.AddScoped<ICommandHandler<DecideTitoRedeemCommand>, DecideTitoRedeemHandler>();
         services.AddScoped<ICommandHandler<RedeemTitoAtMachineCommand>, RedeemTitoAtMachineHandler>();
         services.AddScoped<ICommandHandler<RequestTitoVoidCommand>, RequestTitoVoidHandler>();
         services.AddScoped<ICommandHandler<DecideTitoVoidCommand>, DecideTitoVoidHandler>();
@@ -100,6 +101,7 @@ public static class SlotInfrastructureModule
         services.AddScoped<ICommandHandler<DefineVendorMappingCommand>, DefineVendorMappingHandler>();
         services.AddScoped<IQueryHandler<ListVendorMappingsQuery, IReadOnlyList<VendorMappingView>>, ListVendorMappingsHandler>();
         services.AddScoped<ICommandHandler<IngestFeedCommand, IngestReport>, IngestFeedHandler>();
+        services.AddPendingApprovalSource();
         return services;
     }
 

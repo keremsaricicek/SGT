@@ -72,5 +72,7 @@ public static class SlotErrors
     public static readonly Error TitoNotRedeemable = new("Slot.TitoNotRedeemable", "Bilet bozdurulabilir durumda değil (iptal, ödenmiş veya süresi dolmuş olabilir).", ErrorKind.Conflict);
     public static readonly Error TitoNotVoidable = new("Slot.TitoNotVoidable", "Bilet iptal edilemez (durumu uygun değil, iptal daha önce istendi veya süresi doldu).", ErrorKind.Conflict);
     public static readonly Error TitoVoidNoteRequired = new("Slot.TitoVoidNoteRequired", "İptal için açıklama (en çok 500 karakter) zorunludur.");
+    public static readonly Error TitoSameActor = new("Slot.TitoSameActor", "Bileti basan kişi onu bozdurmaz/onaylamaz; başka bir yetkili gerekir.", ErrorKind.Forbidden);
+    public static readonly Error TitoMachineMismatch = new("Slot.TitoMachineMismatch", "Bilet kayıtlı bir makineye ve makinenin para birimine bağlı olmalıdır.");
     public static readonly Error TitoValidationTaken = new("Slot.TitoValidationTaken", "Bu doğrulama numarası başka bir biletle kayıtlı.", ErrorKind.Conflict);
 }

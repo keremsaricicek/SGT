@@ -1371,6 +1371,32 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("redeem_correlation_id");
 
+                    b.Property<DateTimeOffset?>("RedeemDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("redeem_decided_at");
+
+                    b.Property<Guid?>("RedeemDecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("redeem_decided_by");
+
+                    b.Property<Guid?>("RedeemDecidedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("redeem_decided_correlation_id");
+
+                    b.Property<string>("RedeemDecidedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("redeem_decided_reason_code");
+
+                    b.Property<string>("RedeemDecidedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("redeem_decided_terminal");
+
+                    b.Property<string>("RedeemDecision")
+                        .HasColumnType("text")
+                        .HasColumnName("redeem_decision");
+
                     b.Property<string>("RedeemReasonCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -1471,9 +1497,13 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_tito_tickets_currency", "currency IN ('TRY','EUR','GBP','USD')");
 
+                            t.HasCheckConstraint("ck_tito_tickets_redeem_four_eyes", "redeem_decided_by IS NULL OR (redeem_decided_by <> redeem_by AND redeem_decided_by <> issued_by)");
+
+                            t.HasCheckConstraint("ck_tito_tickets_redeem_not_issuer", "redeem_by IS NULL OR redeem_by <> issued_by");
+
                             t.HasCheckConstraint("ck_tito_tickets_state_fields", "(status = 'Redeemed') = (paid_at IS NOT NULL) AND (status = 'RedeemedAtMachine') = (machine_asset IS NOT NULL) AND (status = 'Expired') = (expired_at IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_tito_tickets_status", "status IN ('Issued','VoidPending','Voided','RedeemPending','Redeemed','RedeemedAtMachine','Expired')");
+                            t.HasCheckConstraint("ck_tito_tickets_status", "status IN ('Issued','VoidPending','Voided','RedeemApproval','RedeemPending','Redeemed','RedeemedAtMachine','Expired')");
 
                             t.HasCheckConstraint("ck_tito_tickets_validation", "validation_number ~ '^[0-9]{8,24}$'");
 

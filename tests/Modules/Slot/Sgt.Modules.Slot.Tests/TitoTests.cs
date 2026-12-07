@@ -41,9 +41,18 @@ public sealed class TitoTests
     private readonly FakeInbox _inbox = new();
     private int _seq;
 
+    public TitoTests()
+    {
+        _w.AddMachine("SS-001");
+    }
+
     private Task<Result<Guid>> Issue(Guid? id = null, string? number = null, decimal amount = 250.50m, string currency = "TRY", int days = 30, AuditContext? audit = null) =>
-        new IssueTitoHandler(_repo, _w.Outbox, _w.Uow, _w.Clock).Handle(
+        new IssueTitoHandler(_repo, _w.Machines, _w.Outbox, _w.Uow, _w.Clock).Handle(
             new IssueTitoCommand(Tenant, id ?? Guid.NewGuid(), number ?? $"0000{++_seq:D10}", "ss-001", amount, currency, _w.Clock.UtcNow.AddMinutes(-1), days, audit ?? SlotWorld.Audit()), default);
+
+    private Task<Result<Guid>> IssueAt(string asset, string number, decimal amount, string currency) =>
+        new IssueTitoHandler(_repo, _w.Machines, _w.Outbox, _w.Uow, _w.Clock).Handle(
+            new IssueTitoCommand(Tenant, Guid.NewGuid(), number, asset, amount, currency, _w.Clock.UtcNow.AddMinutes(-1), 30, SlotWorld.Audit()), default);
 
     private Task<Result<TitoRedemption>> Redeem(string number) =>
         new RedeemTitoHandler(_repo, _w.Outbox, _w.Uow, _w.Clock).Handle(new RedeemTitoCommand(Tenant, number, SlotWorld.Audit()), default);
@@ -81,7 +90,7 @@ public sealed class TitoTests
         var first = await Redeem("000000000001");
         var again = await Redeem("000000000001");
 
-        Assert.Equal((250.50m, "TRY"), (first.Value.Amount, first.Value.Currency));
+        Assert.Equal((250.50m, "TRY", false), (first.Value.Amount, first.Value.Currency, first.Value.NeedsApproval));
         Assert.Equal(first.Value.TicketId, again.Value.TicketId);
         Assert.Single(_w.Outbox.Events.OfType<TitoRedemptionRequestedV1>()); // tekrar istek ikinci ödeme açmaz
         Assert.Equal(TitoStatus.RedeemPending, _repo.Items[0].Status);
@@ -177,7 +186,8 @@ public sealed class TitoTests
         await Issue(null, "000000000001", 100m);
         await Issue(null, "000000000002", 200m);
         await Issue(null, "000000000003", 300m, days: 1);
-        await Issue(null, "000000000004", 50m, "EUR");
+        _w.Machines.Add(SlotMachine.Define(Guid.NewGuid(), Tenant, "SS-001-EUR", "Salon", "Demo", "M1", 0.01m, "EUR", 90m).Value);
+        await IssueAt("SS-001-EUR", "000000000004", 50m, "EUR");
         await Redeem("000000000001");
         await new ExpireTitoHandler(_repo, _w.Outbox, _w.Uow, _w.Clock).Handle(new ExpireTitoCommand(Tenant, SlotWorld.Audit()), default);
         _w.Clock.UtcNow = _w.Clock.UtcNow.AddDays(2); // 3 numaralı bilet gecikmiş (henüz expire edilmedi)
@@ -190,5 +200,60 @@ public sealed class TitoTests
         Assert.All(result.Value, l => Assert.True(l.Balanced));
         Assert.Equal(50m, result.Value.Single(l => l.Currency == "EUR").Outstanding);
         Assert.Equal(SlotErrors.InvalidRange, (await handler.Handle(new TitoReconciliationQuery(Tenant, _w.Clock.UtcNow, _w.Clock.UtcNow.AddDays(400)), default)).Error);
+    }
+
+    [Fact]
+    public async Task Ticket_must_be_tied_to_a_registered_machine_with_the_same_currency_and_respect_the_amount_cap()
+    {
+        Assert.Equal(SlotErrors.TitoMachineMismatch, (await IssueAt("NOPE-1", "000000000001", 10m, "TRY")).Error);
+        Assert.Equal(SlotErrors.TitoMachineMismatch, (await IssueAt("SS-001", "000000000001", 10m, "EUR")).Error); // makine TRY
+        Assert.Equal(SlotErrors.InvalidTitoTicket, (await Issue(null, "000000000001", TitoTicket.MaxAmount + 0.01m)).Error);
+        Assert.True((await Issue(null, "000000000001", TitoTicket.MaxAmount)).IsSuccess);
+        Assert.Single(_repo.Items);
+    }
+
+    [Fact]
+    public async Task The_person_who_issued_a_ticket_cannot_redeem_or_approve_it()
+    {
+        var issuer = SlotWorld.Audit();
+        await Issue(null, "000000000001", 100m, audit: issuer);
+        await Issue(null, "000000000002", 9_000m, audit: issuer);
+        var redeemer = SlotWorld.Audit();
+
+        Assert.Equal(SlotErrors.TitoSameActor, (await new RedeemTitoHandler(_repo, _w.Outbox, _w.Uow, _w.Clock).Handle(new RedeemTitoCommand(Tenant, "000000000001", issuer), default)).Error);
+        Assert.Empty(_w.Outbox.Events.OfType<TitoRedemptionRequestedV1>());
+
+        await new RedeemTitoHandler(_repo, _w.Outbox, _w.Uow, _w.Clock).Handle(new RedeemTitoCommand(Tenant, "000000000002", redeemer), default);
+        var decide = new DecideTitoRedeemHandler(_repo, _w.Outbox, _w.Uow, _w.Clock);
+        Assert.Equal(SlotErrors.TitoSameActor, (await decide.Handle(new DecideTitoRedeemCommand(Tenant, _repo.Items[1].Id, true, issuer), default)).Error);
+    }
+
+    [Fact]
+    public async Task Ticket_above_the_threshold_needs_a_second_person_before_cash_payout_is_opened()
+    {
+        await Issue(null, "000000000001", TitoTicket.ApprovalThreshold, audit: SlotWorld.Audit()); // eşik dahil değil
+        await Issue(null, "000000000002", TitoTicket.ApprovalThreshold + 0.01m, audit: SlotWorld.Audit());
+        var requester = SlotWorld.Audit();
+        var redeem = new RedeemTitoHandler(_repo, _w.Outbox, _w.Uow, _w.Clock);
+        var decide = new DecideTitoRedeemHandler(_repo, _w.Outbox, _w.Uow, _w.Clock);
+        var big = _repo.Items[1];
+
+        Assert.False((await redeem.Handle(new RedeemTitoCommand(Tenant, "000000000001", requester), default)).Value.NeedsApproval);
+        Assert.Single(_w.Outbox.Events.OfType<TitoRedemptionRequestedV1>());
+
+        Assert.True((await redeem.Handle(new RedeemTitoCommand(Tenant, "000000000002", requester), default)).Value.NeedsApproval);
+        Assert.True((await redeem.Handle(new RedeemTitoCommand(Tenant, "000000000002", requester), default)).Value.NeedsApproval); // tekrar etkisiz
+        Assert.Equal(TitoStatus.RedeemApproval, big.Status);
+        Assert.Single(_w.Outbox.Events.OfType<TitoRedemptionRequestedV1>()); // onaya kadar ödeme açılmadı
+
+        Assert.Equal(FourEyesDecision.SameUser, (await decide.Handle(new DecideTitoRedeemCommand(Tenant, big.Id, true, requester), default)).Error);
+        Assert.True((await decide.Handle(new DecideTitoRedeemCommand(Tenant, big.Id, false, SlotWorld.Audit()), default)).IsSuccess); // red: Issued'a döner
+        Assert.Equal(TitoStatus.Issued, big.Status);
+        await redeem.Handle(new RedeemTitoCommand(Tenant, "000000000002", requester), default);
+        Assert.True((await decide.Handle(new DecideTitoRedeemCommand(Tenant, big.Id, true, SlotWorld.Audit()), default)).IsSuccess);
+
+        Assert.Equal(TitoStatus.RedeemPending, big.Status);
+        Assert.Equal(2, _w.Outbox.Events.OfType<TitoRedemptionRequestedV1>().Count());
+        Assert.Equal(SlotErrors.TitoNotRedeemable, (await decide.Handle(new DecideTitoRedeemCommand(Tenant, big.Id, true, SlotWorld.Audit()), default)).Error);
     }
 }

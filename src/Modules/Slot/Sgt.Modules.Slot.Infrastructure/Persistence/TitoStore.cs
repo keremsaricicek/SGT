@@ -93,6 +93,12 @@ internal sealed class TitoRepository(SlotDbContext db) : ITitoRepository
         r.VoidDecidedReasonCode = t.VoidDecisionAudit?.Reason.Value;
         r.VoidDecidedCorrelationId = t.VoidDecisionAudit?.CorrelationId;
         r.ExpiredAt = t.ExpiredAt;
+        r.RedeemDecision = t.RedeemDecision?.Status.ToString();
+        r.RedeemDecidedBy = t.RedeemDecision?.DecidedBy?.Value;
+        r.RedeemDecidedAt = t.RedeemDecision?.DecidedAt;
+        r.RedeemDecidedTerminal = t.RedeemDecisionAudit?.Terminal;
+        r.RedeemDecidedReasonCode = t.RedeemDecisionAudit?.Reason.Value;
+        r.RedeemDecidedCorrelationId = t.RedeemDecisionAudit?.CorrelationId;
     }
 
     private static TitoTicket ToDomain(TitoTicketRow r)
@@ -105,6 +111,10 @@ internal sealed class TitoRepository(SlotDbContext db) : ITitoRepository
             OpsMapping.Audit(r.IssuedBy, r.IssueTerminal, r.IssueReasonCode, r.IssueCorrelationId), Enum.Parse<TitoStatus>(r.Status),
             OpsMapping.AuditOrNull(r.RedeemBy, r.RedeemTerminal, r.RedeemReasonCode, r.RedeemCorrelationId), r.RedeemRequestedAt, r.PaidAt, r.MachineAsset, r.MachineRedeemedAt,
             r.VoidNote, voidDecision, OpsMapping.AuditOrNull(r.VoidRequestedBy, r.VoidTerminal, r.VoidReasonCode, r.VoidCorrelationId), 
-            OpsMapping.AuditOrNull(r.VoidDecidedBy, r.VoidDecidedTerminal, r.VoidDecidedReasonCode, r.VoidDecidedCorrelationId), r.ExpiredAt);
+            OpsMapping.AuditOrNull(r.VoidDecidedBy, r.VoidDecidedTerminal, r.VoidDecidedReasonCode, r.VoidDecidedCorrelationId), r.ExpiredAt,
+            r.RedeemBy is { } rb && r.RedeemDecision is not null
+                ? FourEyesDecision.Restore(new UserId(rb), Enum.Parse<DecisionStatus>(r.RedeemDecision), r.RedeemDecidedBy is { } rd ? new UserId(rd) : null, r.RedeemDecidedAt)
+                : null,
+            OpsMapping.AuditOrNull(r.RedeemDecidedBy, r.RedeemDecidedTerminal, r.RedeemDecidedReasonCode, r.RedeemDecidedCorrelationId));
     }
 }

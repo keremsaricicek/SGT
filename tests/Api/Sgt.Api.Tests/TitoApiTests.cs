@@ -32,6 +32,12 @@ public sealed class TitoApiTests(ApiFactory api) : IClassFixture<ApiFactory>
         return api.ClientFor(user);
     }
 
+    private async Task Machine()
+    {
+        var created = await (await UserWith("slot.inventory:define")).PostAsJsonAsync("/api/v1/slot/machines", new { assetNumber = "TITO-1", location = "S", brand = "D", model = "M", denomination = 0.05m, currency = "TRY", theoreticalHoldPercent = 10m, reasonCode = "SETUP" });
+        Assert.True(created.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict, created.StatusCode.ToString());
+    }
+
     private static string Number() => string.Concat(Guid.NewGuid().ToByteArray().Take(9).Select(b => (b % 10).ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
     private static readonly DateTimeOffset IssuedAt = DateTimeOffset.UtcNow.AddMinutes(-2);
@@ -42,7 +48,8 @@ public sealed class TitoApiTests(ApiFactory api) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Ticket_is_issued_redeemed_at_cage_once_paid_from_the_drawer_and_slot_sees_it_redeemed()
     {
-        var operatorUser = await UserWith("slot.tito:issue", "slot.tito:view");
+        await Machine();
+        var operatorUser = await UserWith("slot.tito:issue_manual", "slot.tito:view");
         var cashier = await UserWith("cage.tito:redeem", "cage.tito:view", "cage.handpay:pay", "cage.shift:open", "cage.summary:view");
         var id = Guid.NewGuid();
         var number = Number();
@@ -52,6 +59,8 @@ public sealed class TitoApiTests(ApiFactory api) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Created, (await operatorUser.PostAsJsonAsync("/api/v1/slot/tito", IssueBody(id, number))).StatusCode); // idempotent
         Assert.Equal(HttpStatusCode.Conflict, (await operatorUser.PostAsJsonAsync("/api/v1/slot/tito", IssueBody(id, number, 5m))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await operatorUser.PostAsJsonAsync("/api/v1/slot/tito", IssueBody(Guid.NewGuid(), number))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await operatorUser.PostAsJsonAsync("/api/v1/slot/tito", IssueBody(Guid.NewGuid(), Number(), 100_000.01m))).StatusCode); // bilet başına tavan
+        Assert.Equal(HttpStatusCode.BadRequest, (await operatorUser.PostAsJsonAsync("/api/v1/slot/tito", new { ticketId = Guid.NewGuid(), validationNumber = Number(), assetNumber = "NOPE-9", amount = 10m, currency = "TRY", issuedAt = IssuedAt, reasonCode = "X" })).StatusCode); // makine yok
         Assert.Equal(HttpStatusCode.Forbidden, (await operatorUser.PostAsJsonAsync("/api/v1/slot/tito/redeem", new { validationNumber = number, reasonCode = "TITO" })).StatusCode);
 
         var redeem = new { validationNumber = number, reasonCode = "TITO_CAGE" };
@@ -103,7 +112,8 @@ public sealed class TitoApiTests(ApiFactory api) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Void_is_four_eyes_expire_is_idempotent_and_reconciliation_balances()
     {
-        var op = await UserWith("slot.tito:issue", "slot.tito:view", "slot.tito:void", "slot.tito:expire");
+        await Machine();
+        var op = await UserWith("slot.tito:issue_manual", "slot.tito:view", "slot.tito:void", "slot.tito:expire");
         var approver = await UserWith("slot.tito:void_approve");
         var voided = Guid.NewGuid();
         var expiring = Guid.NewGuid();
@@ -138,6 +148,32 @@ public sealed class TitoApiTests(ApiFactory api) : IClassFixture<ApiFactory>
         var recon = await op.GetFromJsonAsync<List<Recon>>($"/api/v1/slot/tito/reconciliation?from={from}&to={to}");
         Assert.All(recon!, l => Assert.True(l.Balanced));
         Assert.Equal(HttpStatusCode.BadRequest, (await op.GetAsync($"/api/v1/slot/tito/reconciliation?from={to}&to={from}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Ticket_above_the_threshold_is_not_payable_until_a_second_person_approves_and_the_issuer_cannot_redeem()
+    {
+        await Machine();
+        var issuer = await UserWith("slot.tito:issue_manual", "slot.tito:view", "cage.tito:redeem");
+        var cashier = await UserWith("cage.tito:redeem", "cage.tito:view");
+        var approver = await UserWith("cage.tito:approve");
+        var id = Guid.NewGuid();
+        var number = Number();
+        Assert.Equal(HttpStatusCode.Created, (await issuer.PostAsJsonAsync("/api/v1/slot/tito", IssueBody(id, number, 9_000m))).StatusCode);
+        var redeem = new { validationNumber = number, reasonCode = "TITO_CAGE" };
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await issuer.PostAsJsonAsync("/api/v1/slot/tito/redeem", redeem)).StatusCode); // basan bozduramaz
+        var first = await (await cashier.PostAsJsonAsync("/api/v1/slot/tito/redeem", redeem)).Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>();
+        Assert.True((bool)first!["needsApproval"]!);
+
+        await using var db = new NpgsqlConnection(api.ConnectionString);
+        await db.OpenAsync();
+        await AssertRejected(db, $"UPDATE slot.tito_tickets SET status = 'RedeemPending' WHERE id = '{id}'"); // DB: onaysız ödemeye açılamaz
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PostAsJsonAsync($"/api/v1/slot/tito/{id}/redeem-decision", new { approve = true, reasonCode = "X" })).StatusCode); // izin yok
+        Assert.Equal(HttpStatusCode.Forbidden, (await issuer.PostAsJsonAsync($"/api/v1/slot/tito/{id}/redeem-decision", new { approve = true, reasonCode = "X" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await approver.PostAsJsonAsync($"/api/v1/slot/tito/{id}/redeem-decision", new { approve = true, reasonCode = "TITO_OK" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await approver.PostAsJsonAsync($"/api/v1/slot/tito/{id}/redeem-decision", new { approve = true, reasonCode = "TITO_OK" })).StatusCode);
+        Assert.Contains(await issuer.GetFromJsonAsync<List<TitoItem>>("/api/v1/slot/tito?status=RedeemPending") ?? [], t => t.TicketId == id);
     }
 
     private static async Task<long> Count(NpgsqlConnection connection, string sql)

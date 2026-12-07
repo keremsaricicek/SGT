@@ -10,10 +10,10 @@ public sealed record IssueTitoCommand(
     TenantId TenantId, Guid TicketId, string ValidationNumber, string AssetNumber, decimal Amount, string Currency, DateTimeOffset IssuedAt, int ValidityDays, AuditContext Audit);
 
 /// <summary>
-/// Bilet basımı kaydı. TicketId istemci idempotency anahtarıdır: aynı içerik aynı bileti döner, farklı içerik <see cref="SlotErrors.DuplicateRequestMismatch"/>;
+/// Bilet basımı kaydı (elle giriş: ayrı sıkı izin). Bilet kayıtlı bir makineye ve onun para birimine bağlıdır; aksi reddedilir. TicketId istemci idempotency anahtarıdır: aynı içerik aynı bileti döner, farklı içerik <see cref="SlotErrors.DuplicateRequestMismatch"/>;
 /// doğrulama numarası başka biletteyse <see cref="SlotErrors.TitoValidationTaken"/>.
 /// </summary>
-public sealed class IssueTitoHandler(ITitoRepository tickets, ISlotOutbox outbox, ISlotUnitOfWork unitOfWork, IClock clock) : ICommandHandler<IssueTitoCommand, Guid>
+public sealed class IssueTitoHandler(ITitoRepository tickets, ISlotMachineRepository machines, ISlotOutbox outbox, ISlotUnitOfWork unitOfWork, IClock clock) : ICommandHandler<IssueTitoCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(IssueTitoCommand c, CancellationToken ct)
     {
@@ -26,6 +26,12 @@ public sealed class IssueTitoHandler(ITitoRepository tickets, ISlotOutbox outbox
         }
 
         var t = request.Value;
+        var machine = await machines.GetByAsset(c.TenantId, t.AssetNumber, ct);
+        if (machine is null || machine.Currency != t.Amount.Currency)
+        {
+            return SlotErrors.TitoMachineMismatch;
+        }
+
         if (await tickets.Get(c.TenantId, c.TicketId, ct) is { } existing)
         {
             return existing.ValidationNumber == t.ValidationNumber && existing.AssetNumber == t.AssetNumber && existing.Amount == t.Amount
@@ -56,11 +62,12 @@ public sealed class IssueTitoHandler(ITitoRepository tickets, ISlotOutbox outbox
 
 public sealed record RedeemTitoCommand(TenantId TenantId, string ValidationNumber, AuditContext Audit);
 
-public sealed record TitoRedemption(Guid TicketId, string Currency, decimal Amount);
+public sealed record TitoRedemption(Guid TicketId, string Currency, decimal Amount, bool NeedsApproval);
 
 /// <summary>
-/// Kasada bozdurma isteği (doğrulama numarasıyla). Bilet RedeemPending olur ve <see cref="TitoRedemptionRequestedV1"/> Finance'te bekleyen nakit ödemesi açar;
-/// kasiyer ödemeyi açık vardiyasından yapar. Aynı bilet için tekrar istek etkisizdir (aynı sonuç, ikinci olay yok); süresi dolmuş/iptal/ödenmiş bilet reddedilir.
+/// Kasada bozdurma isteği (doğrulama numarasıyla; bileti basan bozduramaz). Eşik altında bilet RedeemPending olur ve <see cref="TitoRedemptionRequestedV1"/>
+/// Finance'te bekleyen nakit ödemesi açar; eşik (<see cref="TitoTicket.ApprovalThreshold"/>) üstünde RedeemApproval olur ve ikinci kişi onaylayana dek ödeme açılmaz.
+/// Kasiyer ödemeyi açık vardiyasından yapar. Aynı bilet için tekrar istek etkisizdir (aynı sonuç, ikinci olay yok); süresi dolmuş/iptal/ödenmiş bilet reddedilir.
 /// </summary>
 public sealed class RedeemTitoHandler(ITitoRepository tickets, ISlotOutbox outbox, ISlotUnitOfWork unitOfWork, IClock clock) : ICommandHandler<RedeemTitoCommand, TitoRedemption>
 {
@@ -81,17 +88,54 @@ public sealed class RedeemTitoHandler(ITitoRepository tickets, ISlotOutbox outbo
             return moved.Error;
         }
 
-        var result = new TitoRedemption(ticket.Id, ticket.Amount.Currency, ticket.Amount.Amount);
+        var result = new TitoRedemption(ticket.Id, ticket.Amount.Currency, ticket.Amount.Amount, ticket.Status == TitoStatus.RedeemApproval);
         if (!moved.Value)
         {
             return result;
         }
 
         tickets.Update(ticket);
-        outbox.Add(SlotAuditEvents.Change(c.TenantId, c.Audit, "TitoRedeemRequested", ticket.Id.ToString(), now));
-        outbox.Add(new TitoRedemptionRequestedV1(Guid.NewGuid(), c.Audit.CorrelationId, now, c.TenantId, c.Audit, ticket.Id, ticket.Amount.Currency, ticket.Amount.Amount));
+        outbox.Add(SlotAuditEvents.Change(c.TenantId, c.Audit, result.NeedsApproval ? "TitoRedeemApprovalRequested" : "TitoRedeemRequested", ticket.Id.ToString(), now));
+        if (!result.NeedsApproval)
+        {
+            outbox.Add(new TitoRedemptionRequestedV1(Guid.NewGuid(), c.Audit.CorrelationId, now, c.TenantId, c.Audit, ticket.Id, ticket.Amount.Currency, ticket.Amount.Amount));
+        }
+
         await unitOfWork.Commit(ct);
         return result;
+    }
+}
+
+public sealed record DecideTitoRedeemCommand(TenantId TenantId, Guid TicketId, bool Approve, AuditContext Audit);
+
+/// <summary>Eşik üstü bozdurma kararı (dört göz): onay bekleyen nakit ödemesini açar (<see cref="TitoRedemptionRequestedV1"/>); red bileti Issued'a döndürür.</summary>
+public sealed class DecideTitoRedeemHandler(ITitoRepository tickets, ISlotOutbox outbox, ISlotUnitOfWork unitOfWork, IClock clock) : ICommandHandler<DecideTitoRedeemCommand>
+{
+    public async Task<Result> Handle(DecideTitoRedeemCommand c, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        var ticket = await tickets.Get(c.TenantId, c.TicketId, ct);
+        if (ticket is null)
+        {
+            return SlotErrors.TitoNotFound;
+        }
+
+        var now = clock.UtcNow;
+        var decided = ticket.DecideRedeem(c.Audit, c.Approve, now);
+        if (decided.IsFailure)
+        {
+            return decided;
+        }
+
+        tickets.Update(ticket);
+        outbox.Add(SlotAuditEvents.Change(c.TenantId, c.Audit, c.Approve ? "TitoRedeemApproved" : "TitoRedeemRejected", ticket.Id.ToString(), now));
+        if (c.Approve)
+        {
+            outbox.Add(new TitoRedemptionRequestedV1(Guid.NewGuid(), c.Audit.CorrelationId, now, c.TenantId, c.Audit, ticket.Id, ticket.Amount.Currency, ticket.Amount.Amount));
+        }
+
+        await unitOfWork.Commit(ct);
+        return Result.Success();
     }
 }
 

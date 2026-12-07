@@ -51,7 +51,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("slot.manual_entry", Product.SPlus, ["enter", "import"]),
         new("slot.machines_setup", Product.SPlus, ["define"]),
         new("slot.sessions", Product.SPlus, ["card_in", "card_out"]),
-        new("slot.tito", Product.SPlus, ["issue", "void", "void_approve", "expire"]),
+        new("slot.tito", Product.SPlus, ["issue_manual", "machine_redeem", "void", "void_approve", "expire"]),
         new("slot.integration", Product.SPlus, ["map", "ingest"]),
 
         // S Slot (Spec 051; lisans anahtarı S Slot, S Plus gerekmez). Alan "slot" olduğundan slot müdürü şablonu bunları kapsar.
@@ -74,7 +74,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("cage.fb_cash", Product.SPlus, ["apply"]),
         new("cage.staff_payouts", Product.SPlus, ["apply"]),
         new("cage.handpay", Product.SPlus, ["pay"]),
-        new("cage.tito", Product.SPlus, ["redeem"]),
+        new("cage.tito", Product.SPlus, ["redeem", "approve"]),
         new("cage.hotel_cash", Product.SPlus, ["apply"]),
         new("settings.finance", Product.SPlus, ["propose", "approve"]),
         new("vault.stock", Product.SPlus, []),

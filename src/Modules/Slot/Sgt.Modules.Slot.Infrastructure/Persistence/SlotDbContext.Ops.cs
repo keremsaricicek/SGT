@@ -56,10 +56,12 @@ public sealed partial class SlotDbContext
         {
             e.ToTable("tito_tickets", t =>
             {
-                t.HasCheckConstraint("ck_tito_tickets_status", "status IN ('Issued','VoidPending','Voided','RedeemPending','Redeemed','RedeemedAtMachine','Expired')");
+                t.HasCheckConstraint("ck_tito_tickets_status", "status IN ('Issued','VoidPending','Voided','RedeemApproval','RedeemPending','Redeemed','RedeemedAtMachine','Expired')");
                 t.HasCheckConstraint("ck_tito_tickets_currency", $"currency IN {Currencies}");
                 t.HasCheckConstraint("ck_tito_tickets_amount", "amount > 0 AND expires_at > issued_at");
                 t.HasCheckConstraint("ck_tito_tickets_validation", "validation_number ~ '^[0-9]{8,24}$'");
+                t.HasCheckConstraint("ck_tito_tickets_redeem_four_eyes", "redeem_decided_by IS NULL OR (redeem_decided_by <> redeem_by AND redeem_decided_by <> issued_by)");
+                t.HasCheckConstraint("ck_tito_tickets_redeem_not_issuer", "redeem_by IS NULL OR redeem_by <> issued_by");
                 t.HasCheckConstraint("ck_tito_tickets_void_four_eyes", "void_decided_by IS NULL OR void_decided_by <> void_requested_by");
                 t.HasCheckConstraint("ck_tito_tickets_state_fields", "(status = 'Redeemed') = (paid_at IS NOT NULL) AND (status = 'RedeemedAtMachine') = (machine_asset IS NOT NULL) AND (status = 'Expired') = (expired_at IS NOT NULL)");
             });
@@ -82,6 +84,8 @@ public sealed partial class SlotDbContext
             e.Property(r => r.VoidReasonCode).HasMaxLength(50);
             e.Property(r => r.VoidDecidedTerminal).HasMaxLength(100);
             e.Property(r => r.VoidDecidedReasonCode).HasMaxLength(50);
+            e.Property(r => r.RedeemDecidedTerminal).HasMaxLength(100);
+            e.Property(r => r.RedeemDecidedReasonCode).HasMaxLength(50);
             e.Property(r => r.Version).IsRowVersion();
         });
 
@@ -457,6 +461,18 @@ internal sealed class TitoTicketRow
     public Guid? VoidDecidedCorrelationId { get; set; }
 
     public DateTimeOffset? ExpiredAt { get; set; }
+
+    public string? RedeemDecision { get; set; }
+
+    public Guid? RedeemDecidedBy { get; set; }
+
+    public DateTimeOffset? RedeemDecidedAt { get; set; }
+
+    public string? RedeemDecidedTerminal { get; set; }
+
+    public string? RedeemDecidedReasonCode { get; set; }
+
+    public Guid? RedeemDecidedCorrelationId { get; set; }
 
     public uint Version { get; set; }
 }
