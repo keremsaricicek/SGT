@@ -29,6 +29,9 @@ public static class ProgressiveErrors
     public static readonly Error HitNotFound = new("Slot.Progressive.HitNotFound", "Vuruş kaydı bulunamadı.", ErrorKind.NotFound);
     public static readonly Error HitAlreadyPending = new("Slot.Progressive.HitAlreadyPending", "Bu jackpot için bekleyen vuruş var.", ErrorKind.Conflict);
     public static readonly Error NothingToAward = new("Slot.Progressive.NothingToAward", "Bakiye seed'den büyük değil; ödül yok.", ErrorKind.Conflict);
+    public static readonly Error AmountChanged = new("Slot.Progressive.AmountChanged", "Ödül tutarı istek anındaki tutarla uyuşmuyor; vuruşu yeniden isteyin.", ErrorKind.Conflict);
+    public static readonly Error ContributionsFrozen = new("Slot.Progressive.ContributionsFrozen", "Bekleyen vuruş varken katkı alınmaz.", ErrorKind.Conflict);
+    public static readonly Error ManualLimitExceeded = new("Slot.Progressive.ManualLimitExceeded", "Elle katkı tabanı istek başına 10.000'i aşamaz; büyük katkı doğrulanmış sayaç kaynağından gelmelidir.");
     public static readonly Error InvalidNote = new("Slot.Progressive.InvalidNote", "Not en çok 500 karakter olmalıdır.");
 }
 
@@ -38,6 +41,9 @@ public static class ProgressiveErrors
 /// </summary>
 public sealed class ProgressiveJackpot
 {
+    /// <summary>Elle (doğrulanmamış) girilen katkı tabanının istek başına tavanı.</summary>
+    public const decimal ManualContributionLimit = 10_000m;
+
     private ProgressiveJackpot(
         Guid id, TenantId tenantId, string code, string name, ProgressiveLevel level, string currency, decimal seed, decimal percent, decimal? ceiling,
         decimal balance, bool isActive, DateTimeOffset createdAt)
@@ -171,8 +177,9 @@ public sealed record ProgressiveMovement(
 /// <summary>Jackpot vuruşu: makine bildirir, başka yetkili onaylar (dört göz).</summary>
 public sealed class ProgressiveHit
 {
-    private ProgressiveHit(Guid id, TenantId tenantId, Guid jackpotId, string assetNumber, string note, FourEyesDecision decision, decimal? awarded, DateTimeOffset requestedAt, AuditContext requestAudit)
+    private ProgressiveHit(Guid id, TenantId tenantId, Guid jackpotId, string assetNumber, string note, FourEyesDecision decision, decimal? awarded, decimal expectedAward, DateTimeOffset requestedAt, AuditContext requestAudit)
     {
+        ExpectedAward = expectedAward;
         Id = id;
         TenantId = tenantId;
         JackpotId = jackpotId;
@@ -198,22 +205,25 @@ public sealed class ProgressiveHit
 
     public decimal? AwardedAmount { get; private set; }
 
+    /// <summary>İstek anında hesaplanan ödül (bakiye − seed); onayda aynı tutar beklenir.</summary>
+    public decimal ExpectedAward { get; }
+
     public DateTimeOffset RequestedAt { get; }
 
     public AuditContext RequestAudit { get; }
 
-    public static Result<ProgressiveHit> Request(Guid id, TenantId tenantId, Guid jackpotId, string assetNumber, string? note, AuditContext audit, DateTimeOffset now)
+    public static Result<ProgressiveHit> Request(Guid id, TenantId tenantId, Guid jackpotId, string assetNumber, string? note, decimal expectedAward, AuditContext audit, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(audit);
         var n = (note ?? string.Empty).Trim();
         return n.Length > ProgressiveErrors.MaxNoteLength
             ? ProgressiveErrors.InvalidNote
-            : new ProgressiveHit(id, tenantId, jackpotId, assetNumber, n, FourEyesDecision.Request(audit.Actor), null, now, audit);
+            : new ProgressiveHit(id, tenantId, jackpotId, assetNumber, n, FourEyesDecision.Request(audit.Actor), null, expectedAward, now, audit);
     }
 
     public static ProgressiveHit Restore(
-        Guid id, TenantId tenantId, Guid jackpotId, string assetNumber, string note, FourEyesDecision decision, decimal? awarded, DateTimeOffset requestedAt, AuditContext requestAudit) =>
-        new(id, tenantId, jackpotId, assetNumber, note, decision, awarded, requestedAt, requestAudit);
+        Guid id, TenantId tenantId, Guid jackpotId, string assetNumber, string note, FourEyesDecision decision, decimal? awarded, decimal expectedAward, DateTimeOffset requestedAt, AuditContext requestAudit) =>
+        new(id, tenantId, jackpotId, assetNumber, note, decision, awarded, expectedAward, requestedAt, requestAudit);
 
     public bool SameRequest(Guid jackpotId, string assetNumber, string? note) =>
         JackpotId == jackpotId && AssetNumber == assetNumber && Note == (note ?? string.Empty).Trim();

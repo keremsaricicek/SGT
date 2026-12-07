@@ -82,7 +82,7 @@ public sealed record ContributeProgressiveCommand(TenantId TenantId, Guid Jackpo
 public sealed record ContributionResult(decimal Contribution, decimal Balance);
 
 /// <summary>Katkı ekler. Tekrar istekte yeniden hesaplanmaz: SAKLANAN katkı ve o anki bakiye döner. Eşzamanlı katkı xmin ile 409.</summary>
-public sealed class ContributeProgressiveHandler(IProgressiveRepository jackpots, ISlotUnitOfWork unitOfWork, IClock clock)
+public sealed class ContributeProgressiveHandler(IProgressiveRepository jackpots, ISlotOutbox outbox, ISlotUnitOfWork unitOfWork, IClock clock)
     : ICommandHandler<ContributeProgressiveCommand, ContributionResult>
 {
     public async Task<Result<ContributionResult>> Handle(ContributeProgressiveCommand command, CancellationToken ct)
@@ -94,11 +94,22 @@ public sealed class ContributeProgressiveHandler(IProgressiveRepository jackpots
             return ProgressiveErrors.NotFound;
         }
 
-        if (await jackpots.GetMovement(command.TenantId, command.RequestId, ct) is { } existing)
+        if (await jackpots.GetMovement(command.TenantId, ProgressiveMovementKind.Contribution, command.RequestId, ct) is { } existing)
         {
-            return existing.JackpotId == command.JackpotId && existing.Kind == ProgressiveMovementKind.Contribution && existing.Base == command.ContributionBase
+            return existing.JackpotId == command.JackpotId && existing.Base == command.ContributionBase
                 ? new ContributionResult(existing.Delta, jackpot.Balance)
                 : ProgressiveErrors.DuplicateMismatch;
+        }
+
+        if (command.ContributionBase > ProgressiveJackpot.ManualContributionLimit)
+        {
+            return ProgressiveErrors.ManualLimitExceeded;
+        }
+
+        // Bekleyen vuruş varken bakiye donar: onaylanan ödül istek anındaki tutarla aynı kalır.
+        if (await jackpots.HasPendingHit(command.TenantId, jackpot.Id, ct))
+        {
+            return ProgressiveErrors.ContributionsFrozen;
         }
 
         var amount = jackpot.ComputeContribution(command.ContributionBase);
@@ -116,6 +127,7 @@ public sealed class ContributeProgressiveHandler(IProgressiveRepository jackpots
         jackpots.Update(jackpot);
         jackpots.AddMovement(new ProgressiveMovement(
             command.RequestId, command.TenantId, jackpot.Id, ProgressiveMovementKind.Contribution, amount.Value, jackpot.Balance, command.ContributionBase, command.Audit, clock.UtcNow));
+        outbox.Add(SlotAuditEvents.Change(command.TenantId, command.Audit, "ProgressiveContribution", $"{jackpot.Code} taban {command.ContributionBase} katkı {amount.Value} {jackpot.Currency}", clock.UtcNow));
         try
         {
             await unitOfWork.Commit(ct);
@@ -168,7 +180,13 @@ public sealed class RequestProgressiveHitHandler(
         }
 
         var now = clock.UtcNow;
-        var hit = ProgressiveHit.Request(command.HitId, command.TenantId, jackpot.Id, asset, command.Note, command.Audit, now);
+        var expected = jackpot.Balance - jackpot.Seed;
+        if (expected <= 0)
+        {
+            return ProgressiveErrors.NothingToAward;
+        }
+
+        var hit = ProgressiveHit.Request(command.HitId, command.TenantId, jackpot.Id, asset, command.Note, expected, command.Audit, now);
         if (hit.IsFailure)
         {
             return hit.Error;
@@ -181,7 +199,7 @@ public sealed class RequestProgressiveHitHandler(
     }
 }
 
-public sealed record DecideProgressiveHitCommand(TenantId TenantId, Guid HitId, bool Approve, AuditContext Audit);
+public sealed record DecideProgressiveHitCommand(TenantId TenantId, Guid HitId, bool Approve, decimal ExpectedAmount, AuditContext Audit);
 
 /// <summary>Dört göz: isteyen onaylayamaz. Onayda güncel bakiye okunur; ödül = bakiye − seed; bakiye seed'e döner (Hit hareketi, deterministik RequestId = HitId).</summary>
 public sealed class DecideProgressiveHitHandler(IProgressiveRepository jackpots, ISlotOutbox outbox, ISlotUnitOfWork unitOfWork, IClock clock)
@@ -218,6 +236,12 @@ public sealed class DecideProgressiveHitHandler(IProgressiveRepository jackpots,
             return ProgressiveErrors.NotFound;
         }
 
+        var current = jackpot.Balance - jackpot.Seed;
+        if (current != hit.ExpectedAward || current != command.ExpectedAmount)
+        {
+            return ProgressiveErrors.AmountChanged;
+        }
+
         var award = jackpot.ApplyHit();
         if (award.IsFailure)
         {
@@ -247,6 +271,20 @@ public sealed class ListProgressivesHandler(IProgressiveRepository jackpots) : I
         ArgumentNullException.ThrowIfNull(query);
         return (await jackpots.List(query.TenantId, Math.Clamp(query.Take, 1, 200), ct))
             .Select(j => new ProgressiveView(j.Id, j.Code, j.Name, j.Level.ToString(), j.Currency, j.Seed, j.ContributionPercent, j.Ceiling, j.Balance, j.IsActive)).ToList();
+    }
+}
+
+public sealed record ProgressiveHitView(Guid HitId, Guid JackpotId, string AssetNumber, decimal ExpectedAward, string Status, DateTimeOffset RequestedAt, Guid RequestedBy);
+
+public sealed record ListProgressiveHitsQuery(TenantId TenantId, bool PendingOnly, int Take = 100);
+
+public sealed class ListProgressiveHitsHandler(IProgressiveRepository jackpots) : IQueryHandler<ListProgressiveHitsQuery, IReadOnlyList<ProgressiveHitView>>
+{
+    public async Task<IReadOnlyList<ProgressiveHitView>> Handle(ListProgressiveHitsQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return (await jackpots.ListHits(query.TenantId, query.PendingOnly, Math.Clamp(query.Take, 1, 200), ct))
+            .Select(h => new ProgressiveHitView(h.Id, h.JackpotId, h.AssetNumber, h.ExpectedAward, h.Decision.Status.ToString(), h.RequestedAt, h.RequestAudit.Actor.Value)).ToList();
     }
 }
 

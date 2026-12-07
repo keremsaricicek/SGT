@@ -23,6 +23,7 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                     note = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     status = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
                     awarded_amount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: true),
+                    expected_award = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
                     requested_by = table.Column<Guid>(type: "uuid", nullable: false),
                     requested_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     requested_terminal = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
@@ -35,7 +36,7 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_progressive_hits", x => new { x.tenant_id, x.id });
-                    table.CheckConstraint("ck_progressive_hits_decision", "(status = 'Pending') = (decided_by IS NULL AND decided_at IS NULL) AND (status = 'Approved') = (awarded_amount IS NOT NULL)");
+                    table.CheckConstraint("ck_progressive_hits_decision", "(status = 'Pending') = (decided_by IS NULL AND decided_at IS NULL) AND (status = 'Approved') = (awarded_amount IS NOT NULL) AND expected_award > 0 AND (awarded_amount IS NULL OR awarded_amount = expected_award)");
                     table.CheckConstraint("ck_progressive_hits_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
                     table.CheckConstraint("ck_progressive_hits_status", "status IN ('Pending','Approved','Rejected')");
                 });
@@ -47,8 +48,8 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                 {
                     tenant_id = table.Column<Guid>(type: "uuid", nullable: false),
                     request_id = table.Column<Guid>(type: "uuid", nullable: false),
-                    jackpot_id = table.Column<Guid>(type: "uuid", nullable: false),
                     kind = table.Column<string>(type: "character varying(12)", maxLength: 12, nullable: false),
+                    jackpot_id = table.Column<Guid>(type: "uuid", nullable: false),
                     delta = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
                     balance_after = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
                     base_amount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: true),
@@ -60,7 +61,7 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_progressive_movements", x => new { x.tenant_id, x.request_id });
+                    table.PrimaryKey("pk_progressive_movements", x => new { x.tenant_id, x.kind, x.request_id });
                     table.CheckConstraint("ck_progressive_movements_kind", "kind IN ('Contribution','Hit')");
                     table.CheckConstraint("ck_progressive_movements_sign", "(kind = 'Contribution' AND delta >= 0 AND base_amount > 0) OR (kind = 'Hit' AND delta < 0 AND base_amount IS NULL)");
                 });

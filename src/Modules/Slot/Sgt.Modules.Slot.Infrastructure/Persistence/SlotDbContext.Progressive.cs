@@ -42,7 +42,7 @@ public sealed partial class SlotDbContext
                 t.HasCheckConstraint("ck_progressive_movements_kind", "kind IN ('Contribution','Hit')");
                 t.HasCheckConstraint("ck_progressive_movements_sign", "(kind = 'Contribution' AND delta >= 0 AND base_amount > 0) OR (kind = 'Hit' AND delta < 0 AND base_amount IS NULL)");
             });
-            e.HasKey(r => new { r.TenantId, r.RequestId });
+            e.HasKey(r => new { r.TenantId, r.Kind, r.RequestId });
             e.HasIndex(r => new { r.TenantId, r.JackpotId, r.At });
             e.Property(r => r.Kind).HasMaxLength(12);
             e.Property(r => r.Delta).HasPrecision(18, 2);
@@ -58,7 +58,7 @@ public sealed partial class SlotDbContext
             {
                 t.HasCheckConstraint("ck_progressive_hits_status", "status IN ('Pending','Approved','Rejected')");
                 t.HasCheckConstraint("ck_progressive_hits_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
-                t.HasCheckConstraint("ck_progressive_hits_decision", "(status = 'Pending') = (decided_by IS NULL AND decided_at IS NULL) AND (status = 'Approved') = (awarded_amount IS NOT NULL)");
+                t.HasCheckConstraint("ck_progressive_hits_decision", "(status = 'Pending') = (decided_by IS NULL AND decided_at IS NULL) AND (status = 'Approved') = (awarded_amount IS NOT NULL) AND expected_award > 0 AND (awarded_amount IS NULL OR awarded_amount = expected_award)");
             });
             e.HasKey(r => new { r.TenantId, r.Id });
             e.HasIndex(r => new { r.TenantId, r.JackpotId }).IsUnique().HasFilter("status = 'Pending'");
@@ -66,6 +66,7 @@ public sealed partial class SlotDbContext
             e.Property(r => r.Note).HasMaxLength(500);
             e.Property(r => r.Status).HasMaxLength(10);
             e.Property(r => r.AwardedAmount).HasPrecision(18, 2);
+            e.Property(r => r.ExpectedAward).HasPrecision(18, 2);
             e.Property(r => r.RequestedTerminal).HasMaxLength(100);
             e.Property(r => r.RequestedReasonCode).HasMaxLength(50);
             e.Property(r => r.Version).IsRowVersion();
@@ -144,6 +145,8 @@ internal sealed class ProgressiveHitRow
     public string Status { get; set; } = string.Empty;
 
     public decimal? AwardedAmount { get; set; }
+
+    public decimal ExpectedAward { get; set; }
 
     public Guid RequestedBy { get; set; }
 

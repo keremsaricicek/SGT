@@ -48,9 +48,9 @@ internal sealed class ProgressiveRepository(SlotDbContext db) : IProgressiveRepo
         }
     }
 
-    public async Task<ProgressiveMovement?> GetMovement(TenantId tenantId, Guid requestId, CancellationToken ct)
+    public async Task<ProgressiveMovement?> GetMovement(TenantId tenantId, ProgressiveMovementKind kind, Guid requestId, CancellationToken ct)
     {
-        var r = await db.ProgressiveMovements.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId.Value && x.RequestId == requestId, ct);
+        var r = await db.ProgressiveMovements.AsNoTracking().SingleOrDefaultAsync(x => x.TenantId == tenantId.Value && x.Kind == kind.ToString() && x.RequestId == requestId, ct);
         return r is null ? null : ToDomain(r);
     }
 
@@ -76,18 +76,28 @@ internal sealed class ProgressiveRepository(SlotDbContext db) : IProgressiveRepo
         return ProgressiveHit.Restore(
             row.Id, new TenantId(row.TenantId), row.JackpotId, row.AssetNumber, row.Note,
             FourEyesDecision.Restore(new UserId(row.RequestedBy), Enum.Parse<DecisionStatus>(row.Status), row.DecidedBy is { } d ? new UserId(d) : null, row.DecidedAt),
-            row.AwardedAmount, row.RequestedAt, new AuditContext(new UserId(row.RequestedBy), row.RequestedTerminal, ReasonCode.Of(row.RequestedReasonCode), row.RequestedCorrelationId));
+            row.AwardedAmount, row.ExpectedAward, row.RequestedAt, new AuditContext(new UserId(row.RequestedBy), row.RequestedTerminal, ReasonCode.Of(row.RequestedReasonCode), row.RequestedCorrelationId));
     }
 
     public Task<bool> HasPendingHit(TenantId tenantId, Guid jackpotId, CancellationToken ct) =>
         db.ProgressiveHits.AnyAsync(r => r.TenantId == tenantId.Value && r.JackpotId == jackpotId && r.Status == "Pending", ct);
+
+    public async Task<IReadOnlyList<ProgressiveHit>> ListHits(TenantId tenantId, bool pendingOnly, int take, CancellationToken ct)
+    {
+        var rows = await db.ProgressiveHits.AsNoTracking()
+            .Where(r => r.TenantId == tenantId.Value && (!pendingOnly || r.Status == "Pending")).OrderByDescending(r => r.RequestedAt).Take(take).ToListAsync(ct);
+        return rows.Select(row => ProgressiveHit.Restore(
+            row.Id, new TenantId(row.TenantId), row.JackpotId, row.AssetNumber, row.Note,
+            FourEyesDecision.Restore(new UserId(row.RequestedBy), Enum.Parse<DecisionStatus>(row.Status), row.DecidedBy is { } d ? new UserId(d) : null, row.DecidedAt),
+            row.AwardedAmount, row.ExpectedAward, row.RequestedAt, new AuditContext(new UserId(row.RequestedBy), row.RequestedTerminal, ReasonCode.Of(row.RequestedReasonCode), row.RequestedCorrelationId))).ToList();
+    }
 
     public void AddHit(ProgressiveHit h)
     {
         var row = new ProgressiveHitRow
         {
             TenantId = h.TenantId.Value, Id = h.Id, JackpotId = h.JackpotId, AssetNumber = h.AssetNumber, Note = h.Note, RequestedBy = h.RequestAudit.Actor.Value,
-            RequestedAt = h.RequestedAt, RequestedTerminal = h.RequestAudit.Terminal, RequestedReasonCode = h.RequestAudit.Reason.Value, RequestedCorrelationId = h.RequestAudit.CorrelationId,
+            RequestedAt = h.RequestedAt, ExpectedAward = h.ExpectedAward, RequestedTerminal = h.RequestAudit.Terminal, RequestedReasonCode = h.RequestAudit.Reason.Value, RequestedCorrelationId = h.RequestAudit.CorrelationId,
         };
         CopyHit(h, row);
         db.ProgressiveHits.Add(row);

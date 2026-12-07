@@ -16,7 +16,7 @@ public interface IProgressiveRepository
     /// <summary>Okunmuş (izlenen) jackpot'un bakiye ve durum alanlarını yazar.</summary>
     void Update(ProgressiveJackpot jackpot);
 
-    Task<ProgressiveMovement?> GetMovement(TenantId tenantId, Guid requestId, CancellationToken ct);
+    Task<ProgressiveMovement?> GetMovement(TenantId tenantId, ProgressiveMovementKind kind, Guid requestId, CancellationToken ct);
 
     Task<IReadOnlyList<ProgressiveMovement>> Movements(TenantId tenantId, Guid jackpotId, int take, CancellationToken ct);
 
@@ -25,6 +25,8 @@ public interface IProgressiveRepository
     Task<ProgressiveHit?> GetHit(TenantId tenantId, Guid hitId, CancellationToken ct);
 
     Task<bool> HasPendingHit(TenantId tenantId, Guid jackpotId, CancellationToken ct);
+
+    Task<IReadOnlyList<ProgressiveHit>> ListHits(TenantId tenantId, bool pendingOnly, int take, CancellationToken ct);
 
     void AddHit(ProgressiveHit hit);
 

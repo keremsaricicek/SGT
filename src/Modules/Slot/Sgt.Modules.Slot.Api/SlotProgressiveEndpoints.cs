@@ -17,10 +17,11 @@ public sealed record ProgressiveActiveRequest(bool Active, string ReasonCode);
 /// <summary>RequestId idempotency anahtarıdır; ContributionBase jackpot para biriminde oynanan tutar.</summary>
 public sealed record ContributeProgressiveRequest(Guid RequestId, decimal ContributionBase, string ReasonCode);
 
+
 /// <summary>HitId idempotency anahtarı; not kişisel/sağlık verisi içermez.</summary>
 public sealed record RequestProgressiveHitRequest(Guid HitId, string AssetNumber, string ReasonCode, string? Note = null);
 
-public sealed record DecideProgressiveHitRequest(bool Approve, string ReasonCode);
+public sealed record DecideProgressiveHitRequest(bool Approve, decimal ExpectedAmount, string ReasonCode);
 
 public static class SlotProgressiveEndpoints
 {
@@ -66,9 +67,15 @@ public static class SlotProgressiveEndpoints
             .RequirePermission("slot.progressive:request_hit")
             .ProducesCreatedCommand();
 
+        api.MapGet("/progressive-hits", async (bool? pendingOnly, int? take, IRequestContext request, IQueryHandler<ListProgressiveHitsQuery, IReadOnlyList<ProgressiveHitView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new ListProgressiveHitsQuery(request.TenantId, pendingOnly ?? true, take ?? 100), ct)))
+            .RequirePermission("slot.progressive:view")
+            .Produces<IReadOnlyList<ProgressiveHitView>>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
         api.MapPost("/progressive-hits/{hitId:guid}/decide", async (Guid hitId, DecideProgressiveHitRequest body, IRequestContext request, ICommandHandler<DecideProgressiveHitCommand> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new DecideProgressiveHitCommand(request.TenantId, hitId, body.Approve, audit), ct)).ToHttp()))
+                (await handler.Handle(new DecideProgressiveHitCommand(request.TenantId, hitId, body.Approve, body.ExpectedAmount, audit), ct)).ToHttp()))
             .RequirePermission("slot.progressive:approve_hit")
             .ProducesNoContentCommand();
 

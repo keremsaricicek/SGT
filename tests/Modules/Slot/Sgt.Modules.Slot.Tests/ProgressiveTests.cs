@@ -27,8 +27,11 @@ internal sealed class FakeProgressives : IProgressiveRepository
     {
     }
 
-    public Task<ProgressiveMovement?> GetMovement(TenantId tenantId, Guid requestId, CancellationToken ct) =>
-        Task.FromResult(Moves.FirstOrDefault(m => m.TenantId == tenantId && m.RequestId == requestId));
+    public Task<ProgressiveMovement?> GetMovement(TenantId tenantId, ProgressiveMovementKind kind, Guid requestId, CancellationToken ct) =>
+        Task.FromResult(Moves.FirstOrDefault(m => m.TenantId == tenantId && m.Kind == kind && m.RequestId == requestId));
+
+    public Task<IReadOnlyList<ProgressiveHit>> ListHits(TenantId tenantId, bool pendingOnly, int take, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ProgressiveHit>>(Hits.Where(h => h.TenantId == tenantId && (!pendingOnly || h.Decision.IsPending)).Take(take).ToList());
 
     public Task<IReadOnlyList<ProgressiveMovement>> Movements(TenantId tenantId, Guid jackpotId, int take, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ProgressiveMovement>>(Moves.Where(m => m.TenantId == tenantId && m.JackpotId == jackpotId).Take(take).ToList());
@@ -60,13 +63,14 @@ public sealed class ProgressiveTests
             new DefineProgressiveCommand(Tenant, id ?? Guid.NewGuid(), code, "Grand", ProgressiveLevel.Grand, currency, seed, percent, ceiling, SlotWorld.Audit()), default);
 
     private Task<Result<ContributionResult>> Contribute(Guid jackpot, Guid requestId, decimal amount) =>
-        new ContributeProgressiveHandler(_repo, _w.Uow, _w.Clock).Handle(new ContributeProgressiveCommand(Tenant, jackpot, requestId, amount, SlotWorld.Audit()), default);
+        new ContributeProgressiveHandler(_repo, _w.Outbox, _w.Uow, _w.Clock).Handle(new ContributeProgressiveCommand(Tenant, jackpot, requestId, amount, SlotWorld.Audit()), default);
 
     private Task<Result<Guid>> RequestHit(Guid jackpot, Guid hitId, AuditContext audit, string asset = "SS-001") =>
         new RequestProgressiveHitHandler(_repo, _w.Machines, _w.Outbox, _w.Uow, _w.Clock).Handle(new RequestProgressiveHitCommand(Tenant, hitId, jackpot, asset, "hit", audit), default);
 
-    private Task<Result> Decide(Guid hitId, AuditContext audit, bool approve = true) =>
-        new DecideProgressiveHitHandler(_repo, _w.Outbox, _w.Uow, _w.Clock).Handle(new DecideProgressiveHitCommand(Tenant, hitId, approve, audit), default);
+    private Task<Result> Decide(Guid hitId, AuditContext audit, bool approve = true, decimal? expected = null) =>
+        new DecideProgressiveHitHandler(_repo, _w.Outbox, _w.Uow, _w.Clock).Handle(
+            new DecideProgressiveHitCommand(Tenant, hitId, approve, expected ?? _repo.Hits.First(h => h.Id == hitId).ExpectedAward, audit), default);
 
     [Fact]
     public async Task Define_is_idempotent_and_code_is_unique()
@@ -161,6 +165,7 @@ public sealed class ProgressiveTests
     {
         _w.AddMachine();
         var id = (await Define()).Value;
+        await Contribute(id, Guid.NewGuid(), 500m);
         var audit = SlotWorld.Audit();
         var hitId = Guid.NewGuid();
 
@@ -178,11 +183,9 @@ public sealed class ProgressiveTests
         Assert.Equal(SlotErrors.MachineNotFound, (await RequestHit(id, Guid.NewGuid(), SlotWorld.Audit(), "NOPE")).Error);
 
         _w.AddMachine();
-        var hitId = Guid.NewGuid();
-        await RequestHit(id, hitId, SlotWorld.Audit());
-        var decided = await Decide(hitId, SlotWorld.Audit());
+        var requested = await RequestHit(id, Guid.NewGuid(), SlotWorld.Audit());
 
-        Assert.Equal(ProgressiveErrors.NothingToAward, decided.Error);
+        Assert.Equal(ProgressiveErrors.NothingToAward, requested.Error);
     }
 
     [Fact]
@@ -201,9 +204,55 @@ public sealed class ProgressiveTests
     {
         var id = (await Define()).Value;
 
-        var result = await new ContributeProgressiveHandler(_repo, _w.Uow, _w.Clock).Handle(
+        var result = await new ContributeProgressiveHandler(_repo, _w.Outbox, _w.Uow, _w.Clock).Handle(
             new ContributeProgressiveCommand(new TenantId(Guid.NewGuid()), id, Guid.NewGuid(), 10m, SlotWorld.Audit()), default);
 
         Assert.Equal(ProgressiveErrors.NotFound, result.Error);
+    }
+
+    [Fact]
+    public async Task Pending_hit_freezes_contributions_and_approver_must_confirm_the_requested_amount()
+    {
+        _w.AddMachine();
+        var id = (await Define(seed: 1000m, percent: 10m)).Value;
+        await Contribute(id, Guid.NewGuid(), 500m);
+        var hitId = Guid.NewGuid();
+        await RequestHit(id, hitId, SlotWorld.Audit());
+
+        var frozen = await Contribute(id, Guid.NewGuid(), 100m);
+        var wrong = await Decide(hitId, SlotWorld.Audit(), expected: 999m);
+
+        Assert.Equal(ProgressiveErrors.ContributionsFrozen, frozen.Error);
+        Assert.Equal(ProgressiveErrors.AmountChanged, wrong.Error);
+        Assert.Equal(1050m, _repo.Jackpots[0].Balance);
+        Assert.True((await Decide(hitId, SlotWorld.Audit(), expected: 50m)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Contribution_id_equal_to_a_hit_id_does_not_collide_with_the_hit_movement()
+    {
+        _w.AddMachine();
+        var id = (await Define(seed: 1000m, percent: 10m)).Value;
+        var shared = Guid.NewGuid();
+        await Contribute(id, Guid.NewGuid(), 500m);
+        await RequestHit(id, shared, SlotWorld.Audit());
+        await Decide(shared, SlotWorld.Audit());
+
+        var again = await Contribute(id, shared, 100m);
+
+        Assert.True(again.IsSuccess);
+        Assert.Equal(1010m, _repo.Jackpots[0].Balance);
+    }
+
+    [Fact]
+    public async Task Manual_contribution_is_capped_and_every_contribution_is_audited()
+    {
+        var id = (await Define()).Value;
+
+        var big = await Contribute(id, Guid.NewGuid(), 10_000.01m);
+        await Contribute(id, Guid.NewGuid(), 100m);
+
+        Assert.Equal(ProgressiveErrors.ManualLimitExceeded, big.Error);
+        Assert.Single(_w.Outbox.Events.OfType<SlotChangedV1>(), e => e.Kind == "ProgressiveContribution");
     }
 }

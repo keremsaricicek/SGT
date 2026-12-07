@@ -855,6 +855,11 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("decided_by");
 
+                    b.Property<decimal>("ExpectedAward")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("expected_award");
+
                     b.Property<Guid>("JackpotId")
                         .HasColumnType("uuid")
                         .HasColumnName("jackpot_id");
@@ -911,7 +916,7 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
 
                     b.ToTable("progressive_hits", "slot", t =>
                         {
-                            t.HasCheckConstraint("ck_progressive_hits_decision", "(status = 'Pending') = (decided_by IS NULL AND decided_at IS NULL) AND (status = 'Approved') = (awarded_amount IS NOT NULL)");
+                            t.HasCheckConstraint("ck_progressive_hits_decision", "(status = 'Pending') = (decided_by IS NULL AND decided_at IS NULL) AND (status = 'Approved') = (awarded_amount IS NOT NULL) AND expected_award > 0 AND (awarded_amount IS NULL OR awarded_amount = expected_award)");
 
                             t.HasCheckConstraint("ck_progressive_hits_four_eyes", "decided_by IS NULL OR decided_by <> requested_by");
 
@@ -924,6 +929,11 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("kind");
 
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid")
@@ -960,12 +970,6 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("jackpot_id");
 
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(12)
-                        .HasColumnType("character varying(12)")
-                        .HasColumnName("kind");
-
                     b.Property<string>("ReasonCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -978,7 +982,7 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("terminal");
 
-                    b.HasKey("TenantId", "RequestId")
+                    b.HasKey("TenantId", "Kind", "RequestId")
                         .HasName("pk_progressive_movements");
 
                     b.HasIndex("TenantId", "JackpotId", "At")

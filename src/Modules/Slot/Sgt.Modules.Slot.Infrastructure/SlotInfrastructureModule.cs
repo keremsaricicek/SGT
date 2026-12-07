@@ -72,6 +72,7 @@ public static class SlotInfrastructureModule
         services.AddScoped<ICommandHandler<RequestProgressiveHitCommand, Guid>, RequestProgressiveHitHandler>();
         services.AddScoped<ICommandHandler<DecideProgressiveHitCommand>, DecideProgressiveHitHandler>();
         services.AddScoped<IQueryHandler<ListProgressivesQuery, IReadOnlyList<ProgressiveView>>, ListProgressivesHandler>();
+        services.AddScoped<IQueryHandler<ListProgressiveHitsQuery, IReadOnlyList<ProgressiveHitView>>, ListProgressiveHitsHandler>();
         services.AddScoped<IQueryHandler<ProgressiveMovementsQuery, IReadOnlyList<ProgressiveMovementView>>, ProgressiveMovementsHandler>();
 
         services.AddIntegrationEventType<HandpayApprovedV1>();
