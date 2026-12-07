@@ -12,20 +12,22 @@ internal sealed class HotelReportQuery(HotelDbContext db) : IHotelReportQuery
 
     public async Task<IReadOnlyList<HotelMovementRow>> Arrivals(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        string[] excluded = [nameof(ReservationStatus.Cancelled), nameof(ReservationStatus.Rejected)];
-        var rows = await Movements(tenantId).Where(x => x.r.Arrival >= from && x.r.Arrival <= to && !excluded.Contains(x.r.Status)).OrderBy(x => x.r.Arrival).ThenBy(x => x.r.Id).ToListAsync(ct);
-        return rows.Select(x => ToRow(x.r, x.TypeCode, x.RoomNumber, x.r.Arrival)).ToList();
+        var cancelled = nameof(ReservationStatus.Cancelled);
+        var rejected = nameof(ReservationStatus.Rejected);
+        var rows = await Movements(tenantId, r => r.Arrival >= from && r.Arrival <= to && r.Status != cancelled && r.Status != rejected).OrderBy(x => x.R.Arrival).ThenBy(x => x.R.Id).ToListAsync(ct);
+        return rows.Select(x => ToRow(x.R, x.TypeCode, x.RoomNumber, x.R.Arrival)).ToList();
     }
 
     public async Task<IReadOnlyList<HotelMovementRow>> Departures(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        string[] stays = [nameof(ReservationStatus.CheckedIn), nameof(ReservationStatus.CheckedOut)];
+        var checkedIn = nameof(ReservationStatus.CheckedIn);
+        var checkedOut = nameof(ReservationStatus.CheckedOut);
         var instantFrom = BusinessDay.For(from).Start;
         var instantTo = BusinessDay.For(to).End;
-        var rows = await Movements(tenantId).Where(x => stays.Contains(x.r.Status) && (
-            (x.r.CheckedOutAt == null && x.r.Departure >= from && x.r.Departure <= to) || (x.r.CheckedOutAt != null && x.r.CheckedOutAt >= instantFrom && x.r.CheckedOutAt < instantTo)))
-            .OrderBy(x => x.r.Departure).ThenBy(x => x.r.Id).ToListAsync(ct);
-        return rows.Select(x => ToRow(x.r, x.TypeCode, x.RoomNumber, x.r.CheckedOutAt is { } out_ ? Local(out_) : x.r.Departure)).OrderBy(r => r.Date).ThenBy(r => r.ReservationNo, StringComparer.Ordinal).ToList();
+        var rows = await Movements(tenantId, r => (r.Status == checkedIn || r.Status == checkedOut) && (
+            (r.CheckedOutAt == null && r.Departure >= from && r.Departure <= to) || (r.CheckedOutAt != null && r.CheckedOutAt >= instantFrom && r.CheckedOutAt < instantTo)))
+            .OrderBy(x => x.R.Departure).ThenBy(x => x.R.Id).ToListAsync(ct);
+        return rows.Select(x => ToRow(x.R, x.TypeCode, x.RoomNumber, x.R.CheckedOutAt is { } out_ ? Local(out_) : x.R.Departure)).OrderBy(r => r.Date).ThenBy(r => r.ReservationNo, StringComparer.Ordinal).ToList();
     }
 
     public async Task<IReadOnlyList<HotelOccupancyRow>> Occupancy(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct)
@@ -71,16 +73,25 @@ internal sealed class HotelReportQuery(HotelDbContext db) : IHotelReportQuery
         (await db.NightAudits.AsNoTracking().Where(a => a.TenantId == tenantId.Value && a.BusinessDate >= from && a.BusinessDate <= to).OrderBy(a => a.BusinessDate).ToListAsync(ct))
         .Select(a => new HotelDayEndRow(a.BusinessDate, a.StaysProcessed, a.NightsPosted, a.NoShows, a.At)).ToList();
 
-    private IQueryable<MovementJoin> Movements(TenantId tenantId) =>
-        from r in db.Reservations.AsNoTracking()
+    // Süzgeç join'den ÖNCE rezervasyon satırına uygulanır (EF, kayıt tipi üzerinden süzmeyi çeviremez).
+    private IQueryable<MovementJoin> Movements(TenantId tenantId, System.Linq.Expressions.Expression<Func<ReservationRow, bool>> filter) =>
+        from r in db.Reservations.AsNoTracking().Where(filter)
         where r.TenantId == tenantId.Value
         join t in db.RoomTypes.AsNoTracking() on new { r.TenantId, Id = r.RoomTypeId } equals new { t.TenantId, t.Id }
         join room in db.Rooms.AsNoTracking() on new { r.TenantId, Id = r.RoomId } equals new { room.TenantId, Id = (Guid?)room.Id } into rooms
         from room in rooms.DefaultIfEmpty()
-        select new MovementJoin(r, t.Code, room == null ? null : room.Number);
+        select new MovementJoin { R = r, TypeCode = t.Code, RoomNumber = room == null ? null : room.Number };
 
     private static HotelMovementRow ToRow(ReservationRow r, string typeCode, string? roomNumber, DateOnly date) =>
         new(date, r.Id.ToString("N")[..8], typeCode, roomNumber, r.Status, r.Departure.DayNumber - r.Arrival.DayNumber, r.Adults, r.Source);
 
-    private sealed record MovementJoin(ReservationRow r, string TypeCode, string? RoomNumber);
+    // Üye-başlatıcılı sınıf: EF, kurucu bağımsız değişkenli kayıt üzerinden OrderBy/Where çeviremez.
+    private sealed class MovementJoin
+    {
+        public required ReservationRow R { get; init; }
+
+        public required string TypeCode { get; init; }
+
+        public string? RoomNumber { get; init; }
+    }
 }

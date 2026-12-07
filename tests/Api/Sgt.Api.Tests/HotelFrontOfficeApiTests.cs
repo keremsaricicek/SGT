@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Sgt.BuildingBlocks;
 using Sgt.Modules.Hotel.Application.FrontOffice;
 using Sgt.Modules.Reporting.Application.Reports;
 
@@ -9,26 +10,33 @@ namespace Sgt.Api.Tests;
 [Collection("Hotel")]
 public sealed class HotelFrontOfficeApiTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
-    // Yeni izinler (hotel.keys, hotel.groups, hotel.packages, report.hotel ...) Identity ekran kataloğuna eklenene kadar sunucu 403 döner; katalog eklenince Skip kaldırılır.
-    private const string Pending = "Identity ekran kataloğu girdileri bekleniyor (docs/denetim/2026-12-07-otel-onbuyro.md)";
 
     private readonly HotelTestSupport _h = new(api);
 
-    private HttpClient Root() => api.ClientFor(ApiFactory.SuperAdmin);
+    // SuperAdmin yalnız Core ekranlarını alır (lisanslı ürün izinleri rolden gelir); otel yetkileri bu kullanıcıya rolle verilir.
+    private static readonly string[] AllHotel = ["hotel.casino:link","hotel.city_ledger:define","hotel.city_ledger:settle","hotel.city_ledger:transfer","hotel.city_ledger:view","hotel.folios:assign_unmatched","hotel.folios:post","hotel.folios:post_nights","hotel.folios:reject_unmatched","hotel.folios:reverse_approve","hotel.folios:reverse_request","hotel.folios:split","hotel.folios:transfer","hotel.folios:view","hotel.frontdesk:check_in","hotel.frontdesk:check_out","hotel.frontdesk:departure_fee","hotel.frontdesk:move_room","hotel.frontdesk:no_show","hotel.frontdesk:walk_in","hotel.groups:close","hotel.groups:define","hotel.groups:pay","hotel.groups:pickup","hotel.groups:transfer","hotel.groups:view","hotel.guests:anonymize_approve","hotel.guests:anonymize_request","hotel.guests:create","hotel.guests:view","hotel.housekeeping:assign","hotel.housekeeping:inspect","hotel.housekeeping:update","hotel.housekeeping:view","hotel.invoices:issue","hotel.invoices:view","hotel.keys:cancel","hotel.keys:issue","hotel.keys:view","hotel.maintenance:create","hotel.maintenance:update","hotel.maintenance:view","hotel.night_audit:run","hotel.night_audit:view","hotel.packages:deactivate","hotel.packages:define","hotel.packages:view","hotel.payments:take","hotel.rate_plans:deactivate","hotel.rate_plans:define","hotel.rate_plans:season","hotel.rate_plans:view","hotel.reservations:approve","hotel.reservations:assign_guest","hotel.reservations:cancel","hotel.reservations:create","hotel.reservations:guarantee","hotel.reservations:modify","hotel.reservations:request","hotel.reservations:view","hotel.room_types:deactivate","hotel.room_types:define","hotel.room_types:edit","hotel.room_types:view","hotel.rooms:deactivate","hotel.rooms:define","hotel.rooms:edit","hotel.rooms:view","hotel.services:book","hotel.services:complete","hotel.services:define","hotel.services:view","hotel.settings:approve","hotel.settings:propose","hotel.settings:view","report.hotel:view"];
+
+    private async Task<HttpClient> Root()
+    {
+        var user = UserId.New();
+        await api.AddUser(user);
+        await TestRoles.GrantTo(api.ClientFor(ApiFactory.SuperAdmin), user, AllHotel);
+        return api.ClientFor(user);
+    }
 
     private static async Task<HttpResponseMessage> Post(HttpClient c, string url, object body) => await c.PostAsJsonAsync($"/api/v1/hotel{url}", body);
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public async Task WalkIn_move_room_departure_fee_and_keys_work_end_to_end_with_audit()
     {
         var s = await _h.NewStaff();
         var (type, rooms) = await _h.Inventory(s.Admin, 2);
-        var root = Root();
+        var root = await Root();
         var guest = await HotelTestSupport.Guest(s.Desk);
         var id = Guid.NewGuid();
         var body = new { reservationId = id, roomId = rooms[0].Id, guestId = guest, nights = 2, adults = 1, reasonCode = "HOTEL" };
 
-        Assert.Equal(HttpStatusCode.Created, (await Post(root, "/walk-ins", body)).StatusCode);
+        var dbg = await Post(root, "/walk-ins", body); Assert.Equal(HttpStatusCode.Created, dbg.StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await Post(root, "/walk-ins", body)).StatusCode);
         Assert.Equal("CheckedIn", await _h.Text($"SELECT status FROM hotel.reservations WHERE id = '{id}'"));
         Assert.Equal(HttpStatusCode.Conflict, (await Post(root, "/walk-ins", new { reservationId = Guid.NewGuid(), roomId = rooms[0].Id, guestId = guest, nights = 1, adults = 1, reasonCode = "HOTEL" })).StatusCode);
@@ -62,12 +70,12 @@ public sealed class HotelFrontOfficeApiTests(ApiFactory api) : IClassFixture<Api
         await _h.AssertRejected($"DELETE FROM hotel.room_keys WHERE id = '{key}'");
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public async Task Guarantee_gates_checkin_modify_replaces_and_multi_room_is_atomic()
     {
         var s = await _h.NewStaff();
         var (type, rooms) = await _h.Inventory(s.Admin, 2);
-        var root = Root();
+        var root = await Root();
         var guest = await HotelTestSupport.Guest(s.Desk);
         var res = Guid.NewGuid();
         Assert.Equal(HttpStatusCode.Created, (await HotelTestSupport.Reserve(root, type, res, 0, 2, guest)).StatusCode);
@@ -111,12 +119,12 @@ public sealed class HotelFrontOfficeApiTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal(2L, await _h.Count($"SELECT count(*) FROM hotel.reservation_links WHERE kind = 'MultiRoom' AND related_id = '{group}'"));
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public async Task Group_block_holds_rooms_picks_up_at_block_rate_and_uses_a_master_folio()
     {
         var s = await _h.NewStaff();
         var (type, rooms) = await _h.Inventory(s.Admin, 2);
-        var root = Root();
+        var root = await Root();
         var guest = await HotelTestSupport.Guest(s.Desk);
         var block = Guid.NewGuid();
         var define = new
@@ -158,12 +166,12 @@ public sealed class HotelFrontOfficeApiTests(ApiFactory api) : IClassFixture<Api
         Assert.Contains(list!, b => b.Id == block && b.MasterBalance == 0m && b.Lines.Single().PickedUp == 2);
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public async Task Package_reservation_posts_room_and_component_lines_per_night()
     {
         var s = await _h.NewStaff();
         var (type, rooms) = await _h.Inventory(s.Admin, 1);
-        var root = Root();
+        var root = await Root();
         var guest = await HotelTestSupport.Guest(s.Desk);
         var package = Guid.NewGuid();
         var define = new
@@ -192,12 +200,12 @@ public sealed class HotelFrontOfficeApiTests(ApiFactory api) : IClassFixture<Api
         await _h.AssertRejected($"UPDATE hotel.stay_packages SET active = true WHERE id = '{package}'");
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public async Task Housekeeping_tasks_progress_forward_and_the_room_status_report_counts_them()
     {
         var s = await _h.NewStaff();
         var (_, rooms) = await _h.Inventory(s.Admin, 2);
-        var root = Root();
+        var root = await Root();
         var staff = Guid.NewGuid();
         var task = Guid.NewGuid();
         var assign = new { taskId = task, roomId = rooms[0].Id, assignedTo = staff, kind = "Cleaning", note = "Kat 2", reasonCode = "HOTEL" };
@@ -219,12 +227,12 @@ public sealed class HotelFrontOfficeApiTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal(0, (await root.GetFromJsonAsync<RoomStatusReport>("/api/v1/hotel/housekeeping/room-status"))!.Rooms.Single(r => r.RoomId == rooms[0].Id).OpenTasks);
     }
 
-    [Fact(Skip = Pending)]
+    [Fact]
     public async Task Hotel_reports_run_through_the_report_center_without_personal_data()
     {
         var s = await _h.NewStaff();
         var (_, rooms) = await _h.Inventory(s.Admin, 1);
-        var root = Root();
+        var root = await Root();
         var guest = await HotelTestSupport.Guest(s.Desk);
         var id = Guid.NewGuid();
         Assert.Equal(HttpStatusCode.Created, (await Post(root, "/walk-ins", new { reservationId = id, roomId = rooms[0].Id, guestId = guest, nights = 1, adults = 1, reasonCode = "HOTEL" })).StatusCode);

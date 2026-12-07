@@ -60,7 +60,7 @@ public sealed class DefineGroupBlockHandler(
         }
 
         blocks.Add(created.Value);
-        folios.Add(Folio.Open(created.Value.Id, command.TenantId, currency, command.Audit, now, created.Value.Id, 1, "Grup ana folio"));
+        folios.Add(Folio.Open(created.Value.Id, command.TenantId, currency, command.Audit, now, created.Value.Id));
         await unitOfWork.Commit(ct);
         return created.Value.Id;
     }
