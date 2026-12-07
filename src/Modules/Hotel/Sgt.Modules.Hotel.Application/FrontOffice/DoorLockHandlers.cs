@@ -112,6 +112,48 @@ public sealed class StayKeyCanceller(IRoomKeyRepository keys, IDoorLockAdapter d
     }
 }
 
+/// <summary>Oda değişiminde (Spec 069/071): eski odanın tüm etkin kartları iptal edilir, yeni oda için yeni kart basılır. Anahtar kimliği (konaklama, eski oda, yeni oda)'dan türetilir; tekrar çağrı çift kart basmaz.</summary>
+public sealed class StayKeyReplacer(StayKeyCanceller canceller, IRoomKeyRepository keys, IDoorLockAdapter doorLock)
+{
+    public static Guid ReplacementKeyId(Guid reservationId, Guid fromRoomId, Guid toRoomId)
+    {
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"hotel.key.move:{reservationId:N}:{fromRoomId:N}:{toRoomId:N}"));
+        return new Guid(hash.AsSpan(0, 16));
+    }
+
+    public async Task Replace(TenantId tenantId, Reservation stay, Guid fromRoomId, string newRoomNumber, AuditContext audit, DateTimeOffset at, CancellationToken ct)
+    {
+        var active = (await keys.ListByReservation(tenantId, stay.Id, ct)).Where(k => k.Status == RoomKeyStatus.Active).ToList();
+        if (active.Count == 0)
+        {
+            return;
+        }
+
+        var validTo = active.Max(k => k.ValidTo);
+        await canceller.CancelAll(tenantId, stay.Id, audit, at, ct);
+        var newKeyId = ReplacementKeyId(stay.Id, fromRoomId, stay.RoomId ?? Guid.Empty);
+        if (await keys.Get(tenantId, newKeyId, ct) is not null)
+        {
+            return;
+        }
+
+        var issued = await doorLock.IssueKey(tenantId, newRoomNumber, at, validTo, ct);
+        if (issued.IsFailure)
+        {
+            return; // Cihaz yanıt vermedi: eski kartlar iptal, yeni kart resepsiyonda elle basılır.
+        }
+
+        var key = RoomKey.Issue(newKeyId, tenantId, stay, issued.Value, at, validTo, 0, audit, at);
+        if (key.IsFailure)
+        {
+            await doorLock.CancelKey(tenantId, issued.Value, ct);
+            return;
+        }
+
+        keys.Add(key.Value);
+    }
+}
+
 public sealed record ListKeysQuery(TenantId TenantId, Guid ReservationId);
 
 public sealed record RoomKeyView(Guid Id, Guid RoomId, string Status, DateTimeOffset ValidFrom, DateTimeOffset ValidTo, DateTimeOffset IssuedAt, DateTimeOffset? CancelledAt);

@@ -361,6 +361,36 @@ public sealed class FrontOfficeTests
     }
 
     [Fact]
+    public async Task MoveRoom_Cancels_The_Old_Room_Keys_And_Issues_A_New_Key_For_The_New_Room_Once()
+    {
+        var type = await Type();
+        var a = await Room(type, "101");
+        var b = await Room(type, "102");
+        var id = await InHouse(type, a);
+        var issue = new IssueKeyHandler(_reservations, _rooms, _keys, _lock, _clock, _uow);
+        await issue.Handle(new IssueKeyCommand(T.Tenant, id, Guid.NewGuid(), T.Audit()), default);
+        await issue.Handle(new IssueKeyCommand(T.Tenant, id, Guid.NewGuid(), T.Audit()), default);
+        var old = _keys.Items.Values.ToList();
+        var handler = new MoveRoomHandler(_reservations, _rooms, Access(), _tax, _clock, _uow, new StayKeyReplacer(new StayKeyCanceller(_keys, _lock), _keys, _lock));
+        var cmd = new MoveRoomCommand(T.Tenant, id, b.Id, false, 0m, null, T.Audit());
+
+        Assert.True((await handler.Handle(cmd, default)).IsSuccess);
+        Assert.All(old, k => Assert.Equal(RoomKeyStatus.Cancelled, k.Status));
+        var fresh = _keys.Items.Values.Where(k => k.Status == RoomKeyStatus.Active).ToList();
+        Assert.Single(fresh);
+        Assert.Equal(b.Id, fresh[0].RoomId);
+        Assert.True((await handler.Handle(cmd, default)).IsSuccess);
+        Assert.Single(_keys.Items.Values, k => k.Status == RoomKeyStatus.Active);
+
+        // Kart hiç yoksa oda değişimi kart basmaz.
+        var c = await Room(type, "103");
+        var id2 = await InHouse(type, c);
+        var d = await Room(type, "104");
+        Assert.True((await handler.Handle(new MoveRoomCommand(T.Tenant, id2, d.Id, false, 0m, null, T.Audit()), default)).IsSuccess);
+        Assert.DoesNotContain(_keys.Items.Values, k => k.ReservationId == id2);
+    }
+
+    [Fact]
     public async Task StayKeyCanceller_Marks_Keys_Cancelled_Even_When_The_Device_Is_Unreachable()
     {
         var type = await Type();
@@ -457,16 +487,22 @@ public sealed class FrontOfficeTests
         var memberFolio = Folio.Open(r1, T.Tenant, "EUR", T.Audit(), T.Now);
         _folios.Add(memberFolio);
         var charge = memberFolio.PostCharge(Guid.NewGuid(), FolioEntryKind.Spa, Money.Of(40m, "EUR"), 10m, "Masaj", null, null, null, null, T.Audit(), T.Now).Value;
-        var transfer = new TransferToGroupMasterHandler(_office, new TransferChargeHandler(_folios, _clock, _uow));
+        var transfer = new TransferToGroupMasterHandler(_blocks, _office, _folios, new TransferChargeHandler(_folios, _clock, _uow));
         var transferId = Guid.NewGuid();
-        Assert.True((await transfer.Handle(new TransferToGroupMasterCommand(T.Tenant, r1, charge.Id, transferId, null, T.Audit()), default)).IsSuccess);
+        Assert.True((await transfer.Handle(new TransferToGroupMasterCommand(T.Tenant, block, r1, charge.Id, transferId, null, T.Audit()), default)).IsSuccess);
         Assert.Equal(0m, memberFolio.Balance);
         Assert.Equal(40m, _folios.Items[block].Balance);
-        Assert.Equal(HotelErrors.NotInBlock, (await transfer.Handle(new TransferToGroupMasterCommand(T.Tenant, sale.Value, charge.Id, Guid.NewGuid(), null, T.Audit()), default)).Error);
+        Assert.Equal(HotelErrors.NotInBlock, (await transfer.Handle(new TransferToGroupMasterCommand(T.Tenant, block, sale.Value, charge.Id, Guid.NewGuid(), null, T.Audit()), default)).Error);
+
+        // Güvenlik: bilinmeyen blok, başka bloğun rotası ve başka rezervasyonun folio kimliği reddedilir.
+        Assert.Equal(HotelErrors.BlockNotFound, (await transfer.Handle(new TransferToGroupMasterCommand(T.Tenant, Guid.NewGuid(), r1, charge.Id, Guid.NewGuid(), null, T.Audit()), default)).Error);
+        Assert.Equal(HotelErrors.FolioNotFound, (await transfer.Handle(new TransferToGroupMasterCommand(T.Tenant, block, r1, charge.Id, Guid.NewGuid(), Guid.NewGuid(), T.Audit()), default)).Error);
+        Assert.Equal(HotelErrors.FolioNotFound, (await transfer.Handle(new TransferToGroupMasterCommand(T.Tenant, block, r1, charge.Id, Guid.NewGuid(), block, T.Audit()), default)).Error);
 
         // Ana folio tahsilatı: bakiyeyi aşamaz; tekrar istek etkisiz.
-        var pay = new TakeGroupPaymentHandler(_folios, _clock, _uow);
+        var pay = new TakeGroupPaymentHandler(_blocks, _folios, _clock, _uow);
         var paymentId = Guid.NewGuid();
+        Assert.Equal(HotelErrors.BlockNotFound, (await pay.Handle(new TakeGroupPaymentCommand(T.Tenant, Guid.NewGuid(), Guid.NewGuid(), "Cash", 1m, false, T.Audit()), default)).Error);
         Assert.Equal(HotelErrors.OverPayment, (await pay.Handle(new TakeGroupPaymentCommand(T.Tenant, block, Guid.NewGuid(), "Cash", 41m, false, T.Audit()), default)).Error);
         Assert.True((await pay.Handle(new TakeGroupPaymentCommand(T.Tenant, block, paymentId, "Cash", 40m, false, T.Audit()), default)).IsSuccess);
         Assert.True((await pay.Handle(new TakeGroupPaymentCommand(T.Tenant, block, paymentId, "Cash", 40m, false, T.Audit()), default)).IsSuccess);

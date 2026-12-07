@@ -91,6 +91,11 @@ public static class ReportingEndpoints
         ("fnb", "report.fnb:view"),
         ("accounting", "report.accounting:view"),
         ("hr", "report.hr:view"),
+        ("hotel-arrivals", "report.hotel:view"),
+        ("hotel-departures", "report.hotel:view"),
+        ("hotel-occupancy", "report.hotel:view"),
+        ("hotel-revenue", "report.hotel:view"),
+        ("hotel-day-end", "report.hotel:view"),
     ];
 
     private static void MapReports(RouteGroupBuilder api)

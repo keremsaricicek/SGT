@@ -155,7 +155,7 @@ public static partial class HotelEndpoints
             .RequirePermission("hotel.groups:pickup").ProducesCreatedCommand();
 
         api.MapPost("/group-blocks/{blockId:guid}/transfers", async (Guid blockId, TransferToMasterRequest b, IRequestContext r, ICommandHandler<TransferToGroupMasterCommand> h, CancellationToken ct) =>
-            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new TransferToGroupMasterCommand(r.TenantId, b.ReservationId, b.EntryId, b.TransferId, b.FolioId, a), ct)).ToHttp()))
+            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new TransferToGroupMasterCommand(r.TenantId, blockId, b.ReservationId, b.EntryId, b.TransferId, b.FolioId, a), ct)).ToHttp()))
             .RequirePermission("hotel.groups:transfer").ProducesNoContentCommand();
 
         api.MapPost("/group-blocks/{blockId:guid}/payments", async (Guid blockId, TakeGroupPaymentRequest b, IRequestContext r, ICommandHandler<TakeGroupPaymentCommand, Guid> h, CancellationToken ct) =>

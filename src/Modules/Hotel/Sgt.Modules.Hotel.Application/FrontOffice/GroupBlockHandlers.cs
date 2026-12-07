@@ -149,31 +149,49 @@ public sealed class PickupBlockRoomHandler(
 }
 
 /// <summary>TransferId idempotency anahtarıdır. Üyenin folio kalemi blok ana folioya aktarılır (Spec 062 aktarım kuralları; tek işlemde, gelir orijinalde tanınmıştır).</summary>
-public sealed record TransferToGroupMasterCommand(TenantId TenantId, Guid ReservationId, Guid EntryId, Guid TransferId, Guid? FolioId, AuditContext Audit);
+public sealed record TransferToGroupMasterCommand(TenantId TenantId, Guid BlockId, Guid ReservationId, Guid EntryId, Guid TransferId, Guid? FolioId, AuditContext Audit);
 
-public sealed class TransferToGroupMasterHandler(IFrontOfficeRepository office, ICommandHandler<TransferChargeCommand> transfer) : ICommandHandler<TransferToGroupMasterCommand>
+public sealed class TransferToGroupMasterHandler(
+    IGroupBlockRepository blocks, IFrontOfficeRepository office, IFolioRepository folios, ICommandHandler<TransferChargeCommand> transfer) : ICommandHandler<TransferToGroupMasterCommand>
 {
     public async Task<Result> Handle(TransferToGroupMasterCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var link = (await office.LinksOf(command.TenantId, command.ReservationId, ct)).FirstOrDefault(l => l.Kind == LinkKind.Block);
+        if (await blocks.Get(command.TenantId, command.BlockId, ct) is null)
+        {
+            return HotelErrors.BlockNotFound;
+        }
+
+        var link = (await office.LinksOf(command.TenantId, command.ReservationId, ct)).FirstOrDefault(l => l.Kind == LinkKind.Block && l.RelatedId == command.BlockId);
         if (link is null)
         {
             return HotelErrors.NotInBlock;
         }
 
-        return await transfer.Handle(new TransferChargeCommand(command.TenantId, command.FolioId ?? command.ReservationId, command.EntryId, link.RelatedId, command.TransferId, command.Audit), ct);
+        // Kaynak folio bu rezervasyona ait olmalı (başka konaklamanın foliosundan aktarım yapılamaz).
+        var source = command.FolioId ?? command.ReservationId;
+        if (!(await folios.ListByReservation(command.TenantId, command.ReservationId, ct)).Any(f => f.Id == source))
+        {
+            return HotelErrors.FolioNotFound;
+        }
+
+        return await transfer.Handle(new TransferChargeCommand(command.TenantId, source, command.EntryId, command.BlockId, command.TransferId, command.Audit), ct);
     }
 }
 
 /// <summary>PaymentId idempotency anahtarıdır. Method: Cash, Card, BankTransfer. Tutar blok para biriminde; ana folio bakiyesini aşamaz (depozito hariç).</summary>
 public sealed record TakeGroupPaymentCommand(TenantId TenantId, Guid BlockId, Guid PaymentId, string Method, decimal Amount, bool IsDeposit, AuditContext Audit);
 
-public sealed class TakeGroupPaymentHandler(IFolioRepository folios, IClock clock, IHotelUnitOfWork unitOfWork) : ICommandHandler<TakeGroupPaymentCommand, Guid>
+public sealed class TakeGroupPaymentHandler(IGroupBlockRepository blocks, IFolioRepository folios, IClock clock, IHotelUnitOfWork unitOfWork) : ICommandHandler<TakeGroupPaymentCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(TakeGroupPaymentCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (await blocks.Get(command.TenantId, command.BlockId, ct) is null)
+        {
+            return HotelErrors.BlockNotFound;
+        }
+
         var master = await folios.Get(command.TenantId, command.BlockId, ct);
         if (master is null)
         {

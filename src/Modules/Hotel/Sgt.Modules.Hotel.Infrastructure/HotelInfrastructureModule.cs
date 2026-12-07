@@ -155,6 +155,7 @@ public static class HotelInfrastructureModule
         services.AddScoped<IHotelReportQuery, HotelReportQuery>();
         services.AddSingleton<IDoorLockAdapter, SimulatedDoorLockAdapter>();
         services.AddScoped<StayKeyCanceller>();
+        services.AddScoped<StayKeyReplacer>();
         services.AddScoped<PackageNightSupplier>();
         services.AddScoped<ICommandHandler<SetGuaranteeCommand>, SetGuaranteeHandler>();
         services.AddScoped<ICommandHandler<ModifyReservationCommand, Guid>, ModifyReservationHandler>();

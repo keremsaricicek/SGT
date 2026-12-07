@@ -94,7 +94,7 @@ public sealed class WalkInHandler(
 public sealed record MoveRoomCommand(TenantId TenantId, Guid ReservationId, Guid ToRoomId, bool Upgrade, decimal ExtraCharge, Guid? ExtraChargeEntryId, AuditContext Audit);
 
 public sealed class MoveRoomHandler(
-    IReservationRepository reservations, IRoomRepository rooms, FolioAccess access, ITaxSettingsRepository tax, IClock clock, IHotelUnitOfWork unitOfWork) : ICommandHandler<MoveRoomCommand>
+    IReservationRepository reservations, IRoomRepository rooms, FolioAccess access, ITaxSettingsRepository tax, IClock clock, IHotelUnitOfWork unitOfWork, StayKeyReplacer? keyReplacer = null) : ICommandHandler<MoveRoomCommand>
 {
     public async Task<Result> Handle(MoveRoomCommand command, CancellationToken ct)
     {
@@ -136,6 +136,11 @@ public sealed class MoveRoomHandler(
         }
 
         from?.MarkDirty(command.Audit, now);
+        if (keyReplacer is not null)
+        {
+            await keyReplacer.Replace(command.TenantId, reservation, fromId, target.Number, command.Audit, now, ct);
+        }
+
         if (command.ExtraCharge > 0)
         {
             var folio = await access.GetOrOpen(command.TenantId, reservation, command.Audit, ct);
