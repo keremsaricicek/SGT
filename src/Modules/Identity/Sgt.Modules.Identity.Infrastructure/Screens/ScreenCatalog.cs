@@ -48,6 +48,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("slot.floor", Product.SPlus, []),
         new("slot.machine", Product.SPlus, []),
         new("slot.jackpot", Product.SPlus, ["record", "approve"]),
+        new("slot.progressive", Product.SPlus, ["define", "contribute", "request_hit", "approve_hit"]),
         new("slot.manual_entry", Product.SPlus, ["enter", "import"]),
         new("slot.machines_setup", Product.SPlus, ["define"]),
         new("slot.sessions", Product.SPlus, ["card_in", "card_out"]),

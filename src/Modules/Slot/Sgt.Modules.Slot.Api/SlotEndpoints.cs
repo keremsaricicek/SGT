@@ -160,6 +160,7 @@ public static class SlotEndpoints
             .ProducesNoContentCommand();
 
         api.MapSlotOpsEndpoints();
+        api.MapSlotProgressiveEndpoints();
         return app;
     }
 

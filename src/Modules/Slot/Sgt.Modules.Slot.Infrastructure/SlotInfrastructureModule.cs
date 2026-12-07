@@ -14,6 +14,7 @@ using Sgt.Modules.Slot.Domain;
 using Sgt.Modules.Slot.Infrastructure.Integration;
 using Sgt.Modules.Finance.Contracts;
 using Sgt.Modules.Slot.Application.Incidents;
+using Sgt.Modules.Slot.Application.Progressive;
 using Sgt.Modules.Slot.Application.Machines;
 using Sgt.Modules.Slot.Application.Meters;
 using Sgt.Modules.Slot.Application.Performance;
@@ -62,6 +63,16 @@ public static class SlotInfrastructureModule
         services.AddScoped<IQueryHandler<GetPerformanceQuery, Result<PerformanceReport>>, GetPerformanceHandler>();
         services.AddScoped<IQueryHandler<ListIncidentsQuery, IReadOnlyList<IncidentView>>, ListIncidentsHandler>();
         services.AddScoped<IQueryHandler<ListAlertsQuery, IReadOnlyList<AlertView>>, ListAlertsHandler>();
+
+        services.AddIntegrationEventType<ProgressiveJackpotHitV1>();
+        services.AddScoped<IProgressiveRepository, ProgressiveRepository>();
+        services.AddScoped<ICommandHandler<DefineProgressiveCommand, Guid>, DefineProgressiveHandler>();
+        services.AddScoped<ICommandHandler<SetProgressiveActiveCommand>, SetProgressiveActiveHandler>();
+        services.AddScoped<ICommandHandler<ContributeProgressiveCommand, ContributionResult>, ContributeProgressiveHandler>();
+        services.AddScoped<ICommandHandler<RequestProgressiveHitCommand, Guid>, RequestProgressiveHitHandler>();
+        services.AddScoped<ICommandHandler<DecideProgressiveHitCommand>, DecideProgressiveHitHandler>();
+        services.AddScoped<IQueryHandler<ListProgressivesQuery, IReadOnlyList<ProgressiveView>>, ListProgressivesHandler>();
+        services.AddScoped<IQueryHandler<ProgressiveMovementsQuery, IReadOnlyList<ProgressiveMovementView>>, ProgressiveMovementsHandler>();
 
         services.AddIntegrationEventType<HandpayApprovedV1>();
         services.AddIntegrationEventType<SlotDropCountedV1>();

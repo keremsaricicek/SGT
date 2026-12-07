@@ -25,6 +25,7 @@ public sealed partial class SlotDbContext(DbContextOptions<SlotDbContext> option
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.AddOutboxAndInbox();
         ConfigureOps(modelBuilder);
+        ConfigureProgressive(modelBuilder);
 
         modelBuilder.Entity<SlotMachineRow>(e =>
         {

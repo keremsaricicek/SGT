@@ -55,3 +55,13 @@ public sealed record TitoRedemptionRequestedV1(
 {
     public string Summary => $"TITO bilet bozdurma istendi: {Amount} {Currency}";
 }
+
+/// <summary>
+/// Progressive jackpot vuruşu dört göz onayıyla kesinleşti; bakiye seed'e döndü. AwardedAmount = ödül (bakiye − seed). Ödeme handpay akışındadır.
+/// </summary>
+public sealed record ProgressiveJackpotHitV1(
+    Guid EventId, Guid CorrelationId, DateTimeOffset OccurredAt, TenantId TenantId, AuditContext Audit, Guid JackpotId, Guid HitId, string Code, string AssetNumber,
+    string Currency, decimal AwardedAmount) : IAuditableEvent
+{
+    public string Summary => $"Progressive jackpot {Code} vuruldu: {AssetNumber} {AwardedAmount} {Currency}";
+}
