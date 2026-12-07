@@ -33,7 +33,7 @@ public sealed class RecordHandpayHandler(IHandpayRepository handpays, ISlotOutbo
         {
             var h = request.Value;
             return existing.AssetNumber == h.AssetNumber && existing.Kind == h.Kind && existing.Gross == h.Gross && existing.TaxPercent == h.TaxPercent
-                && existing.PlayerId == h.PlayerId && existing.OccurredAt == h.OccurredAt
+                && existing.PlayerId == h.PlayerId && existing.OccurredAt.ToUnixTimeMilliseconds() == h.OccurredAt.ToUnixTimeMilliseconds()
                 ? existing.Id
                 : SlotErrors.DuplicateRequestMismatch;
         }

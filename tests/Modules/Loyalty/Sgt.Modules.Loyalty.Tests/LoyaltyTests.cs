@@ -160,6 +160,40 @@ public sealed class LoyaltyTests
         Assert.Equal(2, account.Entries[^1].RuleVersion);
     }
 
+    [Fact]
+    public async Task Slot_session_earns_points_from_theoretical_win_with_the_existing_rule_and_is_idempotent_per_session()
+    {
+        var sessionId = Guid.NewGuid();
+        var e = new Sgt.Modules.Slot.Contracts.SlotSessionEndedV1(
+            Guid.NewGuid(), Guid.NewGuid(), Now, Tenant, Audit(), sessionId, Player, "SS-001", "TRY", 5_000m, 4_000m, 0m, 300, 450m, Now.AddHours(-1), Now);
+        var handler = new SlotSessionEndedHandler(_accounts, _rules, _rates, _inbox, _unitOfWork);
+
+        await handler.Handle(e, default);
+        await handler.Handle(e, default); // aynı olay: inbox
+        await handler.Handle(e with { EventId = Guid.NewGuid() }, default); // aynı oturum, yeni olay: kazanım kaydı
+
+        var account = _accounts.Items.Single();
+        Assert.Equal(4, account.Balance); // 450 TRY / 100 = 4 puan (aşağı)
+        Assert.Single(account.Entries);
+        Assert.Equal(SlotSessionEndedHandler.SourceIdFor(Tenant, sessionId), account.Entries[0].SourceId);
+    }
+
+    [Fact]
+    public async Task Slot_session_cannot_collide_with_or_correct_a_table_rating_earning()
+    {
+        var ratingId = Guid.NewGuid();
+        await Earn(Rated(1_000m, ratingId: ratingId)); // 10 puan
+        var e = new Sgt.Modules.Slot.Contracts.SlotSessionEndedV1(
+            Guid.NewGuid(), Guid.NewGuid(), Now, Tenant, Audit(), ratingId, Player, "SS-001", "TRY", 5_000m, 0m, 0m, 1, 200m, Now.AddHours(-1), Now);
+
+        await new SlotSessionEndedHandler(_accounts, _rules, _rates, _inbox, _unitOfWork).Handle(e, default);
+
+        var account = _accounts.Items.Single();
+        Assert.Equal(12, account.Balance); // 10 (rating) + 2 (slot): rating düzeltilmedi, ayrı kayıt
+        Assert.Equal(2, account.Entries.Count);
+        Assert.Contains(account.Entries, x => x.SourceId == ratingId && x.Points == 10);
+    }
+
     private Task Earn(PlayerRatedV1 e) =>
         new PlayerRatedHandler(_accounts, _rules, _rates, _inbox, _unitOfWork).Handle(e, default);
 

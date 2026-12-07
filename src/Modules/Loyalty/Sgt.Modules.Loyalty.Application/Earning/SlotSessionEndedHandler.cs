@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Sgt.BuildingBlocks;
 using Sgt.Modules.Configuration.Contracts;
 using Sgt.Modules.Loyalty.Application.Ports;
@@ -44,9 +46,19 @@ public sealed class SlotSessionEndedHandler(
             accounts.Add(account);
         }
 
-        var rule = await rules.Current(e.TenantId, ct);
-        account.EarnFromRating(e.SessionId, rule.PointsFor(theoreticalTry), e.Audit, e.OccurredAt, rule.EarningBasis, rule.Version);
+        // Masa rating kimlikleriyle aynı anahtar alanını paylaşmamak için ayrı, türetilmiş kaynak kimliği; yalnız ekleme: daha önce kazanılmışsa düzeltme yapılmaz.
+        var sourceId = SourceIdFor(e.TenantId, e.SessionId);
+        if (!account.Entries.Any(x => x.Kind == PointsEntryKind.Earned && x.SourceId == sourceId))
+        {
+            var rule = await rules.Current(e.TenantId, ct);
+            account.EarnFromRating(sourceId, rule.PointsFor(theoreticalTry), e.Audit, e.OccurredAt, rule.EarningBasis, rule.Version);
+        }
+
         inbox.MarkProcessed(e.EventId, HandlerName);
         await unitOfWork.Commit(ct);
     }
+
+    /// <summary>SHA-256("slot-session:{tenant}:{oturum}") → Guid; masa rating kimlikleriyle çakışmaz.</summary>
+    public static Guid SourceIdFor(TenantId tenantId, Guid sessionId) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"slot-session:{tenantId.Value:N}:{sessionId:N}")).AsSpan(0, 16));
 }

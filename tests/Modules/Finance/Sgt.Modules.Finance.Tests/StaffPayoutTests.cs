@@ -121,6 +121,33 @@ public sealed class StaffPayoutTests
         Assert.True(Math.Abs(rejected.Amount.Amount) < 1_000_000_000_000_000m);
     }
 
+    [Fact]
+    public async Task Approved_handpay_becomes_a_pending_net_payout_that_only_the_handpay_path_pays_in_cash()
+    {
+        var handpayId = Guid.NewGuid();
+        var e = new Sgt.Modules.Slot.Contracts.HandpayApprovedV1(
+            Guid.NewGuid(), Guid.NewGuid(), Now, Tenant, CashierShiftTests.Audit(), handpayId, "SS-001", "Jackpot", "TRY", 1_000m, 20m, 200m, 800m, null);
+        var consumer = new HandpayApprovedConsumer(Recorder(), _inbox, _uow);
+        await consumer.Handle(e, default);
+        await consumer.Handle(e, default);
+        await consumer.Handle(e with { EventId = Guid.NewGuid() }, default);
+
+        var payout = Assert.Single(_payouts.Items);
+        Assert.Equal((StaffPayoutKind.Handpay, StaffPayoutStatus.Pending, 800m), (payout.Kind, payout.Status, payout.Amount.Amount));
+        Assert.Equal(handpayId, payout.SourceId);
+
+        var apply = new ApplyStaffPayoutHandler(_payouts, new Shifts(_shift), _uow, new Clock());
+        var audit = CashierShiftTests.Audit();
+        Assert.Equal(FinanceErrors.StaffPayoutNotFound, (await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Cash", _shift.Id, audit), default)).Error); // personel yolu
+        Assert.Equal(FinanceErrors.StaffPayoutBadMethod, (await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Bank", null, audit, Handpay: true), default)).Error);
+        Assert.True((await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Cash", _shift.Id, audit, Handpay: true), default)).IsSuccess);
+        Assert.True((await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Cash", _shift.Id, audit, Handpay: true), default)).IsSuccess);
+
+        Assert.Equal(9_200m, _shift.Balance(Instrument.Cash, "TRY"));
+        Assert.Single(_shift.Transactions);
+        Assert.Equal(StaffPayoutStatus.Applied, _payouts.Items.Single().Status);
+    }
+
     private StaffPayoutRecorder Recorder() => new(_payouts, new Clock());
 
     private PayrollPaidConsumer PayrollConsumer() => new(Recorder(), _inbox, _uow);
