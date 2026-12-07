@@ -1292,6 +1292,195 @@ namespace Sgt.Modules.Slot.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.TitoTicketRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("AssetNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("asset_number");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("ExpiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expired_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("IssueCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issue_correlation_id");
+
+                    b.Property<string>("IssueReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("issue_reason_code");
+
+                    b.Property<string>("IssueTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("issue_terminal");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<Guid>("IssuedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issued_by");
+
+                    b.Property<string>("MachineAsset")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("machine_asset");
+
+                    b.Property<DateTimeOffset?>("MachineRedeemedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("machine_redeemed_at");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<Guid?>("RedeemBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("redeem_by");
+
+                    b.Property<Guid?>("RedeemCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("redeem_correlation_id");
+
+                    b.Property<string>("RedeemReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("redeem_reason_code");
+
+                    b.Property<DateTimeOffset?>("RedeemRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("redeem_requested_at");
+
+                    b.Property<string>("RedeemTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("redeem_terminal");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("ValidationNumber")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("validation_number");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid?>("VoidCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("void_correlation_id");
+
+                    b.Property<DateTimeOffset?>("VoidDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("void_decided_at");
+
+                    b.Property<Guid?>("VoidDecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("void_decided_by");
+
+                    b.Property<Guid?>("VoidDecidedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("void_decided_correlation_id");
+
+                    b.Property<string>("VoidDecidedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("void_decided_reason_code");
+
+                    b.Property<string>("VoidDecidedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("void_decided_terminal");
+
+                    b.Property<string>("VoidDecision")
+                        .HasColumnType("text")
+                        .HasColumnName("void_decision");
+
+                    b.Property<string>("VoidNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("void_note");
+
+                    b.Property<string>("VoidReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("void_reason_code");
+
+                    b.Property<Guid?>("VoidRequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("void_requested_by");
+
+                    b.Property<string>("VoidTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("void_terminal");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_tito_tickets");
+
+                    b.HasIndex("TenantId", "ValidationNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tito_tickets_tenant_id_validation_number");
+
+                    b.HasIndex("TenantId", "Status", "ExpiresAt")
+                        .HasDatabaseName("ix_tito_tickets_tenant_id_status_expires_at");
+
+                    b.HasIndex("TenantId", "Status", "IssuedAt")
+                        .HasDatabaseName("ix_tito_tickets_tenant_id_status_issued_at");
+
+                    b.ToTable("tito_tickets", "slot", t =>
+                        {
+                            t.HasCheckConstraint("ck_tito_tickets_amount", "amount > 0 AND expires_at > issued_at");
+
+                            t.HasCheckConstraint("ck_tito_tickets_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_tito_tickets_state_fields", "(status = 'Redeemed') = (paid_at IS NOT NULL) AND (status = 'RedeemedAtMachine') = (machine_asset IS NOT NULL) AND (status = 'Expired') = (expired_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_tito_tickets_status", "status IN ('Issued','VoidPending','Voided','RedeemPending','Redeemed','RedeemedAtMachine','Expired')");
+
+                            t.HasCheckConstraint("ck_tito_tickets_validation", "validation_number ~ '^[0-9]{8,24}$'");
+
+                            t.HasCheckConstraint("ck_tito_tickets_void_four_eyes", "void_decided_by IS NULL OR void_decided_by <> void_requested_by");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Slot.Infrastructure.Persistence.VendorMapRow", b =>
                 {
                     b.Property<Guid>("TenantId")

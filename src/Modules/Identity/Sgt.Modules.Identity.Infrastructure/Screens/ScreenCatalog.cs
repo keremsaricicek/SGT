@@ -51,7 +51,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("slot.manual_entry", Product.SPlus, ["enter", "import"]),
         new("slot.machines_setup", Product.SPlus, ["define"]),
         new("slot.sessions", Product.SPlus, ["card_in", "card_out"]),
-        new("slot.tito", Product.SPlus, ["issue", "void", "expire"]),
+        new("slot.tito", Product.SPlus, ["issue", "void", "void_approve", "expire"]),
         new("slot.integration", Product.SPlus, ["map", "ingest"]),
 
         // S Slot (Spec 051; lisans anahtarı S Slot, S Plus gerekmez). Alan "slot" olduğundan slot müdürü şablonu bunları kapsar.

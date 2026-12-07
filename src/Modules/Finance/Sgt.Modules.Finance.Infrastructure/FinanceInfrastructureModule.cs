@@ -141,6 +141,8 @@ public static class FinanceInfrastructureModule
         services.AddScoped<IIntegrationEventHandler<StaffAdvanceApprovedV1>, StaffAdvanceApprovedConsumer>();
         services.AddScoped<IIntegrationEventHandler<Sgt.Modules.Slot.Contracts.HandpayApprovedV1>, HandpayApprovedConsumer>();
         services.AddIntegrationEventType<Sgt.Modules.Slot.Contracts.HandpayApprovedV1>();
+        services.AddScoped<IIntegrationEventHandler<Sgt.Modules.Slot.Contracts.TitoRedemptionRequestedV1>, TitoRedemptionRequestedConsumer>();
+        services.AddIntegrationEventType<Sgt.Modules.Slot.Contracts.TitoRedemptionRequestedV1>();
         services.AddIntegrationEventType<PayrollPaidV1>();
         services.AddIntegrationEventType<StaffAdvanceApprovedV1>();
         services.AddIntegrationEventType<StaffPayoutChangedV1>();

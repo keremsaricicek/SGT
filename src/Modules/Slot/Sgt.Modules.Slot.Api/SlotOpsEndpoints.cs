@@ -7,6 +7,7 @@ using Sgt.Modules.Slot.Application.Counts;
 using Sgt.Modules.Slot.Application.Handpays;
 using Sgt.Modules.Slot.Application.Integration;
 using Sgt.Modules.Slot.Application.Sessions;
+using Sgt.Modules.Slot.Application.Tito;
 using Sgt.Modules.Slot.Domain;
 
 namespace Sgt.Modules.Slot.Api;
@@ -29,6 +30,16 @@ public sealed record DefineVendorMappingRequest(string Source, string VendorMach
 
 /// <summary>Kaynak dosyasının içeriği (ör. NEXIO dışa aktarma JSON'u).</summary>
 public sealed record IngestFeedRequest(string Source, string Content, string ReasonCode);
+
+/// <summary>TicketId istemci idempotency anahtarıdır; ValidityDays boşsa 30. Doğrulama numarası 8-24 rakam.</summary>
+public sealed record IssueTitoRequest(Guid TicketId, string ValidationNumber, string AssetNumber, decimal Amount, string Currency, DateTimeOffset IssuedAt, string ReasonCode, int? ValidityDays = null);
+
+public sealed record RedeemTitoRequest(string ValidationNumber, string ReasonCode);
+
+public sealed record RedeemTitoAtMachineRequest(string ValidationNumber, string AssetNumber, string ReasonCode);
+
+/// <summary>İptal açıklaması kişisel/sağlık verisi içermez.</summary>
+public sealed record RequestTitoVoidRequest(string Note, string ReasonCode);
 
 public static class SlotOpsEndpoints
 {
@@ -55,6 +66,58 @@ public static class SlotOpsEndpoints
                 (await handler.Handle(new DecideHandpayCommand(request.TenantId, handpayId, body.Approve, audit), ct)).ToHttp()))
             .RequirePermission("slot.jackpot:approve")
             .ProducesNoContentCommand();
+
+        api.MapPost("/tito", async (IssueTitoRequest body, IRequestContext request, ICommandHandler<IssueTitoCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new IssueTitoCommand(
+                    request.TenantId, body.TicketId, body.ValidationNumber, body.AssetNumber, body.Amount, body.Currency, body.IssuedAt, body.ValidityDays ?? Sgt.Modules.Slot.Domain.TitoTicket.DefaultValidityDays, audit), ct))
+                .ToHttp(id => Results.Created($"/api/v1/slot/tito/{id}", new CreatedId(id)))))
+            .RequirePermission("slot.tito:issue")
+            .ProducesCreatedCommand();
+
+        api.MapGet("/tito", async (TitoStatus? status, int? take, IRequestContext request, IQueryHandler<ListTitoQuery, IReadOnlyList<TitoView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new ListTitoQuery(request.TenantId, status, take ?? 100), ct)))
+            .RequirePermission("slot.tito:view")
+            .Produces<IReadOnlyList<TitoView>>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        api.MapPost("/tito/redeem", async (RedeemTitoRequest body, IRequestContext request, ICommandHandler<RedeemTitoCommand, TitoRedemption> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RedeemTitoCommand(request.TenantId, body.ValidationNumber, audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("cage.tito:redeem")
+            .Produces<TitoRedemption>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapPost("/tito/machine-redeem", async (RedeemTitoAtMachineRequest body, IRequestContext request, ICommandHandler<RedeemTitoAtMachineCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RedeemTitoAtMachineCommand(request.TenantId, body.ValidationNumber, body.AssetNumber, audit), ct)).ToHttp()))
+            .RequirePermission("slot.tito:issue")
+            .ProducesNoContentCommand();
+
+        api.MapPost("/tito/{ticketId:guid}/void-requests", async (Guid ticketId, RequestTitoVoidRequest body, IRequestContext request, ICommandHandler<RequestTitoVoidCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new RequestTitoVoidCommand(request.TenantId, ticketId, body.Note, audit), ct)).ToHttp()))
+            .RequirePermission("slot.tito:void")
+            .ProducesNoContentCommand();
+
+        api.MapPost("/tito/{ticketId:guid}/void-decision", async (Guid ticketId, DecideHandpayRequest body, IRequestContext request, ICommandHandler<DecideTitoVoidCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new DecideTitoVoidCommand(request.TenantId, ticketId, body.Approve, audit), ct)).ToHttp()))
+            .RequirePermission("slot.tito:void_approve")
+            .ProducesNoContentCommand();
+
+        api.MapPost("/tito/expire", async (SlotReasonRequest body, IRequestContext request, ICommandHandler<ExpireTitoCommand, ExpireTitoReport> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new ExpireTitoCommand(request.TenantId, audit), ct)).ToHttp(Results.Ok)))
+            .RequirePermission("slot.tito:expire")
+            .Produces<ExpireTitoReport>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
+
+        api.MapGet("/tito/reconciliation", async (DateTimeOffset from, DateTimeOffset to, IRequestContext request, IQueryHandler<TitoReconciliationQuery, Result<IReadOnlyList<TitoReconciliationLine>>> handler, CancellationToken ct) =>
+            (await handler.Handle(new TitoReconciliationQuery(request.TenantId, from, to), ct)).ToHttp(Results.Ok))
+            .RequirePermission("slot.tito:view")
+            .Produces<IReadOnlyList<TitoReconciliationLine>>(StatusCodes.Status200OK)
+            .ProducesCommandProblems();
 
         api.MapPost("/drop-counts", async (RecordDropCountRequest body, IRequestContext request, ICommandHandler<RecordDropCountCommand, Guid> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>

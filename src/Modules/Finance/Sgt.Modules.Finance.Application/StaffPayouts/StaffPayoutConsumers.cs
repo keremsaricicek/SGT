@@ -119,6 +119,29 @@ public sealed class HandpayApprovedConsumer(StaffPayoutRecorder recorder, IFinan
     }
 }
 
+/// <summary>
+/// Kasada bozdurulmak istenen TITO bileti (TitoRedemptionRequestedV1): bilet bedeli için bekleyen kasa ödemesi yazar (Kind Tito). Kasiyer
+/// <see cref="ApplyStaffPayoutHandler"/> ile açık vardiyasından nakit öder. Inbox idempotent; kimlik (tenant, tür, bilet, para birimi) deterministiktir.
+/// </summary>
+public sealed class TitoRedemptionRequestedConsumer(StaffPayoutRecorder recorder, IFinanceInbox inbox, IFinanceUnitOfWork unitOfWork) : IIntegrationEventHandler<TitoRedemptionRequestedV1>
+{
+    private const string HandlerName = nameof(TitoRedemptionRequestedConsumer);
+
+    public async Task Handle(TitoRedemptionRequestedV1 integrationEvent, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+        var e = integrationEvent;
+        if (await inbox.AlreadyProcessed(e.EventId, HandlerName, ct))
+        {
+            return;
+        }
+
+        await recorder.Record(e.TenantId, StaffPayoutKind.Tito, e.TicketId, e.Currency, e.Amount, e.Audit, e.OccurredAt, ct);
+        inbox.MarkProcessed(e.EventId, HandlerName);
+        await unitOfWork.Commit(ct);
+    }
+}
+
 /// <summary>Bekleyen personel ödemesini uygular. Method Cash: komutu veren kasiyerin açık vardiyası + çekmece yeterli olmalı. Method Bank: vardiya verilmez.</summary>
 /// <param name="Scope">Yalnız o kapsamın türleri uygulanır (personel / el ödemesi / TITO; ekranların yetkisi karışmaz); el ödemesi ve TITO yalnız Cash.</param>
 public sealed record ApplyStaffPayoutCommand(TenantId TenantId, Guid PayoutId, string Method, Guid? ShiftId, AuditContext Audit, StaffPayoutScope Scope = StaffPayoutScope.Staff);

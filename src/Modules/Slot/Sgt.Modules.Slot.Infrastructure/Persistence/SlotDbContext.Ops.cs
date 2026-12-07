@@ -9,6 +9,8 @@ public sealed partial class SlotDbContext
 
     internal DbSet<HandpayRow> Handpays => Set<HandpayRow>();
 
+    internal DbSet<TitoTicketRow> TitoTickets => Set<TitoTicketRow>();
+
     internal DbSet<DropCountRow> DropCounts => Set<DropCountRow>();
 
     internal DbSet<DropReversalRow> DropReversals => Set<DropReversalRow>();
@@ -47,6 +49,39 @@ public sealed partial class SlotDbContext
             e.Property(r => r.RequestedReasonCode).HasMaxLength(50);
             e.Property(r => r.DecidedTerminal).HasMaxLength(100);
             e.Property(r => r.DecidedReasonCode).HasMaxLength(50);
+            e.Property(r => r.Version).IsRowVersion();
+        });
+
+        modelBuilder.Entity<TitoTicketRow>(e =>
+        {
+            e.ToTable("tito_tickets", t =>
+            {
+                t.HasCheckConstraint("ck_tito_tickets_status", "status IN ('Issued','VoidPending','Voided','RedeemPending','Redeemed','RedeemedAtMachine','Expired')");
+                t.HasCheckConstraint("ck_tito_tickets_currency", $"currency IN {Currencies}");
+                t.HasCheckConstraint("ck_tito_tickets_amount", "amount > 0 AND expires_at > issued_at");
+                t.HasCheckConstraint("ck_tito_tickets_validation", "validation_number ~ '^[0-9]{8,24}$'");
+                t.HasCheckConstraint("ck_tito_tickets_void_four_eyes", "void_decided_by IS NULL OR void_decided_by <> void_requested_by");
+                t.HasCheckConstraint("ck_tito_tickets_state_fields", "(status = 'Redeemed') = (paid_at IS NOT NULL) AND (status = 'RedeemedAtMachine') = (machine_asset IS NOT NULL) AND (status = 'Expired') = (expired_at IS NOT NULL)");
+            });
+            e.HasKey(r => new { r.TenantId, r.Id });
+            e.HasIndex(r => new { r.TenantId, r.ValidationNumber }).IsUnique();
+            e.HasIndex(r => new { r.TenantId, r.Status, r.IssuedAt });
+            e.HasIndex(r => new { r.TenantId, r.Status, r.ExpiresAt });
+            e.Property(r => r.ValidationNumber).HasMaxLength(24);
+            e.Property(r => r.AssetNumber).HasMaxLength(30);
+            e.Property(r => r.Currency).HasColumnType("character(3)");
+            e.Property(r => r.Amount).HasPrecision(18, 2);
+            e.Property(r => r.Status).HasMaxLength(20);
+            e.Property(r => r.IssueTerminal).HasMaxLength(100);
+            e.Property(r => r.IssueReasonCode).HasMaxLength(50);
+            e.Property(r => r.RedeemTerminal).HasMaxLength(100);
+            e.Property(r => r.RedeemReasonCode).HasMaxLength(50);
+            e.Property(r => r.MachineAsset).HasMaxLength(30);
+            e.Property(r => r.VoidNote).HasMaxLength(500);
+            e.Property(r => r.VoidTerminal).HasMaxLength(100);
+            e.Property(r => r.VoidReasonCode).HasMaxLength(50);
+            e.Property(r => r.VoidDecidedTerminal).HasMaxLength(100);
+            e.Property(r => r.VoidDecidedReasonCode).HasMaxLength(50);
             e.Property(r => r.Version).IsRowVersion();
         });
 
@@ -353,4 +388,75 @@ internal sealed class SourceIngestRow
     public string Reference { get; set; } = string.Empty;
 
     public DateTimeOffset IngestedAt { get; set; }
+}
+
+internal sealed class TitoTicketRow
+{
+    public Guid TenantId { get; set; }
+
+    public Guid Id { get; set; }
+
+    public string ValidationNumber { get; set; } = string.Empty;
+
+    public string AssetNumber { get; set; } = string.Empty;
+
+    public string Currency { get; set; } = string.Empty;
+
+    public decimal Amount { get; set; }
+
+    public DateTimeOffset IssuedAt { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public Guid IssuedBy { get; set; }
+
+    public string IssueTerminal { get; set; } = string.Empty;
+
+    public string IssueReasonCode { get; set; } = string.Empty;
+
+    public Guid IssueCorrelationId { get; set; }
+
+    public string Status { get; set; } = string.Empty;
+
+    public Guid? RedeemBy { get; set; }
+
+    public string? RedeemTerminal { get; set; }
+
+    public string? RedeemReasonCode { get; set; }
+
+    public Guid? RedeemCorrelationId { get; set; }
+
+    public DateTimeOffset? RedeemRequestedAt { get; set; }
+
+    public DateTimeOffset? PaidAt { get; set; }
+
+    public string? MachineAsset { get; set; }
+
+    public DateTimeOffset? MachineRedeemedAt { get; set; }
+
+    public string? VoidNote { get; set; }
+
+    public Guid? VoidRequestedBy { get; set; }
+
+    public string? VoidTerminal { get; set; }
+
+    public string? VoidReasonCode { get; set; }
+
+    public Guid? VoidCorrelationId { get; set; }
+
+    public string? VoidDecision { get; set; }
+
+    public Guid? VoidDecidedBy { get; set; }
+
+    public DateTimeOffset? VoidDecidedAt { get; set; }
+
+    public string? VoidDecidedTerminal { get; set; }
+
+    public string? VoidDecidedReasonCode { get; set; }
+
+    public Guid? VoidDecidedCorrelationId { get; set; }
+
+    public DateTimeOffset? ExpiredAt { get; set; }
+
+    public uint Version { get; set; }
 }

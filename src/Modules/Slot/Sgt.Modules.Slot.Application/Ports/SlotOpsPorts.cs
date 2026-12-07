@@ -76,3 +76,27 @@ public interface ISourceIngestLog
 
     void Add(TenantId tenantId, string source, string reference, DateTimeOffset at);
 }
+
+/// <summary>Para birimi + durum (+ süresi geçti mi) kırılımında bilet sayısı ve toplamı; SQL'de gruplanır.</summary>
+public sealed record TitoSummaryRow(string Currency, TitoStatus Status, bool Overdue, long Count, decimal Amount);
+
+public interface ITitoRepository
+{
+    Task<TitoTicket?> Get(TenantId tenantId, Guid id, CancellationToken ct);
+
+    Task<TitoTicket?> GetByValidation(TenantId tenantId, string validationNumber, CancellationToken ct);
+
+    /// <summary>Durum süzgeci SQL'de, sayfa sınırı sorguda (yeniden eskiye).</summary>
+    Task<IReadOnlyList<TitoTicket>> List(TenantId tenantId, TitoStatus? status, int take, CancellationToken ct);
+
+    /// <summary>Süresi geçmiş Issued biletler (en eskiden), en çok <paramref name="take"/>.</summary>
+    Task<IReadOnlyList<TitoTicket>> ListDueForExpiry(TenantId tenantId, DateTimeOffset now, int take, CancellationToken ct);
+
+    /// <summary>Basım zamanı [from, to) aralığındaki biletlerin özeti (tutarlı okuma).</summary>
+    Task<IReadOnlyList<TitoSummaryRow>> Summarize(TenantId tenantId, DateTimeOffset from, DateTimeOffset to, DateTimeOffset now, CancellationToken ct);
+
+    void Add(TitoTicket ticket);
+
+    /// <summary>Okunmuş (izlenen) kaydın durum alanlarını yazar.</summary>
+    void Update(TitoTicket ticket);
+}

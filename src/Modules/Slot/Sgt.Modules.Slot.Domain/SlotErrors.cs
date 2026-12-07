@@ -66,4 +66,11 @@ public static class SlotErrors
     public static readonly Error InvalidFeed = new("Slot.InvalidFeed", "Kaynak verisi çözümlenemedi veya sınırı (5000 kayıt, 4 MiB) aştı.");
     public static readonly Error UnknownSource = new("Slot.UnknownSource", "Bilinmeyen veri kaynağı.");
     public static readonly Error InvalidVendorMapping = new("Slot.InvalidVendorMapping", "Kaynak makine kodu (1-60 karakter) ve geçerli varlık numarası gerekir.");
+    public static readonly Error InvalidTitoTicket = new("Slot.InvalidTitoTicket", "TITO bileti: doğrulama numarası (8-24 rakam), varlık numarası, tutar (> 0, en çok 2 ondalık), para birimi ve geçerlilik (1-365 gün) gerekir.");
+    public static readonly Error TitoNotFound = new("Slot.TitoNotFound", "TITO bileti bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error TitoExpired = new("Slot.TitoExpired", "Biletin süresi dolmuş.", ErrorKind.Conflict);
+    public static readonly Error TitoNotRedeemable = new("Slot.TitoNotRedeemable", "Bilet bozdurulabilir durumda değil (iptal, ödenmiş veya süresi dolmuş olabilir).", ErrorKind.Conflict);
+    public static readonly Error TitoNotVoidable = new("Slot.TitoNotVoidable", "Bilet iptal edilemez (durumu uygun değil, iptal daha önce istendi veya süresi doldu).", ErrorKind.Conflict);
+    public static readonly Error TitoVoidNoteRequired = new("Slot.TitoVoidNoteRequired", "İptal için açıklama (en çok 500 karakter) zorunludur.");
+    public static readonly Error TitoValidationTaken = new("Slot.TitoValidationTaken", "Bu doğrulama numarası başka bir biletle kayıtlı.", ErrorKind.Conflict);
 }

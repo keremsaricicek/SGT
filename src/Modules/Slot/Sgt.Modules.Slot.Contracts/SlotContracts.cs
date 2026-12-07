@@ -45,3 +45,13 @@ public sealed record SlotSessionEndedV1(
 {
     public string Summary => $"Slot oturumu bitti: {AssetNumber} oynanan {CoinIn} {Currency}, kazanç {CoinOut + Jackpot}";
 }
+
+/// <summary>
+/// TITO bileti kasada bozdurulmak üzere istendi (Issued → RedeemPending); Finance bilet bedeli için bekleyen nakit ödemesi açar (Kind Tito).
+/// TicketId idempotency/kaynak anahtarıdır. Kişisel veri yoktur.
+/// </summary>
+public sealed record TitoRedemptionRequestedV1(
+    Guid EventId, Guid CorrelationId, DateTimeOffset OccurredAt, TenantId TenantId, AuditContext Audit, Guid TicketId, string Currency, decimal Amount) : IAuditableEvent
+{
+    public string Summary => $"TITO bilet bozdurma istendi: {Amount} {Currency}";
+}
