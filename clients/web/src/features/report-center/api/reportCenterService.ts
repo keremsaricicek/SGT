@@ -1,6 +1,6 @@
 import type { Schemas, SgtApi } from "@/shared/api/client";
 
-export const REPORT_CODES = ["cage", "drop-hold", "table-performance", "slot-performance", "player-value", "host", "fnb", "accounting", "hr", "reconciliation"] as const;
+export const REPORT_CODES = ["cage", "drop-hold", "table-performance", "slot-performance", "player-value", "host", "fnb", "accounting", "hr", "reconciliation", "hotel-arrivals", "hotel-departures", "hotel-occupancy", "hotel-revenue", "hotel-day-end"] as const;
 export type ReportCode = (typeof REPORT_CODES)[number];
 export const EXPORT_FORMATS = ["Csv", "Xlsx", "Pdf"] as const;
 
@@ -49,6 +49,16 @@ export function createReportCenterService(api: SgtApi): ReportCenterService {
           return api.data<ReportPage>(client.GET("/api/v1/reports/hr", { params: { query } }));
         case "reconciliation":
           return api.data<ReportPage>(client.GET("/api/v1/reports/reconciliation", { params: { query } }));
+        case "hotel-arrivals":
+          return api.data<ReportPage>(client.GET("/api/v1/reports/hotel-arrivals", { params: { query } }));
+        case "hotel-departures":
+          return api.data<ReportPage>(client.GET("/api/v1/reports/hotel-departures", { params: { query } }));
+        case "hotel-occupancy":
+          return api.data<ReportPage>(client.GET("/api/v1/reports/hotel-occupancy", { params: { query } }));
+        case "hotel-revenue":
+          return api.data<ReportPage>(client.GET("/api/v1/reports/hotel-revenue", { params: { query } }));
+        case "hotel-day-end":
+          return api.data<ReportPage>(client.GET("/api/v1/reports/hotel-day-end", { params: { query } }));
       }
     },
     requestExport: (body) => api.done(client.POST("/api/v1/reports/exports", { body })),

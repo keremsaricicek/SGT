@@ -13,3 +13,7 @@ export const SCREEN_RATE_PLANS = "hotel.rate_plans";
 export const SCREEN_NIGHT_AUDIT = "hotel.night_audit";
 export const SCREEN_INVOICES = "hotel.invoices";
 export const SCREEN_CITY_LEDGER = "hotel.city_ledger";
+export const SCREEN_KEYS = "hotel.keys";
+export const SCREEN_GROUPS = "hotel.groups";
+export const SCREEN_PACKAGES = "hotel.packages";
+export const SCREEN_REPORT_HOTEL = "report.hotel";

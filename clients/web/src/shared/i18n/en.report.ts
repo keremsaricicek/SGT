@@ -28,4 +28,10 @@ export const enReport = {
   "report.export.state.Completed": "Completed",
   "report.export.state.Failed": "Failed",
   "report.export.download": "Download",
+  "report.code.hotel-arrivals": "Hotel arrivals",
+  "report.code.hotel-departures": "Hotel departures",
+  "report.code.hotel-occupancy": "Hotel occupancy",
+  "report.code.hotel-revenue": "Hotel revenue",
+  "report.code.hotel-day-end": "Hotel day end",
+  "screen.report.hotel": "Hotel reports",
 };

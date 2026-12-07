@@ -28,4 +28,10 @@ export const trReport = {
   "report.export.state.Completed": "Tamamlandı",
   "report.export.state.Failed": "Başarısız",
   "report.export.download": "İndir",
+  "report.code.hotel-arrivals": "Otel varışları",
+  "report.code.hotel-departures": "Otel ayrılışları",
+  "report.code.hotel-occupancy": "Otel doluluk",
+  "report.code.hotel-revenue": "Otel gelir",
+  "report.code.hotel-day-end": "Otel gün sonu",
+  "screen.report.hotel": "Otel raporları",
 };

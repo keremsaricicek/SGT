@@ -14,6 +14,8 @@ import { SelectField, TextField } from "@/shared/ui/form";
 import { Page, Section } from "@/shared/ui/layout";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { OperationDialog, OperationForm } from "@/shared/ui/OperationForm";
+import { Tabs } from "@/shared/ui/Tabs";
+import { PlanningPanel } from "./PlanningPanel";
 import { ProblemAlert } from "@/shared/ui/ProblemAlert";
 import { StatusBadge } from "@/shared/ui/status";
 import { createHotelService } from "../api/hotelService";
@@ -116,7 +118,7 @@ function NewReservationForm({ onCancel, onDone }: { onCancel: () => void; onDone
   );
 }
 
-function ReservationsContent() {
+function ReservationList() {
   const { t, locale } = useI18n();
   const types = useRoomTypes();
   const [status, setStatus] = useState("");
@@ -129,18 +131,13 @@ function ReservationsContent() {
   const typeCode = (id: string) => types.data?.find((x) => x.id === id)?.code ?? "—";
 
   return (
-    <Page
-      title={t("screen.hotel.reservations")}
-      meta={list.items ? t("common.records", { count: list.items.length }) : null}
-      actions={
-        <>
-          <Can screen={SCREEN_RESERVATIONS} action="create">
-            <Button size="small" icon="add" onClick={() => setOpen(true)} disabled={!types.data?.length}>{t("hotel.reservation.new")}</Button>
-          </Can>
-          <Button size="small" icon="refresh" onClick={() => setToken((n) => n + 1)}>{t("common.refresh")}</Button>
-        </>
-      }
-    >
+    <>
+      <div className="toolbar-actions">
+        <Can screen={SCREEN_RESERVATIONS} action="create">
+          <Button size="small" icon="add" onClick={() => setOpen(true)} disabled={!types.data?.length}>{t("hotel.reservation.new")}</Button>
+        </Can>
+        <Button size="small" icon="refresh" onClick={() => setToken((n) => n + 1)}>{t("common.refresh")}</Button>
+      </div>
       <ProblemAlert error={list.error ?? types.error} />
       <Section flush>
         <div className="grid-filter">
@@ -183,6 +180,21 @@ function ReservationsContent() {
       <OperationDialog open={open} title={t("hotel.reservation.new")} onClose={() => setOpen(false)}>
         <NewReservationForm onCancel={() => setOpen(false)} onDone={() => { setOpen(false); setToken((n) => n + 1); }} />
       </OperationDialog>
+    </>
+  );
+}
+
+function ReservationsContent() {
+  const { t } = useI18n();
+  return (
+    <Page title={t("screen.hotel.reservations")}>
+      <Tabs
+        label={t("screen.hotel.reservations")}
+        tabs={[
+          { id: "list", label: t("hotel.plan.list"), content: <ReservationList /> },
+          { id: "plan", label: t("hotel.plan.title"), content: <PlanningPanel /> },
+        ]}
+      />
     </Page>
   );
 }

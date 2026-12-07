@@ -12,6 +12,11 @@ export const REPORT_SCREEN: Record<ReportCode, string> = {
   accounting: "report.accounting",
   hr: "report.hr",
   reconciliation: "report.reconciliation",
+  "hotel-arrivals": "report.hotel",
+  "hotel-departures": "report.hotel",
+  "hotel-occupancy": "report.hotel",
+  "hotel-revenue": "report.hotel",
+  "hotel-day-end": "report.hotel",
 };
 
 export const SCREEN_REPORT_EXPORT = "report.export";

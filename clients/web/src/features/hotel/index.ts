@@ -10,3 +10,5 @@ export { RatePlansPage } from "./components/RatePlansPage";
 export { NightAuditPage } from "./components/NightAuditPage";
 export { InvoicesPage } from "./components/InvoicesPage";
 export { CityLedgerPage } from "./components/CityLedgerPage";
+export { GroupBlocksPage } from "./components/GroupBlocksPage";
+export { PackagesPage } from "./components/PackagesPage";
