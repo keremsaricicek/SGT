@@ -31,6 +31,10 @@ internal sealed class EmbeddedFontResolver : IFontResolver
 /// </summary>
 public sealed class PdfSharpRenderer : IPdfRenderer
 {
+    public const int MaxTables = 20;
+    public const int MaxRows = 5000;
+    public const int MaxChars = 500_000;
+
     private static readonly object Gate = new();
 
     static PdfSharpRenderer()
@@ -45,6 +49,14 @@ public sealed class PdfSharpRenderer : IPdfRenderer
     public byte[] Render(PrintDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
+        var rows = document.Tables.Sum(t => t.Rows.Count);
+        var chars = document.Title.Length + document.Header.Sum(f => f.Label.Length + f.Value.Length) + document.Footer.Sum(f => f.Length)
+            + document.Tables.Sum(t => t.Rows.Sum(r => r.Sum(c => c?.Length ?? 0)));
+        if (document.Tables.Count > MaxTables || rows > MaxRows || chars > MaxChars)
+        {
+            throw new InvalidOperationException("Belge boyut sınırını aştı (en çok 20 tablo, 5000 satır, 500000 karakter).");
+        }
+
         using var pdf = new PdfDocument();
         pdf.Info.Title = document.Title;
         pdf.Info.Creator = "SGT";

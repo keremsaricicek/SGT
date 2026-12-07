@@ -26,6 +26,17 @@ public sealed class OpenApiContractTests(ApiFactory api) : IClassFixture<ApiFact
             "API sözleşmesi değişti: SGT_UPDATE_OPENAPI=1 ile docs/api/openapi-v1.json güncelleyin (kırıcıysa yeni sürüm).");
     }
 
+    [Fact]
+    public async Task Slot_and_assistant_sessions_are_separate_schemas()
+    {
+        var schemas = JsonNode.Parse(await api.CreateClient().GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative)))!["components"]!["schemas"]!.AsObject();
+
+        Assert.True(schemas.ContainsKey("SlotSessionView"));
+        Assert.True(schemas.ContainsKey("SessionView"));
+        Assert.NotNull(schemas["SlotSessionView"]!["properties"]!["playerId"]);
+        Assert.Null(schemas["SessionView"]!["properties"]!["playerId"]);
+    }
+
     private static string Normalize(string json)
     {
         var node = JsonNode.Parse(json)!;

@@ -9,6 +9,30 @@ public enum StaffPayoutKind
 
     /// <summary>Slot el ödemesi (handpay/jackpot): oyuncuya net tutar; kaynak Slot'ta dört gözle onaylanmıştır. Yalnız nakit (Cash) ödenir.</summary>
     Handpay,
+
+    /// <summary>Slot TITO bileti ödemesi (kasada bilet bozdurma): bilet bedeli oyuncuya nakit; kaynak Slot'ta Issued ve süresi dolmamış bilettir. Yalnız nakit (Cash) ödenir.</summary>
+    Tito,
+}
+
+/// <summary>Personel ödemeleri (Payroll/Advance), el ödemeleri ve TITO bilet ödemeleri farklı ekran/yetki altındadır; uç yalnız kendi kapsamını görür/uygular.</summary>
+public enum StaffPayoutScope
+{
+    Staff,
+    Handpay,
+    Tito,
+}
+
+public static class StaffPayoutKinds
+{
+    public static StaffPayoutScope ScopeOf(StaffPayoutKind kind) => kind switch
+    {
+        StaffPayoutKind.Handpay => StaffPayoutScope.Handpay,
+        StaffPayoutKind.Tito => StaffPayoutScope.Tito,
+        _ => StaffPayoutScope.Staff,
+    };
+
+    /// <summary>Oyuncuya ödenen türler yalnız nakit ödenir.</summary>
+    public static bool CashOnly(StaffPayoutKind kind) => kind is StaffPayoutKind.Handpay or StaffPayoutKind.Tito;
 }
 
 public enum StaffPayoutMethod

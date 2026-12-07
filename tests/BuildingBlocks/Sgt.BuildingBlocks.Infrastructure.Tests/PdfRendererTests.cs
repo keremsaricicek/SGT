@@ -56,6 +56,23 @@ public sealed class PdfRendererTests
     }
 
     [Fact]
+    public void Overlong_free_text_is_rejected()
+    {
+        Assert.True(ReceiptTemplate.Build(Data(new string('x', 101)), "tr").IsFailure);
+        Assert.True(ReceiptTemplate.Build(Data() with { IssuedBy = new string('x', 101) }, "tr").IsFailure);
+        Assert.True(ReceiptTemplate.Build(Data(new string('x', 100)), "tr").IsSuccess);
+    }
+
+    [Fact]
+    public void Renderer_refuses_oversized_documents()
+    {
+        var rows = Enumerable.Range(0, PdfSharpRenderer.MaxRows + 1).Select(i => (IReadOnlyList<string>)["a", "b"]).ToList();
+        var doc = new PrintDocument("T", "tr", PrintPaper.A4, [], [new PrintTable("T", ["x", "y"], rows, [])], []);
+
+        Assert.Throws<InvalidOperationException>(() => new PdfSharpRenderer().Render(doc));
+    }
+
+    [Fact]
     public void Dump_for_visual_check()
     {
         var path = Environment.GetEnvironmentVariable("SGT_PDF_DUMP");

@@ -139,9 +139,9 @@ public sealed class StaffPayoutTests
         var apply = new ApplyStaffPayoutHandler(_payouts, new Shifts(_shift), _uow, new Clock());
         var audit = CashierShiftTests.Audit();
         Assert.Equal(FinanceErrors.StaffPayoutNotFound, (await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Cash", _shift.Id, audit), default)).Error); // personel yolu
-        Assert.Equal(FinanceErrors.StaffPayoutBadMethod, (await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Bank", null, audit, Handpay: true), default)).Error);
-        Assert.True((await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Cash", _shift.Id, audit, Handpay: true), default)).IsSuccess);
-        Assert.True((await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Cash", _shift.Id, audit, Handpay: true), default)).IsSuccess);
+        Assert.Equal(FinanceErrors.StaffPayoutBadMethod, (await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Bank", null, audit, Scope: StaffPayoutScope.Handpay), default)).Error);
+        Assert.True((await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Cash", _shift.Id, audit, Scope: StaffPayoutScope.Handpay), default)).IsSuccess);
+        Assert.True((await apply.Handle(new ApplyStaffPayoutCommand(Tenant, payout.Id, "Cash", _shift.Id, audit, Scope: StaffPayoutScope.Handpay), default)).IsSuccess);
 
         Assert.Equal(9_200m, _shift.Balance(Instrument.Cash, "TRY"));
         Assert.Single(_shift.Transactions);

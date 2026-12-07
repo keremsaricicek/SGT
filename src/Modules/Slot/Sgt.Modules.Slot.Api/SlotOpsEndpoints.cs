@@ -101,10 +101,10 @@ public static class SlotOpsEndpoints
             .RequirePermission("slot.sessions:card_out")
             .ProducesNoContentCommand();
 
-        api.MapGet("/sessions", async (bool? openOnly, Guid? playerId, int? take, IRequestContext request, IQueryHandler<ListSessionsQuery, IReadOnlyList<SessionView>> handler, CancellationToken ct) =>
+        api.MapGet("/sessions", async (bool? openOnly, Guid? playerId, int? take, IRequestContext request, IQueryHandler<ListSessionsQuery, IReadOnlyList<SlotSessionView>> handler, CancellationToken ct) =>
             Results.Ok(await handler.Handle(new ListSessionsQuery(request.TenantId, openOnly ?? false, playerId, take ?? 100), ct)))
             .RequirePermission("slot.sessions:view")
-            .Produces<IReadOnlyList<SessionView>>(StatusCodes.Status200OK)
+            .Produces<IReadOnlyList<SlotSessionView>>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
         api.MapGet("/integration/vendor-mappings", async (string? source, int? take, IRequestContext request, IQueryHandler<ListVendorMappingsQuery, IReadOnlyList<VendorMappingView>> handler, CancellationToken ct) =>

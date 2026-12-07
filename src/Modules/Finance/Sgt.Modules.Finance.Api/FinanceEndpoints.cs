@@ -57,10 +57,12 @@ public static class FinanceEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         // Vardiya fişi (PDF, 80 mm): kapalı vardiyada sayım farkları, açıkta beklenen bakiyeler. lang=tr|en.
-        api.MapGet("/{shiftId:guid}/slip.pdf", async (Guid shiftId, string? lang, IRequestContext request, IQueryHandler<GetShiftSummaryQuery, ShiftSummary?> handler, IPdfRenderer renderer, CancellationToken ct) =>
-            await handler.Handle(new GetShiftSummaryQuery(request.TenantId, shiftId), ct) is { } summary
-                ? Results.File(renderer.Render(ShiftSlipTemplate.Build(summary, lang)), "application/pdf", $"vardiya-{shiftId:N}.pdf")
-                : ResultHttpExtensions.Problem(FinanceErrors.ShiftNotFound))
+        api.MapGet("/{shiftId:guid}/slip.pdf", async (Guid shiftId, string? lang, IRequestContext request, IQueryHandler<GetShiftSummaryQuery, ShiftSummary?> handler, IPdfRenderer renderer, IPermissionChecker permissions, CancellationToken ct) =>
+            await handler.Handle(new GetShiftSummaryQuery(request.TenantId, shiftId), ct) is not { } summary
+                ? ResultHttpExtensions.Problem(FinanceErrors.ShiftNotFound)
+                : summary.CashierId != request.UserId.Value && !await permissions.HasPermission(request.TenantId, request.UserId, "cage.summary:view", ct)
+                    ? Results.StatusCode(StatusCodes.Status403Forbidden) // başkasının vardiyası: özet izni gerekir (kardeş uçla eşit)
+                    : Results.File(renderer.Render(ShiftSlipTemplate.Build(summary, lang)), "application/pdf", $"vardiya-{shiftId:N}.pdf"))
             .RequirePermission("cage.shift:print")
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesQueryProblems()

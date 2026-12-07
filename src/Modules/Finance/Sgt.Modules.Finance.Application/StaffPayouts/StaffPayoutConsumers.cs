@@ -120,8 +120,8 @@ public sealed class HandpayApprovedConsumer(StaffPayoutRecorder recorder, IFinan
 }
 
 /// <summary>Bekleyen personel ödemesini uygular. Method Cash: komutu veren kasiyerin açık vardiyası + çekmece yeterli olmalı. Method Bank: vardiya verilmez.</summary>
-/// <param name="Handpay">true: yalnız Handpay türü, false: yalnız personel türleri uygulanır (iki ekranın yetkisi karışmaz); Handpay yalnız Cash.</param>
-public sealed record ApplyStaffPayoutCommand(TenantId TenantId, Guid PayoutId, string Method, Guid? ShiftId, AuditContext Audit, bool Handpay = false);
+/// <param name="Scope">Yalnız o kapsamın türleri uygulanır (personel / el ödemesi / TITO; ekranların yetkisi karışmaz); el ödemesi ve TITO yalnız Cash.</param>
+public sealed record ApplyStaffPayoutCommand(TenantId TenantId, Guid PayoutId, string Method, Guid? ShiftId, AuditContext Audit, StaffPayoutScope Scope = StaffPayoutScope.Staff);
 
 public sealed class ApplyStaffPayoutHandler(IStaffPayoutRepository payouts, IShiftRepository shifts, IFinanceUnitOfWork unitOfWork, IClock clock) : ICommandHandler<ApplyStaffPayoutCommand>
 {
@@ -140,12 +140,12 @@ public sealed class ApplyStaffPayoutHandler(IStaffPayoutRepository payouts, IShi
             return FinanceErrors.StaffPayoutNotFound;
         }
 
-        if ((payout.Kind == StaffPayoutKind.Handpay) != command.Handpay)
+        if (StaffPayoutKinds.ScopeOf(payout.Kind) != command.Scope)
         {
             return FinanceErrors.StaffPayoutNotFound;
         }
 
-        if (payout.Kind == StaffPayoutKind.Handpay && method != StaffPayoutMethod.Cash)
+        if (StaffPayoutKinds.CashOnly(payout.Kind) && method != StaffPayoutMethod.Cash)
         {
             return FinanceErrors.StaffPayoutBadMethod;
         }
@@ -196,7 +196,7 @@ public sealed class ApplyStaffPayoutHandler(IStaffPayoutRepository payouts, IShi
     }
 }
 
-public sealed record ListStaffPayoutsQuery(TenantId TenantId, StaffPayoutStatus? Status, string? Cursor, int Limit, bool Handpay = false);
+public sealed record ListStaffPayoutsQuery(TenantId TenantId, StaffPayoutStatus? Status, string? Cursor, int Limit, StaffPayoutScope Scope = StaffPayoutScope.Staff);
 
 public sealed record StaffPayoutPage(IReadOnlyList<StaffPayoutView> Items, string? NextCursor);
 
@@ -217,7 +217,7 @@ public sealed class ListStaffPayoutsHandler(IStaffPayoutQuery query) : IQueryHan
             beforeId = id;
         }
 
-        var rows = await query.List(request.TenantId, new StaffPayoutFilter(request.Status, before, beforeId, limit + 1, request.Handpay), ct);
+        var rows = await query.List(request.TenantId, new StaffPayoutFilter(request.Status, before, beforeId, limit + 1, request.Scope), ct);
         var items = rows.Take(limit).ToList();
         return new StaffPayoutPage(items, rows.Count > limit ? $"{items[^1].ReceivedAt.UtcTicks}.{items[^1].Id}" : null);
     }

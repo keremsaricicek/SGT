@@ -114,20 +114,20 @@ public sealed class CardOutHandler(ISlotMachineRepository machines, ISlotSession
 
 public sealed record ListSessionsQuery(TenantId TenantId, bool OpenOnly, Guid? PlayerId, int Take = 100);
 
-public sealed record SessionView(
+public sealed record SlotSessionView(
     Guid SessionId, Guid PlayerId, string AssetNumber, string Currency, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, decimal? CoinIn, decimal? CoinOut,
     decimal? Jackpot, long? GamesPlayed, decimal? TheoreticalWin);
 
-public sealed class ListSessionsHandler(ISlotSessionRepository sessions) : IQueryHandler<ListSessionsQuery, IReadOnlyList<SessionView>>
+public sealed class ListSessionsHandler(ISlotSessionRepository sessions) : IQueryHandler<ListSessionsQuery, IReadOnlyList<SlotSessionView>>
 {
-    public async Task<IReadOnlyList<SessionView>> Handle(ListSessionsQuery query, CancellationToken ct)
+    public async Task<IReadOnlyList<SlotSessionView>> Handle(ListSessionsQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return (await sessions.List(query.TenantId, query.OpenOnly, query.PlayerId, Math.Clamp(query.Take, 1, 200), ct))
             .Select(s =>
             {
                 var r = s.Result;
-                return new SessionView(
+                return new SlotSessionView(
                     s.Id, s.PlayerId, s.AssetNumber, s.Currency, s.StartedAt, s.EndedAt, r?.Delta.CoinIn, r?.Delta.CoinOut, r?.Delta.Jackpot, r?.Delta.GamesPlayed,
                     r?.TheoreticalWin);
             }).ToList();

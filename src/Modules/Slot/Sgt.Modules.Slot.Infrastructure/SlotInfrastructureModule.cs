@@ -84,7 +84,7 @@ public static class SlotInfrastructureModule
         services.AddScoped<IQueryHandler<ListDropReversalsQuery, IReadOnlyList<DropReversalView>>, ListDropReversalsHandler>();
         services.AddScoped<ICommandHandler<CardInCommand, Guid>, CardInHandler>();
         services.AddScoped<ICommandHandler<CardOutCommand>, CardOutHandler>();
-        services.AddScoped<IQueryHandler<ListSessionsQuery, IReadOnlyList<SessionView>>, ListSessionsHandler>();
+        services.AddScoped<IQueryHandler<ListSessionsQuery, IReadOnlyList<SlotSessionView>>, ListSessionsHandler>();
         services.AddScoped<ICommandHandler<DefineVendorMappingCommand>, DefineVendorMappingHandler>();
         services.AddScoped<IQueryHandler<ListVendorMappingsQuery, IReadOnlyList<VendorMappingView>>, ListVendorMappingsHandler>();
         services.AddScoped<ICommandHandler<IngestFeedCommand, IngestReport>, IngestFeedHandler>();

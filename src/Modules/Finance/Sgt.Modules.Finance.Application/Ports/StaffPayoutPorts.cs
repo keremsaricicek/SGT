@@ -17,7 +17,7 @@ public interface IStaffPayoutRepository
     Task MarkApplied(StaffPayout original, StaffPayoutMethod method, Guid? shiftId, AuditContext audit, DateTimeOffset at, CancellationToken ct);
 }
 
-public sealed record StaffPayoutFilter(StaffPayoutStatus? Status, DateTimeOffset? BeforeReceivedAt, Guid? BeforeId, int Take, bool Handpay = false);
+public sealed record StaffPayoutFilter(StaffPayoutStatus? Status, DateTimeOffset? BeforeReceivedAt, Guid? BeforeId, int Take, StaffPayoutScope Scope = StaffPayoutScope.Staff);
 
 public sealed record StaffPayoutView(
     Guid Id, string Kind, Guid SourceId, string Currency, decimal Amount, string Status, string? Method, string? ErrorCode, Guid? ShiftId, DateTimeOffset OccurredAt,

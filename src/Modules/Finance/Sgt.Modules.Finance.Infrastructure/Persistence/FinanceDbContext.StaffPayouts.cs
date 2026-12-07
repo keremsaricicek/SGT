@@ -14,7 +14,7 @@ public sealed partial class FinanceDbContext
             e.ToTable("staff_payouts", t =>
             {
                 t.HasCheckConstraint("ck_staff_payouts_status", "status IN ('Pending','Applied','Rejected')");
-                t.HasCheckConstraint("ck_staff_payouts_kind", "kind IN ('Payroll','Advance','Handpay')");
+                t.HasCheckConstraint("ck_staff_payouts_kind", "kind IN ('Payroll','Advance','Handpay','Tito')");
                 t.HasCheckConstraint("ck_staff_payouts_flow",
                     "(status = 'Applied') = (method IS NOT NULL AND resolved_at IS NOT NULL) AND (method IS NULL OR method IN ('Cash','Bank')) AND (method = 'Cash') = (shift_id IS NOT NULL) "
                     + "AND (status = 'Rejected') = (error_code IS NOT NULL) AND (status <> 'Pending' OR resolved_at IS NULL)");

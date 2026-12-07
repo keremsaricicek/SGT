@@ -21,14 +21,14 @@ public static class HandpayPayoutEndpoints
         api.MapGet("/", async (string? status, string? cursor, int? limit, IRequestContext request, IQueryHandler<ListStaffPayoutsQuery, StaffPayoutPage> handler, CancellationToken ct) =>
             !string.IsNullOrWhiteSpace(status) && !(Enum.TryParse<StaffPayoutStatus>(status, true, out var s) && Enum.IsDefined(s))
                 ? Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçersiz durum filtresi.")
-                : Results.Ok(await handler.Handle(new ListStaffPayoutsQuery(request.TenantId, string.IsNullOrWhiteSpace(status) ? null : Enum.Parse<StaffPayoutStatus>(status, true), cursor, limit ?? 50, Handpay: true), ct)))
+                : Results.Ok(await handler.Handle(new ListStaffPayoutsQuery(request.TenantId, string.IsNullOrWhiteSpace(status) ? null : Enum.Parse<StaffPayoutStatus>(status, true), cursor, limit ?? 50, Scope: StaffPayoutScope.Handpay), ct)))
             .RequirePermission("cage.handpay:view")
             .Produces<StaffPayoutPage>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
         api.MapPost("/{payoutId:guid}/pay", async (Guid payoutId, PayHandpayRequest body, IRequestContext request, ICommandHandler<ApplyStaffPayoutCommand> handler, CancellationToken ct) =>
             await PlayerAccountEndpoints.WithReason(body.ReasonCode, request, async audit =>
-                (await handler.Handle(new ApplyStaffPayoutCommand(request.TenantId, payoutId, nameof(StaffPayoutMethod.Cash), body.ShiftId, audit, Handpay: true), ct)).ToHttp()))
+                (await handler.Handle(new ApplyStaffPayoutCommand(request.TenantId, payoutId, nameof(StaffPayoutMethod.Cash), body.ShiftId, audit, Scope: StaffPayoutScope.Handpay), ct)).ToHttp()))
             .RequirePermission("cage.handpay:pay")
             .ProducesNoContentCommand();
 
