@@ -6,6 +6,10 @@ import { trAssistant } from "./tr.assistant";
 import { trCross } from "./tr.cross";
 import { trTable } from "./tr.table";
 import { trSlot } from "./tr.slot";
+import { trApprovals } from "./tr.approvals";
+import { trTito } from "./tr.tito";
+import { trCodeLists } from "./tr.codeLists";
+import { trPrint } from "./tr.print";
 
 /** Türkçe sözlük (varsayılan dil). Anahtarlar tüm dillerde aynıdır; en.ts bu tipe uymak zorundadır. */
 export const tr = {
@@ -644,6 +648,10 @@ export const tr = {
   ...trCross,
   ...trTable,
   ...trSlot,
+  ...trApprovals,
+  ...trTito,
+  ...trCodeLists,
+  ...trPrint,
 } as const;
 
 export type MessageKey = keyof typeof tr;

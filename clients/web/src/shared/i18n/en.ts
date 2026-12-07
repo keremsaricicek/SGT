@@ -7,6 +7,10 @@ import { enCross } from "./en.cross";
 import { enTable } from "./en.table";
 import { enSlot } from "./en.slot";
 import type { MessageKey } from "./tr";
+import { enApprovals } from "./en.approvals";
+import { enTito } from "./en.tito";
+import { enCodeLists } from "./en.codeLists";
+import { enPrint } from "./en.print";
 
 /** English dictionary. Must define every key of the Turkish dictionary. */
 export const en: Record<MessageKey, string> = {
@@ -645,4 +649,8 @@ export const en: Record<MessageKey, string> = {
   ...enCross,
   ...enTable,
   ...enSlot,
+  ...enApprovals,
+  ...enTito,
+  ...enCodeLists,
+  ...enPrint,
 };

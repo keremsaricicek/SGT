@@ -10,6 +10,7 @@ import { DataGrid } from "@/shared/ui/DataGrid";
 import { Amount, Page, Section } from "@/shared/ui/layout";
 import { OperationDialog } from "@/shared/ui/OperationForm";
 import { ProblemAlert } from "@/shared/ui/ProblemAlert";
+import { ShiftSlipButton } from "@/shared/print/ShiftSlipButton";
 import type { ShiftSummary } from "../api/types";
 import { TRANSFER_KINDS } from "../api/types";
 import { useMyShiftSummary } from "../hooks/useVault";
@@ -54,6 +55,7 @@ function TransferContent() {
             <Button icon="add" onClick={() => setDialog("DrawerIssue")}>{t("kind.DrawerIssue")}</Button>
             <Button icon="add" onClick={() => setDialog("DrawerReturn")}>{t("kind.DrawerReturn")}</Button>
           </Can>
+          <ShiftSlipButton shiftId={summary.data ? mine.shiftId : null} />
           <Button icon="refresh" onClick={() => { mine.reload(); refresh(); }}>{t("common.refresh")}</Button>
         </>
       }
