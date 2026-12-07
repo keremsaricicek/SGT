@@ -4,6 +4,7 @@ import { trHr } from "./tr.hr";
 import { trReport } from "./tr.report";
 import { trAssistant } from "./tr.assistant";
 import { trCross } from "./tr.cross";
+import { trTable } from "./tr.table";
 import { trSlot } from "./tr.slot";
 
 /** Türkçe sözlük (varsayılan dil). Anahtarlar tüm dillerde aynıdır; en.ts bu tipe uymak zorundadır. */
@@ -641,6 +642,7 @@ export const tr = {
   ...trReport,
   ...trAssistant,
   ...trCross,
+  ...trTable,
   ...trSlot,
 } as const;
 

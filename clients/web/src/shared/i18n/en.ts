@@ -4,6 +4,7 @@ import { enHr } from "./en.hr";
 import { enReport } from "./en.report";
 import { enAssistant } from "./en.assistant";
 import { enCross } from "./en.cross";
+import { enTable } from "./en.table";
 import { enSlot } from "./en.slot";
 import type { MessageKey } from "./tr";
 
@@ -642,5 +643,6 @@ export const en: Record<MessageKey, string> = {
   ...enReport,
   ...enAssistant,
   ...enCross,
+  ...enTable,
   ...enSlot,
 };
