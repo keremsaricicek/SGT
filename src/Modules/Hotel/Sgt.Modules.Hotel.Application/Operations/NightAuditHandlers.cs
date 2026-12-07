@@ -1,4 +1,5 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.Hotel.Application.FrontOffice;
 using Sgt.Modules.Hotel.Application.Folios;
 using Sgt.Modules.Hotel.Application.Ports;
 using Sgt.Modules.Hotel.Domain;
@@ -14,7 +15,8 @@ public sealed record NightAuditView(DateOnly BusinessDate, int StaysProcessed, i
 /// (anahtar folio + gece: tekrar çift kayıt üretmez); (2) girişi yapılmamış Onaylı rezervasyonlar (giriş günü ≤ iş günü) No-show olur; (3) kapanış kaydı yazılır.
 /// İş günleri sırayla kapanır; kapanmış gün için tekrar çalıştırma kaydı aynen döner, hiçbir şey yazmaz. Partiler halinde commit edilir; yarıda kesilirse tekrar çalıştırma kalanı tamamlar.
 /// </summary>
-public sealed class RunNightAuditHandler(IReservationRepository reservations, FolioAccess access, INightAuditRepository audits, IClock clock, IHotelUnitOfWork unitOfWork)
+public sealed class RunNightAuditHandler(
+    IReservationRepository reservations, FolioAccess access, INightAuditRepository audits, IClock clock, IHotelUnitOfWork unitOfWork, PackageNightSupplier? packages = null)
     : ICommandHandler<RunNightAuditCommand, NightAuditView>
 {
     public const int BatchSize = 100;
@@ -51,10 +53,11 @@ public sealed class RunNightAuditHandler(IReservationRepository reservations, Fo
             }
 
             var now = clock.UtcNow;
+            var components = packages is null ? null : await packages.Many(command.TenantId, batch.Select(b => b.Id).ToList(), ct);
             foreach (var stay in batch)
             {
                 var folio = await access.GetOrOpen(command.TenantId, stay, command.Audit, ct);
-                var posted = NightPoster.Post(folio, stay, command.BusinessDate, command.Audit, now);
+                var posted = NightPoster.Post(folio, stay, command.BusinessDate, command.Audit, now, components?.GetValueOrDefault(stay.Id));
                 if (posted.IsFailure)
                 {
                     return posted.Error;

@@ -70,6 +70,11 @@ public static class ReportingInfrastructureModule
         services.AddScoped<IReportDefinition, FbReport>();
         services.AddScoped<IReportDefinition, AccountingSummaryReport>();
         services.AddScoped<IReportDefinition, HrSummaryReport>();
+        services.AddScoped<IReportDefinition, HotelArrivalsReport>();
+        services.AddScoped<IReportDefinition, HotelDeparturesReport>();
+        services.AddScoped<IReportDefinition, HotelOccupancyReport>();
+        services.AddScoped<IReportDefinition, HotelRevenueReport>();
+        services.AddScoped<IReportDefinition, HotelDayEndReport>();
         services.AddScoped<ReportCatalog>();
         services.AddScoped<ReportRunner>();
         services.AddScoped<IQueryHandler<RunReportQuery, Result<ReportPage>>, RunReportHandler>();

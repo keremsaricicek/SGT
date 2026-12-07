@@ -9,6 +9,8 @@ using Sgt.Modules.Hotel.Application.Casino;
 using Sgt.Modules.Hotel.Application.CityLedger;
 using Sgt.Modules.Hotel.Application.Pricing;
 using Sgt.Modules.Hotel.Application.Folios;
+using Sgt.Modules.Hotel.Application.FrontOffice;
+using Sgt.Modules.Hotel.Infrastructure.Adapters;
 using Sgt.Modules.Loyalty.Contracts;
 using Sgt.Modules.Hotel.Application.Guests;
 using Sgt.Modules.Hotel.Application.Operations;
@@ -142,6 +144,42 @@ public static class HotelInfrastructureModule
         services.AddScoped<ICommandHandler<SettleCityLedgerCommand, decimal>, SettleCityLedgerHandler>();
         services.AddScoped<IQueryHandler<ListCityLedgerQuery, IReadOnlyList<CityLedgerAccountView>>, ListCityLedgerHandler>();
         services.AddScoped<IQueryHandler<GetCityLedgerQuery, CityLedgerDetailView?>, GetCityLedgerHandler>();
+
+        // Ön büro genişlemesi (Spec 068-074)
+        services.AddScoped<IFrontOfficeRepository, FrontOfficeRepository>();
+        services.AddScoped<IRoomKeyRepository, RoomKeyRepository>();
+        services.AddScoped<IGroupBlockRepository, GroupBlockRepository>();
+        services.AddScoped<IStayPackageRepository, StayPackageRepository>();
+        services.AddScoped<IHousekeepingTaskRepository, HousekeepingTaskRepository>();
+        services.AddScoped<IStayBoardQuery, StayBoardQuery>();
+        services.AddScoped<IHotelReportQuery, HotelReportQuery>();
+        services.AddSingleton<IDoorLockAdapter, SimulatedDoorLockAdapter>();
+        services.AddScoped<StayKeyCanceller>();
+        services.AddScoped<PackageNightSupplier>();
+        services.AddScoped<ICommandHandler<SetGuaranteeCommand>, SetGuaranteeHandler>();
+        services.AddScoped<ICommandHandler<ModifyReservationCommand, Guid>, ModifyReservationHandler>();
+        services.AddScoped<ICommandHandler<CreateMultiRoomCommand, IReadOnlyList<Guid>>, CreateMultiRoomHandler>();
+        services.AddScoped<IQueryHandler<GetReservationLinksQuery, Result<ReservationExtrasView>>, GetReservationExtrasHandler>();
+        services.AddScoped<ICommandHandler<WalkInCommand, Guid>, WalkInHandler>();
+        services.AddScoped<ICommandHandler<MoveRoomCommand>, MoveRoomHandler>();
+        services.AddScoped<ICommandHandler<PostDepartureFeeCommand, Guid>, PostDepartureFeeHandler>();
+        services.AddScoped<ICommandHandler<IssueKeyCommand, Guid>, IssueKeyHandler>();
+        services.AddScoped<ICommandHandler<CancelKeyCommand>, CancelKeyHandler>();
+        services.AddScoped<IQueryHandler<ListKeysQuery, IReadOnlyList<RoomKeyView>>, ListKeysHandler>();
+        services.AddScoped<ICommandHandler<DefineGroupBlockCommand, Guid>, DefineGroupBlockHandler>();
+        services.AddScoped<ICommandHandler<PickupBlockRoomCommand, Guid>, PickupBlockRoomHandler>();
+        services.AddScoped<ICommandHandler<TransferToGroupMasterCommand>, TransferToGroupMasterHandler>();
+        services.AddScoped<ICommandHandler<TakeGroupPaymentCommand, Guid>, TakeGroupPaymentHandler>();
+        services.AddScoped<ICommandHandler<CloseGroupBlockCommand>, CloseGroupBlockHandler>();
+        services.AddScoped<IQueryHandler<ListGroupBlocksQuery, IReadOnlyList<GroupBlockView>>, ListGroupBlocksHandler>();
+        services.AddScoped<ICommandHandler<DefinePackageCommand, Guid>, DefinePackageHandler>();
+        services.AddScoped<ICommandHandler<DeactivatePackageCommand>, DeactivatePackageHandler>();
+        services.AddScoped<IQueryHandler<ListPackagesQuery, IReadOnlyList<PackageView>>, ListPackagesHandler>();
+        services.AddScoped<ICommandHandler<CreatePackageReservationCommand, Guid>, CreatePackageReservationHandler>();
+        services.AddScoped<ICommandHandler<AssignTaskCommand, Guid>, AssignTaskHandler>();
+        services.AddScoped<ICommandHandler<TaskTransitionCommand>, TaskTransitionHandler>();
+        services.AddScoped<IQueryHandler<ListTasksQuery, HousekeepingTaskPage>, ListTasksHandler>();
+        services.AddScoped<IQueryHandler<RoomStatusQuery, RoomStatusReport>, RoomStatusHandler>();
         return services;
     }
 

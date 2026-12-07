@@ -5,15 +5,19 @@ using Sgt.Modules.Hotel.Domain;
 
 namespace Sgt.Modules.Hotel.Application.Reservations;
 
-/// <summary>Müsaitlik kuralı (Spec 041 KK6): oda tipi başına kilit altında okunur ve en az bir boş oda aranır.</summary>
-public sealed class AvailabilityGuard(IRoomRepository rooms, IReservationRepository reservations)
+/// <summary>
+/// Müsaitlik kuralı (Spec 041 KK6): oda tipi başına kilit altında okunur ve en az bir boş oda aranır. Grup bloklarında (Spec 072) kesinti tarihi
+/// geçmemiş ve henüz alınmamış odalar diğer satışlara kapalıdır; bloktan oda alırken o bloğun kendi payı sayılmaz (<paramref name="ownBlockId"/>).
+/// </summary>
+public sealed class AvailabilityGuard(IRoomRepository rooms, IReservationRepository reservations, IGroupBlockRepository? blocks = null, IClock? clock = null)
 {
-    public async Task<Result> Ensure(TenantId tenantId, Guid roomTypeId, DateOnly arrival, DateOnly departure, Guid? excludeReservationId, CancellationToken ct)
+    public async Task<Result> Ensure(TenantId tenantId, Guid roomTypeId, DateOnly arrival, DateOnly departure, Guid? excludeReservationId, CancellationToken ct, Guid? ownBlockId = null, int roomCount = 1)
     {
         await reservations.LockRoomType(tenantId, roomTypeId, ct);
         var sellable = await rooms.CountSellable(tenantId, roomTypeId, ct);
         var stays = await reservations.ActiveStays(tenantId, roomTypeId, arrival, departure, excludeReservationId, ct);
-        return Availability.MinFree(sellable, stays, arrival, departure) >= 1 ? Result.Success() : HotelErrors.NoAvailability;
+        var held = blocks is null || clock is null ? 0 : await blocks.UnpickedRooms(tenantId, roomTypeId, arrival, departure, clock.LocalToday(), ownBlockId, ct);
+        return Availability.MinFree(sellable, stays, arrival, departure) - held >= roomCount ? Result.Success() : HotelErrors.NoAvailability;
     }
 }
 
@@ -222,7 +226,9 @@ public sealed class AssignGuestHandler(IReservationRepository reservations, IGue
 public sealed record CheckInCommand(TenantId TenantId, Guid ReservationId, Guid RoomId, AuditContext Audit);
 
 /// <summary>Giriş (Spec 041 KK9). Aynı odaya tekrar istek etkisizdir.</summary>
-public sealed class CheckInHandler(IReservationRepository reservations, IRoomRepository rooms, IClock clock, IHotelUnitOfWork unitOfWork) : ICommandHandler<CheckInCommand>
+public sealed class CheckInHandler(
+    IReservationRepository reservations, IRoomRepository rooms, IClock clock, IHotelUnitOfWork unitOfWork, IFrontOfficeRepository? office = null, IFolioRepository? folios = null)
+    : ICommandHandler<CheckInCommand>
 {
     public async Task<Result> Handle(CheckInCommand command, CancellationToken ct)
     {
@@ -242,6 +248,16 @@ public sealed class CheckInHandler(IReservationRepository reservations, IRoomRep
         if (room is null)
         {
             return HotelErrors.RoomNotFound;
+        }
+
+        if (office is not null && folios is not null && await office.GetGuarantee(command.TenantId, reservation.Id, ct) is { Kind: GuaranteeKind.Deposit } guarantee)
+        {
+            // Garanti kuralı (Spec 068): depozito garantili rezervasyonda gereken depozito alınmadan giriş yapılmaz.
+            var paid = (await folios.Get(command.TenantId, reservation.Id, ct))?.DepositTotal ?? 0m;
+            if (!guarantee.IsSatisfiedBy(paid))
+            {
+                return HotelErrors.DepositRequired;
+            }
         }
 
         var occupant = await reservations.OccupantOf(command.TenantId, room.Id, ct);
@@ -312,7 +328,8 @@ public sealed record AvailabilityQuery(TenantId TenantId, Guid RoomTypeId, DateO
 
 public sealed record AvailabilityView(Guid RoomTypeId, DateOnly From, DateOnly To, int SellableRooms, int MinFree);
 
-public sealed class AvailabilityHandler(IRoomRepository rooms, IReservationRepository reservations) : IQueryHandler<AvailabilityQuery, Result<AvailabilityView>>
+public sealed class AvailabilityHandler(IRoomRepository rooms, IReservationRepository reservations, IGroupBlockRepository? blocks = null, IClock? clock = null)
+    : IQueryHandler<AvailabilityQuery, Result<AvailabilityView>>
 {
     public async Task<Result<AvailabilityView>> Handle(AvailabilityQuery query, CancellationToken ct)
     {
@@ -325,6 +342,7 @@ public sealed class AvailabilityHandler(IRoomRepository rooms, IReservationRepos
         var to = query.To;
         var sellable = await rooms.CountSellable(query.TenantId, query.RoomTypeId, ct);
         var stays = await reservations.ActiveStays(query.TenantId, query.RoomTypeId, query.From, to, null, ct);
-        return new AvailabilityView(query.RoomTypeId, query.From, to, sellable, Availability.MinFree(sellable, stays, query.From, to));
+        var held = blocks is null || clock is null ? 0 : await blocks.UnpickedRooms(query.TenantId, query.RoomTypeId, query.From, to, clock.LocalToday(), null, ct);
+        return new AvailabilityView(query.RoomTypeId, query.From, to, sellable, Availability.MinFree(sellable, stays, query.From, to) - held);
     }
 }

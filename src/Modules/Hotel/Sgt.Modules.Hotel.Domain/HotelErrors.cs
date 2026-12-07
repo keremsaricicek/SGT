@@ -104,4 +104,32 @@ public static class HotelErrors
     public static readonly Error CityLedgerNothingToTransfer = new("Hotel.CityLedgerNothingToTransfer", "Folio bakiyesi borçlu değil; cariye aktarılamaz.", ErrorKind.Conflict);
     public static readonly Error CityLedgerOverSettlement = new("Hotel.CityLedgerOverSettlement", "Tahsilat cari hesap bakiyesini aşamaz.", ErrorKind.Conflict);
     public static readonly Error InvalidSettlementMethod = new("Hotel.InvalidSettlementMethod", "Cari tahsilat yöntemi Card veya BankTransfer olmalıdır.");
+
+    // Ön büro genişlemesi (Spec 068-074)
+    public static readonly Error GuaranteeInvalid = new("Hotel.GuaranteeInvalid", "Garanti geçersiz (Depozito için tutar > 0, diğerlerinde tutar 0 olmalı).");
+    public static readonly Error DepositRequired = new("Hotel.DepositRequired", "Bu rezervasyon depozito garantilidir; girişten önce gereken depozito alınmalı.", ErrorKind.Conflict);
+    public static readonly Error ReservationNotModifiable = new("Hotel.ReservationNotModifiable", "Yalnız Onaylı resepsiyon rezervasyonu değiştirilebilir.", ErrorKind.Conflict);
+    public static readonly Error ReservationHasFolioEntries = new("Hotel.ReservationHasFolioEntries", "Folioda kayıt (depozito vb.) olan rezervasyon değiştirilemez; kaydı düzeltin/iade edin ya da yeni rezervasyon açın.", ErrorKind.Conflict);
+    public static readonly Error GroupRoomsInvalid = new("Hotel.GroupRoomsInvalid", "Çoklu oda rezervasyonu 2-10 oda içermeli; her satırın kimliği ve kişi sayısı geçerli olmalı.");
+    public static readonly Error RoomMoveInvalid = new("Hotel.RoomMoveInvalid", "Oda değişimi geçersiz (konaklama girişli olmalı; hedef farklı, satılabilir ve boş oda olmalı).", ErrorKind.Conflict);
+    public static readonly Error RoomTypeMismatchForMove = new("Hotel.RoomTypeMismatchForMove", "Oda değişiminde oda tipi aynı olmalı; farklı tip için upgrade kullanın.", ErrorKind.Conflict);
+    public static readonly Error UpgradeSameType = new("Hotel.UpgradeSameType", "Upgrade farklı bir oda tipine olmalıdır.", ErrorKind.Conflict);
+    public static readonly Error DepartureFeeInvalid = new("Hotel.DepartureFeeInvalid", "Erken çıkış ücreti çıkış gününden önce, geç çıkış ücreti çıkış gününde veya sonrasında alınır; tür Early veya Late olmalıdır.", ErrorKind.Conflict);
+    public static readonly Error WalkInInvalid = new("Hotel.WalkInInvalid", "Walk-in geçersiz (misafir zorunlu; gece sayısı 1-60).");
+    public static readonly Error KeyNotFound = new("Hotel.KeyNotFound", "Oda kartı bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error KeyInvalid = new("Hotel.KeyInvalid", "Oda kartı yalnız girişli konaklamanın odası için ve konaklama başına en çok 4 etkin kart basılır.", ErrorKind.Conflict);
+    public static readonly Error KeyDeviceFailed = new("Hotel.KeyDeviceFailed", "Kapı kilidi cihazı işlemi reddetti.", ErrorKind.Conflict);
+    public static readonly Error BlockNotFound = new("Hotel.BlockNotFound", "Grup bloğu bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error BlockInvalid = new("Hotel.BlockInvalid", "Grup bloğu geçersiz (kod, ad, tarihler, kesinti tarihi ve en az bir geçerli oda satırı).");
+    public static readonly Error BlockNotActive = new("Hotel.BlockNotActive", "Grup bloğu etkin değil.", ErrorKind.Conflict);
+    public static readonly Error BlockLineFull = new("Hotel.BlockLineFull", "Bu oda tipinde bloktaki tüm odalar kullanılmış veya blok satırı yok.", ErrorKind.Conflict);
+    public static readonly Error BlockCutOffPassed = new("Hotel.BlockCutOffPassed", "Blok kesinti tarihi geçti; kalan odalar serbest bırakıldı.", ErrorKind.Conflict);
+    public static readonly Error NotInBlock = new("Hotel.NotInBlock", "Rezervasyon bir grup bloğuna bağlı değil.", ErrorKind.Conflict);
+    public static readonly Error PackageNotFound = new("Hotel.PackageNotFound", "Paket bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error PackageInvalid = new("Hotel.PackageInvalid", "Paket geçersiz (kod, ad, oda tutarı ve en çok 8 bileşen; bileşen türü F&B/Spa/Toplantı/Çamaşır/Diğer).");
+    public static readonly Error PackageInactive = new("Hotel.PackageInactive", "Paket pasif.", ErrorKind.Conflict);
+    public static readonly Error PackageMismatch = new("Hotel.PackageMismatch", "Paketin oda tipi veya para birimi rezervasyonla uyuşmuyor.", ErrorKind.Conflict);
+    public static readonly Error TaskNotFound = new("Hotel.TaskNotFound", "Kat hizmetleri görevi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error TaskInvalid = new("Hotel.TaskInvalid", "Görev geçersiz (tür tanımlı olmalı; not en çok 200 karakter, kişisel veri yazılmaz).");
+    public static readonly Error TaskTransitionInvalid = new("Hotel.TaskTransitionInvalid", "Görevin durumu bu işleme uygun değil.", ErrorKind.Conflict);
 }

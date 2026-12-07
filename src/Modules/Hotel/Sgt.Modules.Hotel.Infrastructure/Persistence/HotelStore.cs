@@ -22,6 +22,7 @@ internal sealed partial class HotelUnitOfWork(HotelDbContext db, TrackedHotel tr
         SyncOperations();
         SyncCasino();
         SyncBilling();
+        SyncFrontOffice();
 
         try
         {

@@ -44,6 +44,7 @@ public static partial class HotelEndpoints
         MapOperations(api);
         MapCasino(api);
         MapBilling(api);
+        MapFrontOffice(api);
         return app;
     }
 
@@ -52,6 +53,8 @@ public static partial class HotelEndpoints
     static partial void MapOperations(RouteGroupBuilder api);
 
     static partial void MapCasino(RouteGroupBuilder api);
+
+    static partial void MapFrontOffice(RouteGroupBuilder api);
 
     private static void MapSetup(RouteGroupBuilder api)
     {

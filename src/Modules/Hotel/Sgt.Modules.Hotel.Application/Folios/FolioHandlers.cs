@@ -1,4 +1,5 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.Hotel.Application.FrontOffice;
 using Sgt.Modules.Hotel.Application.Ports;
 using Sgt.Modules.Hotel.Domain;
 
@@ -60,7 +61,8 @@ public sealed class PostChargeHandler(IReservationRepository reservations, Folio
 public sealed record PostNightsCommand(TenantId TenantId, Guid ReservationId, AuditContext Audit);
 
 /// <summary>Giriş gününden bugüne kadar eksik gece ücretlerini yazar; ikinci çalıştırma etkisizdir (Spec 042 KK2).</summary>
-public sealed class PostNightsHandler(IReservationRepository reservations, FolioAccess access, IClock clock, IHotelUnitOfWork unitOfWork) : ICommandHandler<PostNightsCommand, int>
+public sealed class PostNightsHandler(IReservationRepository reservations, FolioAccess access, IClock clock, IHotelUnitOfWork unitOfWork, PackageNightSupplier? packages = null)
+    : ICommandHandler<PostNightsCommand, int>
 {
     public async Task<Result<int>> Handle(PostNightsCommand command, CancellationToken ct)
     {
@@ -77,7 +79,7 @@ public sealed class PostNightsHandler(IReservationRepository reservations, Folio
         }
 
         var folio = await access.GetOrOpen(command.TenantId, reservation, command.Audit, ct);
-        var posted = NightPoster.Post(folio, reservation, clock.LocalToday(), command.Audit, clock.UtcNow);
+        var posted = NightPoster.Post(folio, reservation, clock.LocalToday(), command.Audit, clock.UtcNow, await PackageNightSupplier.For(packages, command.TenantId, reservation.Id, ct));
         if (posted.IsFailure)
         {
             return posted.Error;
@@ -244,7 +246,10 @@ public sealed class DecideReversalHandler(IFolioRepository folios, IClock clock,
 public sealed record CheckOutCommand(TenantId TenantId, Guid ReservationId, AuditContext Audit);
 
 /// <summary>Çıkış (Spec 042 KK7): eksik geceler yazılır, bakiye sıfır olmalı; folio ve konaklama kapanır, oda Dirty olur. Tekrar istek etkisizdir.</summary>
-public sealed class CheckOutHandler(IReservationRepository reservations, IRoomRepository rooms, FolioAccess access, IClock clock, IHotelUnitOfWork unitOfWork) : ICommandHandler<CheckOutCommand>
+public sealed class CheckOutHandler(
+    IReservationRepository reservations, IRoomRepository rooms, FolioAccess access, IClock clock, IHotelUnitOfWork unitOfWork, StayKeyCanceller? keys = null,
+    PackageNightSupplier? packages = null)
+    : ICommandHandler<CheckOutCommand>
 {
     public async Task<Result> Handle(CheckOutCommand command, CancellationToken ct)
     {
@@ -267,7 +272,7 @@ public sealed class CheckOutHandler(IReservationRepository reservations, IRoomRe
 
         var folio = await access.GetOrOpen(command.TenantId, reservation, command.Audit, ct);
         var now = clock.UtcNow;
-        var posted = NightPoster.Post(folio, reservation, clock.LocalToday(), command.Audit, now);
+        var posted = NightPoster.Post(folio, reservation, clock.LocalToday(), command.Audit, now, await PackageNightSupplier.For(packages, command.TenantId, reservation.Id, ct));
         if (posted.IsFailure)
         {
             return posted.Error;
@@ -295,6 +300,11 @@ public sealed class CheckOutHandler(IReservationRepository reservations, IRoomRe
         }
 
         (await rooms.Get(command.TenantId, roomId, ct))?.MarkDirty(command.Audit, now);
+        if (keys is not null)
+        {
+            await keys.CancelAll(command.TenantId, reservation.Id, command.Audit, now, ct);
+        }
+
         await unitOfWork.Commit(ct);
         return Result.Success();
     }

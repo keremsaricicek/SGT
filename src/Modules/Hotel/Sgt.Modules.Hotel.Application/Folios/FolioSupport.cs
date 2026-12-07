@@ -107,8 +107,14 @@ public static class NightPoster
         return new Guid(hash.AsSpan(0, 16));
     }
 
+    public static Guid ComponentEntryId(Guid reservationId, DateOnly night, int index)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"hotel.package:{reservationId:N}:{night.DayNumber}:{index}"));
+        return new Guid(hash.AsSpan(0, 16));
+    }
+
     /// <summary>Girişten upTo gününe (dahil) ve çıkıştan önceki son geceye kadar eksik geceleri yazar; yazılan gece sayısını döner.</summary>
-    public static Result<int> Post(Folio folio, Reservation reservation, DateOnly upTo, AuditContext audit, DateTimeOffset at)
+    public static Result<int> Post(Folio folio, Reservation reservation, DateOnly upTo, AuditContext audit, DateTimeOffset at, IReadOnlyList<PackageComponent>? components = null)
     {
         ArgumentNullException.ThrowIfNull(folio);
         ArgumentNullException.ThrowIfNull(reservation);
@@ -127,6 +133,18 @@ public static class NightPoster
             if (entry.IsFailure)
             {
                 return entry.Error;
+            }
+
+            // Paket bileşenleri (Spec 073): her gece, oda ücretiyle aynı adımda; anahtar (rezervasyon, gece, sıra) deterministiktir.
+            for (var i = 0; components is not null && i < components.Count; i++)
+            {
+                var c = components[i];
+                var component = folio.PostCharge(
+                    ComponentEntryId(reservation.Id, night, i), c.Kind, Money.Of(c.AmountPerNight, reservation.Currency), c.TaxRatePercent, $"{c.Description} {night:yyyy-MM-dd}", null, null, null, null, audit, at);
+                if (component.IsFailure)
+                {
+                    return component.Error;
+                }
             }
 
             posted++;

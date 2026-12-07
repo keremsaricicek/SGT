@@ -20,5 +20,6 @@ internal sealed partial class HotelDbContext(DbContextOptions<HotelDbContext> op
         ConfigureOperations(modelBuilder);
         ConfigureCasino(modelBuilder);
         ConfigureBilling(modelBuilder);
+        ConfigureFrontOffice(modelBuilder);
     }
 }

@@ -535,6 +535,162 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.ToTable("folios", "hotel");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.GroupBlockLineRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("BlockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("block_id");
+
+                    b.Property<Guid>("RoomTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_type_id");
+
+                    b.Property<decimal>("NightlyRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("nightly_rate");
+
+                    b.Property<int>("Rooms")
+                        .HasColumnType("integer")
+                        .HasColumnName("rooms");
+
+                    b.HasKey("TenantId", "BlockId", "RoomTypeId")
+                        .HasName("pk_group_block_lines");
+
+                    b.HasIndex("TenantId", "RoomTypeId")
+                        .HasDatabaseName("ix_group_block_lines_tenant_id_room_type_id");
+
+                    b.ToTable("group_block_lines", "hotel");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.GroupBlockRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Arrival")
+                        .HasColumnType("date")
+                        .HasColumnName("arrival");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly>("CutOffDate")
+                        .HasColumnType("date")
+                        .HasColumnName("cut_off_date");
+
+                    b.Property<DateOnly>("Departure")
+                        .HasColumnType("date")
+                        .HasColumnName("departure");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Touch")
+                        .HasColumnType("integer")
+                        .HasColumnName("touch");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_group_blocks");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_group_blocks_tenant_id_code");
+
+                    b.ToTable("group_blocks", "hotel");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.GuaranteeRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<decimal>("DepositAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("deposit_amount");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("TenantId", "ReservationId")
+                        .HasName("pk_reservation_guarantees");
+
+                    b.ToTable("reservation_guarantees", "hotel");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.GuestAnonymizationRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -698,6 +854,78 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasFilter("player_id IS NOT NULL");
 
                     b.ToTable("guests", "hotel");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.HousekeepingTaskRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssignedTo")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_to");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Touch")
+                        .HasColumnType("integer")
+                        .HasColumnName("touch");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_housekeeping_tasks");
+
+                    b.HasIndex("TenantId", "AssignedTo", "Status")
+                        .HasDatabaseName("ix_housekeeping_tasks_tenant_id_assigned_to_status");
+
+                    b.HasIndex("TenantId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_housekeeping_tasks_tenant_id_created_at_id");
+
+                    b.HasIndex("TenantId", "RoomId", "Status")
+                        .HasDatabaseName("ix_housekeeping_tasks_tenant_id_room_id_status");
+
+                    b.ToTable("housekeeping_tasks", "hotel");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.InvoiceCounterRow", b =>
@@ -1012,6 +1240,48 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.ToTable("night_audits", "hotel");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.PackageComponentRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("PackageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("package_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<decimal>("AmountPerNight")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount_per_night");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal>("TaxRatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_rate_percent");
+
+                    b.HasKey("TenantId", "PackageId", "Position")
+                        .HasName("pk_stay_package_components");
+
+                    b.ToTable("stay_package_components", "hotel");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.RatePlanRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1125,6 +1395,58 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_rate_seasons_tenant_id_rate_plan_id");
 
                     b.ToTable("rate_seasons", "hotel");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationLinkRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<Guid>("RelatedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("related_id");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("TenantId", "ReservationId", "Kind")
+                        .HasName("pk_reservation_links");
+
+                    b.HasIndex("TenantId", "Kind", "RelatedId")
+                        .HasDatabaseName("ix_reservation_links_tenant_id_kind_related_id");
+
+                    b.ToTable("reservation_links", "hotel");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationNightRow", b =>
@@ -1350,6 +1672,78 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_room_comp_grants_tenant_id_player_id_currency");
 
                     b.ToTable("room_comp_grants", "hotel");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomKeyRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<Guid>("IssuedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issued_by");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Touch")
+                        .HasColumnType("integer")
+                        .HasColumnName("touch");
+
+                    b.Property<DateTimeOffset>("ValidFrom")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateTimeOffset>("ValidTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_to");
+
+                    b.Property<string>("VendorRef")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("vendor_ref");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_room_keys");
+
+                    b.HasIndex("TenantId", "RoomId")
+                        .HasDatabaseName("ix_room_keys_tenant_id_room_id");
+
+                    b.HasIndex("TenantId", "ReservationId", "Status")
+                        .HasDatabaseName("ix_room_keys_tenant_id_reservation_id_status");
+
+                    b.ToTable("room_keys", "hotel");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomRow", b =>
@@ -1610,6 +2004,77 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.ToTable("service_resources", "hotel");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.StayPackageRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("char(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("RoomAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("room_amount");
+
+                    b.Property<Guid>("RoomTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_type_id");
+
+                    b.Property<int>("Touch")
+                        .HasColumnType("integer")
+                        .HasColumnName("touch");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_stay_packages");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stay_packages_tenant_id_code");
+
+                    b.HasIndex("TenantId", "RoomTypeId")
+                        .HasDatabaseName("ix_stay_packages_tenant_id_room_type_id");
+
+                    b.ToTable("stay_packages", "hotel");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.TaxRateProposalRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1817,14 +2282,41 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_folio_reversals_folios_tenant_id_folio_id");
                 });
 
-            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.FolioRow", b =>
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.GroupBlockLineRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.GroupBlockRow", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("TenantId", "BlockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_block_lines_group_blocks_tenant_id_block_id");
+
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomTypeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RoomTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_block_lines_room_types_tenant_id_room_type_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.GuaranteeRow", b =>
                 {
                     b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationRow", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ReservationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_folios_reservations_tenant_id_reservation_id");
+                        .HasConstraintName("fk_reservation_guarantees_reservations_tenant_id_reservation_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.HousekeepingTaskRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_housekeeping_tasks_rooms_tenant_id_room_id");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.InvoiceLineRow", b =>
@@ -1856,6 +2348,16 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_maintenance_requests_rooms_tenant_id_room_id");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.PackageComponentRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.StayPackageRow", null)
+                        .WithMany("Components")
+                        .HasForeignKey("TenantId", "PackageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_stay_package_components_stay_packages_tenant_id_package_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.RatePlanRow", b =>
                 {
                     b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomTypeRow", null)
@@ -1874,6 +2376,16 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_rate_seasons_rate_plans_tenant_id_rate_plan_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationLinkRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reservation_links_reservations_tenant_id_reservation_id");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationNightRow", b =>
@@ -1908,6 +2420,23 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_reservations_room_types_tenant_id_room_type_id");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomKeyRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_room_keys_reservations_tenant_id_reservation_id");
+
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_room_keys_rooms_tenant_id_room_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomRow", b =>
                 {
                     b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomTypeRow", null)
@@ -1928,6 +2457,16 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_service_bookings_service_resources_tenant_id_resource_id");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.StayPackageRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Hotel.Infrastructure.Persistence.RoomTypeRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RoomTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stay_packages_room_types_tenant_id_room_type_id");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.CityLedgerAccountRow", b =>
                 {
                     b.Navigation("Entries");
@@ -1938,6 +2477,11 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.Navigation("Entries");
 
                     b.Navigation("Reversals");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.GroupBlockRow", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.InvoiceRow", b =>
@@ -1953,6 +2497,11 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.ReservationRow", b =>
                 {
                     b.Navigation("Nights");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.StayPackageRow", b =>
+                {
+                    b.Navigation("Components");
                 });
 #pragma warning restore 612, 618
         }

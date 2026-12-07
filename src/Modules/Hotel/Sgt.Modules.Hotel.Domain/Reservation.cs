@@ -346,6 +346,51 @@ public sealed class Reservation
         return Result.Success();
     }
 
+    /// <summary>
+    /// Değiştirme (Spec 068): onaylı resepsiyon rezervasyonu iptal edilir, yerine yenisi açılır (fiyat anlık görüntüsü yeniden alınır; değer kayıtları değişmez).
+    /// Yeni kimlik değişiklik detayına yazılır.
+    /// </summary>
+    public Result CancelForModification(Guid newReservationId, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        if (Status != ReservationStatus.Approved || Source != ReservationSource.FrontDesk)
+        {
+            return HotelErrors.ReservationNotModifiable;
+        }
+
+        Status = ReservationStatus.Cancelled;
+        _pending.Add(HotelChange.Of("Modified", $"yeni rezervasyon {newReservationId}", audit, at));
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Oda değişimi / upgrade (Spec 069). Aynı tipte değişim: <paramref name="upgrade"/> false; farklı tipe geçiş: upgrade true (fatura tipi rezervasyondaki kalır,
+    /// ek ücret folioya ayrıca yazılır). Hedef oda satılabilir ve boş olmalı; eski odayı Dirty yapmak handler'ın işidir.
+    /// </summary>
+    public Result MoveRoom(Room room, string fromNumber, bool roomOccupied, bool upgrade, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(audit);
+        if (Status != ReservationStatus.CheckedIn || RoomId is null || room.Id == RoomId || !room.IsSellable || roomOccupied)
+        {
+            return HotelErrors.RoomMoveInvalid;
+        }
+
+        if (upgrade && room.RoomTypeId == RoomTypeId)
+        {
+            return HotelErrors.UpgradeSameType;
+        }
+
+        if (!upgrade && room.RoomTypeId != RoomTypeId)
+        {
+            return HotelErrors.RoomTypeMismatchForMove;
+        }
+
+        RoomId = room.Id;
+        _pending.Add(HotelChange.Of(upgrade ? "Upgraded" : "RoomMoved", $"oda {fromNumber} → {room.Number}", audit, at));
+        return Result.Success();
+    }
+
     public void ClearPendingChanges() => _pending.Clear();
 }
 

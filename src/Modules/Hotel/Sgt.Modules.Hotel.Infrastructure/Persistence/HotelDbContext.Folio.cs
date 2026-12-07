@@ -16,7 +16,7 @@ internal sealed partial class HotelDbContext
         {
             e.ToTable("folios");
             e.HasKey(f => new { f.TenantId, f.Id });
-            e.HasOne<ReservationRow>().WithMany().HasForeignKey(f => new { f.TenantId, f.ReservationId }).OnDelete(DeleteBehavior.Restrict);
+            // Grup ana folyosunun ReservationId değeri blok kimliğidir (Spec 072); bu yüzden rezervasyona yabancı anahtar yoktur.
             e.HasIndex(f => new { f.TenantId, f.ReservationId, f.Window }).IsUnique().HasDatabaseName("ux_folios_reservation_window");
             e.Property(f => f.Label).HasMaxLength(50);
             e.Property(f => f.Currency).HasColumnType("char(3)");

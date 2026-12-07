@@ -206,6 +206,9 @@ public sealed class Folio
 
     public FolioEntry? FindBySource(Guid sourceId) => _entries.Find(e => e.SourceId == sourceId && !e.IsReversal);
 
+    /// <summary>Alınmış depozito toplamı: düzeltilmemiş (ters kaydı olmayan) depozito ödemeleri (Spec 068 garanti kuralı).</summary>
+    public decimal DepositTotal => _entries.Where(e => e.IsDeposit && !e.IsReversal && e.Direction == EntryDirection.Credit && !_entries.Exists(r => r.ReversesEntryId == e.Id)).Sum(e => e.Amount.Amount);
+
     public bool HasNight(DateOnly night) => _entries.Exists(e => e.NightDate == night && !e.IsReversal);
 
     /// <summary>Kalem ekler (Spec 042 KK1). Tutar folio para biriminde; yabancı para çevrimi çağıranın işidir ve Original/Rate ile saklanır.</summary>
