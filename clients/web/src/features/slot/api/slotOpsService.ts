@@ -14,20 +14,7 @@ export type SlotDropCount = Schemas["DropCountView"];
 export type SlotDropReversal = Schemas["DropReversalView"];
 export type SlotVendorMapping = Schemas["VendorMappingView"];
 
-/** Oturum satırı. Not: commit'li OpenAPI'de SlotSession şeması, Assistant'ın SessionView adıyla çakışıyor; tip burada elle tanımlanır. */
-export interface SlotSession {
-  readonly sessionId: string;
-  readonly playerId: string;
-  readonly assetNumber: string;
-  readonly currency: string;
-  readonly startedAt: string;
-  readonly endedAt: string | null;
-  readonly coinIn: number | string | null;
-  readonly coinOut: number | string | null;
-  readonly jackpot: number | string | null;
-  readonly gamesPlayed: number | null;
-  readonly theoreticalWin: number | string | null;
-}
+export type SlotSession = Schemas["SlotSessionView"];
 
 export interface RecordHandpayInput {
   readonly handpayId: string;
