@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
+using Sgt.BuildingBlocks.Printing;
 using Sgt.BuildingBlocks.Web;
 using Sgt.Modules.Finance.Application.Cage;
 using Sgt.Modules.Finance.Application.Treasury;
@@ -17,6 +18,11 @@ public sealed record CageRequest(Guid TransactionId, Guid PlayerId, decimal Amou
 public sealed record AdjustmentRequest(Guid TransactionId, string Note, string ReasonCode);
 
 public sealed record AdjustmentDecisionRequest(bool Approve, string ReasonCode);
+
+public sealed record ReceiptLineRequest(string Description, decimal Amount, string Currency);
+
+/// <summary>PayerName isteğe bağlı kısa ad/rumuz (kişisel veri: kimlik numarası, adres vb. yazılmaz). Makbuz yalnız basılır, kaydedilmez.</summary>
+public sealed record ReceiptRequest(string ReceiptNo, string? PayerName, IReadOnlyList<ReceiptLineRequest> Lines);
 
 public sealed record CloseShiftRequest(IReadOnlyList<DrawerAmount> Counted, string? Note, string ReasonCode);
 
@@ -49,6 +55,37 @@ public static class FinanceEndpoints
             .Produces<ShiftSummary>(StatusCodes.Status200OK)
             .ProducesQueryProblems()
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Vardiya fişi (PDF, 80 mm): kapalı vardiyada sayım farkları, açıkta beklenen bakiyeler. lang=tr|en.
+        api.MapGet("/{shiftId:guid}/slip.pdf", async (Guid shiftId, string? lang, IRequestContext request, IQueryHandler<GetShiftSummaryQuery, ShiftSummary?> handler, IPdfRenderer renderer, CancellationToken ct) =>
+            await handler.Handle(new GetShiftSummaryQuery(request.TenantId, shiftId), ct) is { } summary
+                ? Results.File(renderer.Render(ShiftSlipTemplate.Build(summary, lang)), "application/pdf", $"vardiya-{shiftId:N}.pdf")
+                : ResultHttpExtensions.Problem(FinanceErrors.ShiftNotFound))
+            .RequirePermission("cage.shift:print")
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesQueryProblems()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Genel makbuz (PDF, 80 mm). Para birimi başına toplam; düzenleyen = isteği yapan kullanıcının kısa kimliği.
+        app.MapPost("/api/v1/cage/receipts.pdf", (ReceiptRequest body, string? lang, IRequestContext request, IPdfRenderer renderer, IClock clock) =>
+        {
+            var lines = new List<ReceiptLine>();
+            foreach (var l in body.Lines ?? [])
+            {
+                if (l is null || l.Amount <= 0 || decimal.Round(l.Amount, 2) != l.Amount || !SupportedCurrencies.IsSupported(l.Currency))
+                {
+                    return ResultHttpExtensions.Problem(ReceiptTemplate.Invalid);
+                }
+
+                lines.Add(new ReceiptLine(l.Description, Money.Of(l.Amount, l.Currency)));
+            }
+
+            var doc = ReceiptTemplate.Build(new ReceiptData(body.ReceiptNo, clock.UtcNow, request.UserId.Value.ToString("N")[..8].ToUpperInvariant(), body.PayerName, lines), lang);
+            return doc.IsFailure ? ResultHttpExtensions.Problem(doc.Error) : Results.File(renderer.Render(doc.Value), "application/pdf", $"makbuz-{body.ReceiptNo.Trim()}.pdf");
+        }).RequireAuthorization(SgtClaims.Policy).WithTags("Cage")
+            .RequirePermission("cage.receipt:print")
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesCommandProblems();
 
         api.MapGet("/", async (string? status, DateTimeOffset? beforeAt, Guid? beforeId, int? take, IRequestContext request, IQueryHandler<ListShiftsQuery, Result<ShiftListPage>> handler, CancellationToken ct) =>
             (await handler.Handle(new ListShiftsQuery(request.TenantId, status, beforeAt, beforeId, take ?? 50), ct)).ToHttp(Results.Ok))

@@ -54,6 +54,62 @@ internal sealed class TenantMarkerStore(ConfigurationDbContext db) : ITenantMark
         db.TenantMarkers.AnyAsync(m => m.TenantId == tenantId.Value && m.Code == code, ct);
 }
 
+internal sealed class CodeListStore(ConfigurationDbContext db) : ICodeListStore
+{
+    private readonly Dictionary<(string List, string Code), CodeListEntryRow> _tracked = [];
+
+    public async Task<CodeListEntry?> Get(TenantId tenantId, string list, string code, CancellationToken ct)
+    {
+        var row = await db.CodeListEntries.SingleOrDefaultAsync(r => r.TenantId == tenantId.Value && r.ListKind == list && r.Code == code, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        _tracked[(row.ListKind, row.Code)] = row;
+        return ToDomain(row);
+    }
+
+    public async Task<IReadOnlyList<CodeListEntry>> List(TenantId tenantId, string list, bool includeInactive, CancellationToken ct) =>
+        (await db.CodeListEntries.AsNoTracking()
+            .Where(r => r.TenantId == tenantId.Value && r.ListKind == list && (includeInactive || r.IsActive))
+            .OrderBy(r => r.SortOrder).ThenBy(r => r.Code)
+            .ToListAsync(ct)).Select(ToDomain).ToList();
+
+    public void Add(CodeListEntry entry)
+    {
+        var row = new CodeListEntryRow { TenantId = entry.TenantId.Value, ListKind = entry.List, Code = entry.Code, CreatedAt = entry.CreatedAt };
+        Copy(entry, row);
+        db.CodeListEntries.Add(row);
+        _tracked[(row.ListKind, row.Code)] = row;
+    }
+
+    public void Update(CodeListEntry entry)
+    {
+        if (_tracked.TryGetValue((entry.List, entry.Code), out var row))
+        {
+            Copy(entry, row);
+        }
+    }
+
+    private static void Copy(CodeListEntry e, CodeListEntryRow r)
+    {
+        r.NameTr = e.NameTr;
+        r.NameEn = e.NameEn;
+        r.SortOrder = e.SortOrder;
+        r.IsActive = e.IsActive;
+        r.UpdatedAt = e.UpdatedAt;
+        r.ActorId = e.LastAudit.Actor.Value;
+        r.Terminal = e.LastAudit.Terminal;
+        r.ReasonCode = e.LastAudit.Reason.Value;
+        r.CorrelationId = e.LastAudit.CorrelationId;
+    }
+
+    private static CodeListEntry ToDomain(CodeListEntryRow r) => CodeListEntry.Restore(
+        new TenantId(r.TenantId), r.ListKind, r.Code, r.NameTr, r.NameEn, r.SortOrder, r.IsActive, r.CreatedAt, r.UpdatedAt,
+        new AuditContext(new UserId(r.ActorId), r.Terminal, ReasonCode.Of(r.ReasonCode), r.CorrelationId));
+}
+
 internal sealed class ConfigurationOutbox(ConfigurationDbContext db, IntegrationEventSerializer serializer) : IConfigurationOutbox
 {
     public void Add(IIntegrationEvent integrationEvent) => db.Set<OutboxMessage>().Add(serializer.ToOutbox(integrationEvent));
@@ -66,6 +122,10 @@ internal sealed class ConfigurationUnitOfWork(ConfigurationDbContext db) : IConf
         try
         {
             await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException e)
+        {
+            throw new ConcurrencyConflictException("Kayıt aynı anda başka bir işlemle değiştirildi.", e);
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {

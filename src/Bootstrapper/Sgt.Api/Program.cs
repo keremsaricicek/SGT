@@ -67,6 +67,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 builder.Services.AddExceptionHandler<ConcurrencyConflictHandler>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IClock, SystemClock>();
+builder.Services.AddSingleton<Sgt.BuildingBlocks.Printing.IPdfRenderer, Sgt.BuildingBlocks.Infrastructure.Printing.PdfSharpRenderer>();
 builder.Services.AddScoped<IRequestContext, HttpRequestContext>();
 
 // Kimlik: Keycloak (OIDC) token'ı doğrulanır; yetki SGT yetki panelindedir (ADR-0003).

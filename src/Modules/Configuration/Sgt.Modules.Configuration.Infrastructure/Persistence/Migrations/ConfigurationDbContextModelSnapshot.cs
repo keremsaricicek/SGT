@@ -104,6 +104,89 @@ namespace Sgt.Modules.Configuration.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", "configuration");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Configuration.Infrastructure.Persistence.CodeListEntryRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("ListKind")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("list_kind");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("NameTr")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_tr");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "ListKind", "Code")
+                        .HasName("pk_code_list_entries");
+
+                    b.ToTable("code_list_entries", "configuration", t =>
+                        {
+                            t.HasCheckConstraint("ck_code_list_entries_code", "code ~ '^[A-Z0-9_]{2,50}$'");
+
+                            t.HasCheckConstraint("ck_code_list_entries_list", "list_kind IN ('REASON_CODE','PAYMENT_METHOD','DOCUMENT_TYPE','VOID_REASON','INCIDENT_TYPE')");
+
+                            t.HasCheckConstraint("ck_code_list_entries_names", "length(btrim(name_tr)) BETWEEN 1 AND 100 AND length(btrim(name_en)) BETWEEN 1 AND 100 AND sort_order BETWEEN 0 AND 10000");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Configuration.Infrastructure.Persistence.ExchangeRateRow", b =>
                 {
                     b.Property<Guid>("Id")

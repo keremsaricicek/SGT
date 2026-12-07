@@ -24,4 +24,19 @@ public static class ConfigurationErrors
 
     public static readonly Error MarkerAlreadySet =
         new("Configuration.MarkerAlreadySet", "Bu işaret bu tenant'ta zaten konmuş.", ErrorKind.Conflict);
+
+    public static readonly Error UnknownCodeList =
+        new("Configuration.UnknownCodeList", "Bilinmeyen kod listesi.");
+
+    public static readonly Error InvalidEntryCode =
+        new("Configuration.InvalidEntryCode", "Kod 2-50 karakter (büyük harf, rakam, _) olmalıdır.");
+
+    public static readonly Error InvalidEntryName =
+        new("Configuration.InvalidEntryName", "Türkçe ve İngilizce ad 1-100 karakter, sıra 0-10000 olmalıdır.");
+
+    public static readonly Error CodeEntryExists =
+        new("Configuration.CodeEntryExists", "Bu kod listede zaten var (farklı ad/sıra ile); düzenleme ucunu kullanın.", ErrorKind.Conflict);
+
+    public static readonly Error CodeEntryNotFound =
+        new("Configuration.CodeEntryNotFound", "Kod listesi kaydı bulunamadı.", ErrorKind.NotFound);
 }

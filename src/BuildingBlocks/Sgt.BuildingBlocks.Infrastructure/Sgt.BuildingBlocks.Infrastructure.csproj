@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\Sgt.BuildingBlocks\Sgt.BuildingBlocks.csproj" />
@@ -7,6 +7,13 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.4" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <!-- PDF: PDFsharp (MIT lisans). Yazı tipi: Liberation Sans (SIL OFL 1.1, gömülü; Türkçe karakterler tam). -->
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" /> <!-- PDFsharp geçişli bağımlılığı güvenlik açıklı 8.0.1 çekiyor -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Printing\Fonts\*.ttf" />
   </ItemGroup>
 
   <PropertyGroup>

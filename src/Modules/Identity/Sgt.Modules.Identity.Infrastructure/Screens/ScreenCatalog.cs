@@ -19,6 +19,8 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("admin.settings", Product.Core, ["exchange_rate"]),
         new("admin.licenses", Product.Core, []),
         new("admin.integrations", Product.Core, ["reprocess"]),
+        new("admin.code_lists", Product.Core, ["define", "edit", "deactivate"]),
+        new("approvals.inbox", Product.Core, []),
 
         // Oyuncu
         new("player.search", Product.SPlus, []),
@@ -49,6 +51,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("slot.manual_entry", Product.SPlus, ["enter", "import"]),
         new("slot.machines_setup", Product.SPlus, ["define"]),
         new("slot.sessions", Product.SPlus, ["card_in", "card_out"]),
+        new("slot.tito", Product.SPlus, ["issue", "void", "expire"]),
         new("slot.integration", Product.SPlus, ["map", "ingest"]),
 
         // S Slot (Spec 051; lisans anahtarı S Slot, S Plus gerekmez). Alan "slot" olduğundan slot müdürü şablonu bunları kapsar.
@@ -60,16 +63,18 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("slot.drop_count", Product.SSlot, ["count", "request_reversal", "approve_reversal"]),
 
         // Kasa
-        new("cage.shift", Product.SPlus, ["open", "close", "count"]),
+        new("cage.shift", Product.SPlus, ["open", "close", "count", "print"]),
         new("cage.cash", Product.SPlus, ["cash_in", "cash_out"]),
         new("cage.chips", Product.SPlus, ["sell", "redeem"]),
         new("cage.exchange", Product.SPlus, ["exchange"]),
         new("cage.adjustment", Product.SPlus, ["request", "approve"]),
         new("cage.summary", Product.SPlus, []),
+        new("cage.receipt", Product.SPlus, ["print"]),
         new("cage.comp_payout", Product.SPlus, ["pay", "approve"]),
         new("cage.fb_cash", Product.SPlus, ["apply"]),
         new("cage.staff_payouts", Product.SPlus, ["apply"]),
         new("cage.handpay", Product.SPlus, ["pay"]),
+        new("cage.tito", Product.SPlus, ["redeem"]),
         new("cage.hotel_cash", Product.SPlus, ["apply"]),
         new("settings.finance", Product.SPlus, ["propose", "approve"]),
         new("vault.stock", Product.SPlus, []),
