@@ -4,7 +4,7 @@ using Sgt.BuildingBlocks.Infrastructure.Messaging;
 namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence;
 
 /// <summary>GamingFloor şeması. rating_corrections append-only'dir (Spec 007 KK6).</summary>
-public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : DbContext(options)
+public sealed partial class FloorDbContext(DbContextOptions<FloorDbContext> options) : DbContext(options)
 {
     public const string Schema = "gaming_floor";
 
@@ -24,6 +24,7 @@ public sealed class FloorDbContext(DbContextOptions<FloorDbContext> options) : D
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.AddOutboxAndInbox();
+        ConfigureDealers(modelBuilder);
 
         modelBuilder.Entity<TableRow>(e =>
         {

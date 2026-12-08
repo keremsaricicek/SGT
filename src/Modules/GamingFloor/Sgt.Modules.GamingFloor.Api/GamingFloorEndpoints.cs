@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Web;
+using Sgt.Modules.GamingFloor.Application.Dealers;
 using Sgt.Modules.GamingFloor.Application.Hands;
 using Sgt.Modules.GamingFloor.Application.Ratings;
 using Sgt.Modules.GamingFloor.Application.Rfid;
@@ -20,6 +21,9 @@ public sealed record DefineTableRequest(
     string Code, GameType GameType, string Currency, decimal MinBet, decimal MaxBet, decimal HouseEdgePercent, int HandsPerHour, string ReasonCode);
 
 public sealed record FloorReasonRequest(string ReasonCode);
+
+/// <summary>AssignmentId idempotency anahtarıdır. DealerCode personel kısa kodudur (A-Z, 0-9, -); kişisel veri yazılmaz.</summary>
+public sealed record AssignDealerRequest(Guid AssignmentId, Guid TableId, Guid DealerId, string DealerCode, string ReasonCode);
 
 /// <summary>Düzenleme: kod ve para birimi değişmez (Spec 058).</summary>
 public sealed record UpdateTableRequest(GameType GameType, decimal MinBet, decimal MaxBet, decimal HouseEdgePercent, int HandsPerHour, string ReasonCode);
@@ -203,6 +207,31 @@ public static class GamingFloorEndpoints
             .RequirePermission("player.locator:view")
             .Produces<PlayerLocationDto>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status204NoContent)
+            .ProducesQueryProblems();
+
+        api.MapPost("/dealer-assignments", async (AssignDealerRequest body, IRequestContext request, ICommandHandler<AssignDealerCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new AssignDealerCommand(request.TenantId, body.AssignmentId, body.TableId, body.DealerId, body.DealerCode, audit), ct))
+                .ToHttp(id => Results.Created($"/api/v1/floor/dealer-assignments/{id}", new CreatedId(id)))))
+            .RequirePermission("live.dealer_rotation:assign")
+            .ProducesCreatedCommand();
+
+        api.MapPost("/dealer-assignments/{assignmentId:guid}/end", async (Guid assignmentId, FloorReasonRequest body, IRequestContext request, ICommandHandler<EndDealerAssignmentCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new EndDealerAssignmentCommand(request.TenantId, assignmentId, audit), ct)).ToHttp()))
+            .RequirePermission("live.dealer_rotation:end")
+            .ProducesNoContentCommand();
+
+        api.MapGet("/dealer-assignments", async (Guid? tableId, bool? openOnly, DateTimeOffset? from, DateTimeOffset? to, int? take, IRequestContext request, IQueryHandler<ListDealerAssignmentsQuery, IReadOnlyList<DealerAssignmentView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new ListDealerAssignmentsQuery(request.TenantId, tableId, openOnly ?? true, from, to, take ?? 100), ct)))
+            .RequirePermission("live.dealer_rotation:view")
+            .Produces<IReadOnlyList<DealerAssignmentView>>(StatusCodes.Status200OK)
+            .ProducesQueryProblems();
+
+        api.MapGet("/locations", async (Guid? tableId, IRequestContext request, IQueryHandler<ListFloorLocationsQuery, IReadOnlyList<FloorLocationView>> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new ListFloorLocationsQuery(request.TenantId, tableId), ct)))
+            .RequirePermission("player.locator:view")
+            .Produces<IReadOnlyList<FloorLocationView>>(StatusCodes.Status200OK)
             .ProducesQueryProblems();
 
         var slots = api.MapGroup("/slots");

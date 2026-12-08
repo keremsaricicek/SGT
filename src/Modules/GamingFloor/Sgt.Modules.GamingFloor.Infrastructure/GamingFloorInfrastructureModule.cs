@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
 using Sgt.Modules.GamingFloor.Application.Devices;
+using Sgt.Modules.GamingFloor.Application.Dealers;
 using Sgt.Modules.GamingFloor.Application.Hands;
 using Sgt.Modules.GamingFloor.Application.Ports;
 using Sgt.Modules.GamingFloor.Application.Ratings;
@@ -81,6 +82,11 @@ public static class GamingFloorInfrastructureModule
         services.AddScoped<IQueryHandler<GetSlotFloorQuery, IReadOnlyList<SlotFloorRow>>, GetSlotFloorHandler>();
         services.AddScoped<IQueryHandler<GetSlotMachineQuery, SlotMachineView?>, GetSlotMachineHandler>();
         services.AddScoped<IIntegrationEventHandler<SlotMetersReportedV1>, SlotMetersReportedHandler>();
+        services.AddScoped<IDealerAssignmentRepository, DealerAssignmentRepository>();
+        services.AddScoped<ICommandHandler<AssignDealerCommand, Guid>, AssignDealerHandler>();
+        services.AddScoped<ICommandHandler<EndDealerAssignmentCommand>, EndDealerAssignmentHandler>();
+        services.AddScoped<IQueryHandler<ListDealerAssignmentsQuery, IReadOnlyList<DealerAssignmentView>>, ListDealerAssignmentsHandler>();
+        services.AddScoped<IQueryHandler<ListFloorLocationsQuery, IReadOnlyList<FloorLocationView>>, ListFloorLocationsHandler>();
         return services;
     }
 

@@ -39,6 +39,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("live.tables", Product.SPlus, ["define", "edit", "deactivate"]),
         new("live.table_session", Product.SPlus, ["open", "close"]),
         new("live.rating", Product.SPlus, ["start", "finish", "correct"]),
+        new("live.dealer_rotation", Product.SPlus, ["assign", "end"]),
         new("live.hands", Product.SPlus, ["record"]),
         new("live.chip_tracking", Product.SPlus, []),
         new("live.devices", Product.SPlus, ["register", "rotate", "revoke"]),

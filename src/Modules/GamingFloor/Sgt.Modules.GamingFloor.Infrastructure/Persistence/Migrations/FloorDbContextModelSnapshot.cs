@@ -193,6 +193,88 @@ namespace Sgt.Modules.GamingFloor.Infrastructure.Persistence.Migrations
                     b.ToTable("chip_entries", "gaming_floor");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.GamingFloor.Infrastructure.Persistence.DealerAssignmentRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("DealerCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("dealer_code");
+
+                    b.Property<Guid>("DealerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dealer_id");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("TableCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("table_code");
+
+                    b.Property<Guid>("TableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("table_id");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_dealer_assignments");
+
+                    b.HasIndex("TenantId", "DealerId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dealer_assignments_open_dealer")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("TenantId", "StartedAt")
+                        .HasDatabaseName("ix_dealer_assignments_tenant_id_started_at");
+
+                    b.HasIndex("TenantId", "TableId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dealer_assignments_open_table")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.ToTable("dealer_assignments", "gaming_floor", t =>
+                        {
+                            t.HasCheckConstraint("ck_dealer_assignments_code", "dealer_code ~ '^[A-Z0-9-]{1,20}$'");
+
+                            t.HasCheckConstraint("ck_dealer_assignments_period", "ended_at IS NULL OR ended_at >= started_at");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.GamingFloor.Infrastructure.Persistence.MeterReadingRow", b =>
                 {
                     b.Property<Guid>("Id")
