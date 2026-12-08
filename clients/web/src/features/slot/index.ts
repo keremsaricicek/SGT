@@ -11,3 +11,5 @@ export { DropCountPage } from "./components/DropCountPage";
 export { SessionsPage } from "./components/SessionsPage";
 export { IntegrationPage } from "./components/IntegrationPage";
 export { CageHandpayPage } from "./components/CageHandpayPage";
+/** Progressive jackpot (Spec 075): tanım, katkı, vuruş talebi, dört göz onayı, hareketler. */
+export { ProgressivePage } from "./components/ProgressivePage";

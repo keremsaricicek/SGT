@@ -53,6 +53,11 @@ function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Etkin menü öğesi: eşleşen en uzun yol (ör. /masalar/dealer, /masalar'dan önce gelse de). */
+function activeEntry(entries: readonly NavEntry[], pathname: string): NavEntry | undefined {
+  return entries.filter((e) => isActive(pathname, e.href)).sort((a, b) => b.href.length - a.href.length)[0];
+}
+
 /** Alt+1…9 ile menüdeki ekranı açar (Spec 013 KK10). */
 function useNavShortcuts(entries: readonly NavEntry[]) {
   const router = useRouter();
@@ -109,7 +114,8 @@ function ProductSwitcher({ product, available, onSwitch }: { product: ProductId;
 function SideNav({ entries, product }: { entries: readonly NavEntry[]; product: ProductId }) {
   const { t } = useI18n();
   const pathname = usePathname();
-  const current = (href: string) => (isActive(pathname, href) ? "page" : undefined);
+  const activeHref = activeEntry(entries, pathname)?.href;
+  const current = (href: string) => (href === activeHref ? "page" : undefined);
   return (
     <nav className="sidenav product-enter" aria-label="menu" key={product}>
       <div className="nav-group">
@@ -160,7 +166,7 @@ function StatusBar({ entries }: { entries: readonly NavEntry[] }) {
   const auth = useAuth();
   const terminal = useTerminal();
   const pathname = usePathname();
-  const screen = entries.find((e) => isActive(pathname, e.href))?.screen;
+  const screen = activeEntry(entries, pathname)?.screen;
   return (
     <footer className="statusbar">
       <span className={`status-cell ${loading ? "status-busy" : "status-ready"}`} role="status">
@@ -200,7 +206,7 @@ function StatusBar({ entries }: { entries: readonly NavEntry[] }) {
 }
 
 /** Panel kabuğu (Spec 013 KK4): uygulama çubuğu, gruplu yan menü, çalışma alanı ve durum çubuğu. */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, topbar }: { children: ReactNode; topbar?: ReactNode }) {
   const { t } = useI18n();
   const auth = useAuth();
   const { policy } = useAccess();
@@ -221,6 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ProductSwitcher product={product} available={available} onSwitch={switchTo} />
         <span className="titlebar-spacer" />
         <div className="titlebar-group">
+          {topbar}
           <TerminalEditor />
           <span className="titlebar-user">
             {auth.userName}

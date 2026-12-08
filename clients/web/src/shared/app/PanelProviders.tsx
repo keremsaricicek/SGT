@@ -17,7 +17,7 @@ const CONFIG = readConfig();
 const MISSING = missingAuthConfig(CONFIG);
 
 /** Giriş yapılmamışsa giriş ekranı; yapılmışsa API, menü ve kabuk. */
-export function PanelProviders({ children }: { children: ReactNode }) {
+export function PanelProviders({ children, topbar }: { children: ReactNode; topbar?: ReactNode }) {
   const auth = useAuth();
   const t = useT();
   const pathname = usePathname();
@@ -68,7 +68,7 @@ export function PanelProviders({ children }: { children: ReactNode }) {
   return (
     <ApiProvider options={apiOptions}>
       <AccessProvider>
-        <AppShell>{children}</AppShell>
+        <AppShell topbar={topbar}>{children}</AppShell>
       </AccessProvider>
     </ApiProvider>
   );
