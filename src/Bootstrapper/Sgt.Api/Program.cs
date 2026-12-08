@@ -10,6 +10,8 @@ using Sgt.Modules.Accounting.Api;
 using Sgt.Modules.Accounting.Infrastructure;
 using Sgt.Modules.Hotel.Api;
 using Sgt.Modules.Hotel.Infrastructure;
+using Sgt.Modules.Notifications.Api;
+using Sgt.Modules.Notifications.Infrastructure;
 using Sgt.Modules.Slot.Api;
 using Sgt.Modules.Slot.Infrastructure;
 using Sgt.Modules.HumanResources.Api;
@@ -124,6 +126,7 @@ builder.Services.AddHumanResourcesModule(
     anonymizationRetentionYears: builder.Configuration.GetValue<int?>("HumanResources:AnonymizationRetentionYears"));
 builder.Services.AddHotelModule(connectionString);
 builder.Services.AddSlotModule(connectionString);
+builder.Services.AddNotificationsModule(connectionString);
 
 // Kişisel veri anahtarları secret manager'dan gelir (ADR-0005).
 builder.Services.AddSingleton<IPersonalDataProtector>(_ => AesGcmPersonalDataProtector.FromBase64(
@@ -156,6 +159,7 @@ app.MapAccountingEndpoints();
 app.MapHumanResourcesEndpoints();
 app.MapHotelEndpoints();
 app.MapSlotEndpoints();
+app.MapNotificationsEndpoints();
 app.MapOutboxAdminEndpoints();
 app.MapApprovalInboxEndpoints();
 
@@ -178,6 +182,7 @@ if (migrateOnly || demoOptions is not null || app.Environment.IsDevelopment())
     await scope.ServiceProvider.MigrateHumanResourcesDatabase(default);
     await scope.ServiceProvider.MigrateHotelDatabase(default);
     await scope.ServiceProvider.MigrateSlotDatabase(default);
+    await scope.ServiceProvider.MigrateNotificationsDatabase(default);
 
     if (migrateOnly)
     {

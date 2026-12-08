@@ -17,6 +17,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("admin.permission_history", Product.Core, []),
         new("admin.audit", Product.Core, []),
         new("admin.settings", Product.Core, ["exchange_rate"]),
+        new("admin.notifications", Product.Core, ["publish"]),
         new("admin.licenses", Product.Core, []),
         new("admin.integrations", Product.Core, ["reprocess"]),
         new("admin.code_lists", Product.Core, ["define", "edit", "deactivate"]),

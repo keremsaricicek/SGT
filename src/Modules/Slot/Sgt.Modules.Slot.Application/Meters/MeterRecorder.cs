@@ -92,7 +92,7 @@ public sealed class MeterRecorder(
 }
 
 /// <summary>Anormal sayaç düşüşü uyarısı üretir ve kaydeder (reddedilen okuma kendisi kaydedilmez).</summary>
-public sealed class MeterAlertRaiser(IAlertRepository alerts, ISlotUnitOfWork unitOfWork, IClock clock)
+public sealed class MeterAlertRaiser(IAlertRepository alerts, ISlotUnitOfWork unitOfWork, IClock clock, ISlotOutbox? outbox = null)
 {
     /// <summary>Okuma zaman penceresi (gelecek/çok eski) ve uyarı zaman damgası için tek saat kaynağı.</summary>
     public DateTimeOffset UtcNow => clock.UtcNow;
@@ -108,6 +108,9 @@ public sealed class MeterAlertRaiser(IAlertRepository alerts, ISlotUnitOfWork un
         }
 
         alerts.Add(alert);
+        outbox?.Add(new Notifications.Contracts.NotificationRequestedV1(
+            Guid.NewGuid(), Guid.NewGuid(), clock.UtcNow, tenantId, Notifications.Contracts.NotificationKinds.MeterDecrease, "Warning", "Sayaç düşüşü",
+            $"{machine.AssetNumber}: sayaç önceki okumadan küçük geldi.", null, "slot.alerts:view", $"alert:{alert.Id}"));
         await unitOfWork.Commit(ct);
     }
 }

@@ -86,6 +86,11 @@
     <ProjectReference Include="..\..\src\Modules\Slot\Sgt.Modules.Slot.Application\Sgt.Modules.Slot.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Slot\Sgt.Modules.Slot.Infrastructure\Sgt.Modules.Slot.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Slot\Sgt.Modules.Slot.Api\Sgt.Modules.Slot.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Notifications\Sgt.Modules.Notifications.Contracts\Sgt.Modules.Notifications.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Notifications\Sgt.Modules.Notifications.Domain\Sgt.Modules.Notifications.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Notifications\Sgt.Modules.Notifications.Application\Sgt.Modules.Notifications.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Notifications\Sgt.Modules.Notifications.Infrastructure\Sgt.Modules.Notifications.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Notifications\Sgt.Modules.Notifications.Api\Sgt.Modules.Notifications.Api.csproj" />
   </ItemGroup>
 
 </Project>
