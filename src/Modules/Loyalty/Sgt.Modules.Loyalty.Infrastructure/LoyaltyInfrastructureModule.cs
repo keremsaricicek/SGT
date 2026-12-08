@@ -77,6 +77,7 @@ public static class LoyaltyInfrastructureModule
         services.AddScoped<IQueryHandler<ListPointsAdjustmentsQuery, Result<PointsAdjustmentPage>>, ListPointsAdjustmentsHandler>();
         services.AddScoped<IDirectCompReader>(p => p.GetRequiredService<DirectCompRepository>());
         services.AddScoped<ICompPolicyStore, CompPolicyStore>();
+        services.AddScoped<GiverDayTotals>();
         services.AddScoped<CompContextReader>();
         services.AddScoped<CompRateProvider>();
         services.AddScoped<ILoyaltyInbox, LoyaltyInbox>();

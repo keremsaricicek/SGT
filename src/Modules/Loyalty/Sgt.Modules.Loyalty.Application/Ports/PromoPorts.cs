@@ -40,6 +40,9 @@ public interface IPromotionRepository
     /// <summary>[from, to) aralığında verilen, iptal/red olmayan kuponların TRY toplamı; oyuncu ve/veya veren filtresi (SQL toplamı).</summary>
     Task<decimal> IssuedTotalTry(TenantId tenantId, Guid? playerId, Guid? issuedBy, DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
 
+    /// <summary>(tenant, oyuncu, gün) için işlem boyunca süren kilit; oyuncu günlük toplam okuma/yazma yarışını serileştirir. Önce veren kilidi (GiverDayTotals.Lock), sonra bu alınır.</summary>
+    Task LockPlayerDay(TenantId tenantId, Guid playerId, BusinessDay day, CancellationToken ct);
+
     void AddCoupon(Coupon coupon);
 
     void UpdateCoupon(Coupon coupon);

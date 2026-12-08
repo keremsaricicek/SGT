@@ -142,7 +142,7 @@ public sealed record IssuedCoupon(Guid CouponId, string Code, string Status, str
 /// Kupon verir: kısıtlı oyuncuya verilmez; kampanya aktif/süresi içinde, toplam ve oyuncu sınırı altında olmalı. Eşik üstü kupon PendingApproval kalır (dört göz).
 /// Tekrar istek (aynı CouponId) aynı kuponu döner; yeniden hesaplama yok.
 /// </summary>
-public sealed class IssueCouponHandler(IPromotionRepository promotions, PromoEligibility eligibility, ICompPolicyStore policies, ICouponCodeGenerator codes, ILoyaltyOutbox outbox, ILoyaltyUnitOfWork unitOfWork)
+public sealed class IssueCouponHandler(IPromotionRepository promotions, PromoEligibility eligibility, ICompPolicyStore policies, GiverDayTotals totals, ICouponCodeGenerator codes, ILoyaltyOutbox outbox, ILoyaltyUnitOfWork unitOfWork)
     : ICommandHandler<IssueCouponCommand, IssuedCoupon>
 {
     private const int CodeAttempts = 5;
@@ -155,6 +155,10 @@ public sealed class IssueCouponHandler(IPromotionRepository promotions, PromoEli
             return existing.SameIssue(command.PromotionId, command.PlayerId) ? View(existing) : LoyaltyErrors.DuplicateRequestMismatch;
         }
 
+        // Önce veren (comp ile ortak) sonra oyuncu-gün kilidi; kampanya satırı kilitten SONRA okunur (bayat xmin yok). Sıra sabit: kilitlenme olmaz.
+        var day = BusinessDay.For(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(eligibility.Now, BusinessCalendar.TimeZone).DateTime));
+        await totals.Lock(command.TenantId, command.Audit.Actor, day, ct);
+        await promotions.LockPlayerDay(command.TenantId, command.PlayerId, day, ct);
         var promotion = await promotions.Get(command.TenantId, command.PromotionId, ct);
         if (promotion is null)
         {
@@ -199,9 +203,13 @@ public sealed class IssueCouponHandler(IPromotionRepository promotions, PromoEli
 
         // Eşik ve günlük limit tesis politikasından (CompPolicy); parçalama (structuring) için oyuncu ve veren günlük toplamı sayılır.
         var policy = await policies.Current(command.TenantId, ct);
-        var day = BusinessDay.For(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, BusinessCalendar.TimeZone).DateTime));
         var tryAmount = decimal.Round(promotion.Value.Amount * rate.Value, 2, MidpointRounding.AwayFromZero);
-        var issuerToday = await promotions.IssuedTotalTry(command.TenantId, null, command.Audit.Actor.Value, day.Start, day.End, ct);
+        if (tryAmount > policy.MaxPerComp)
+        {
+            return LoyaltyErrors.CompAboveCeiling;
+        }
+
+        var issuerToday = await totals.Total(command.TenantId, command.Audit.Actor, day, null, ct);
         if (issuerToday + tryAmount > policy.DailyUserLimit)
         {
             return LoyaltyErrors.CompDailyLimitExceeded;

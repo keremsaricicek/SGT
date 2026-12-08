@@ -26,7 +26,7 @@ public sealed class DirectCompTests
 
     private DecideDirectCompHandler Decide() => new(_comps, _players, Context(), Rates(), _unitOfWork);
 
-    private CompContextReader Context() => new(_policies, _comps, _clock);
+    private CompContextReader Context() => new(_policies, new GiverDayTotals(_comps, new FakePromos()), _clock);
 
     private CompRateProvider Rates() => new(_rates, _clock);
 

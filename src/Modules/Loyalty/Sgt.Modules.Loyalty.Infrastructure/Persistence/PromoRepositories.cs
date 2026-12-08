@@ -26,7 +26,7 @@ internal sealed class CouponCodeGenerator : ICouponCodeGenerator
     });
 }
 
-internal sealed class PromotionRepository(LoyaltyDbContext db) : IPromotionRepository
+internal sealed class PromotionRepository(LoyaltyDbContext db, TrackedLoyalty tracked) : IPromotionRepository
 {
     private readonly Dictionary<Guid, PromotionRow> _promotions = [];
     private readonly Dictionary<Guid, CouponRow> _coupons = [];
@@ -86,6 +86,13 @@ internal sealed class PromotionRepository(LoyaltyDbContext db) : IPromotionRepos
     public async Task<decimal> IssuedTotalTry(TenantId tenantId, Guid? playerId, Guid? issuedBy, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
         await db.Coupons.Where(r => r.TenantId == tenantId.Value && r.Status != "Voided" && r.IssuedAt >= from && r.IssuedAt < to
             && (playerId == null || r.PlayerId == playerId) && (issuedBy == null || r.IssuedBy == issuedBy)).SumAsync(r => (decimal?)r.TryAmount, ct) ?? 0m;
+
+    public async Task LockPlayerDay(TenantId tenantId, Guid playerId, BusinessDay day, CancellationToken ct)
+    {
+        tracked.Transaction ??= await db.Database.BeginTransactionAsync(ct);
+        var key = $"loyalty.coupon-player:{tenantId.Value:N}:{playerId:N}:{day.Date:yyyyMMdd}";
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+    }
 
     public void AddCoupon(Coupon c)
     {

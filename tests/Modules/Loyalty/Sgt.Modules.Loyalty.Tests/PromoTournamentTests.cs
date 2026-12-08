@@ -43,6 +43,8 @@ internal sealed class FakePromos : IPromotionRepository
         Task.FromResult(Coupons.Where(c => c.TenantId == tenantId && c.Status != CouponStatus.Voided && c.IssuedAt >= from && c.IssuedAt < to
             && (playerId is null || c.PlayerId == playerId) && (issuedBy is null || c.IssuedBy.Value == issuedBy)).Sum(c => c.TryAmount));
 
+    public Task LockPlayerDay(TenantId tenantId, Guid playerId, BusinessDay day, CancellationToken ct) => Task.CompletedTask;
+
     public void AddCoupon(Coupon coupon) => Coupons.Add(coupon);
 
     public void UpdateCoupon(Coupon coupon)
@@ -108,6 +110,23 @@ internal sealed class PromoRates : IExchangeRateQuery
         Task.FromResult<ExchangeRateDto?>(new ExchangeRateDto(currency, 39m, 40m, at));
 }
 
+/// <summary>Doğrudan comp deposu yerine geçer: verenin o günkü comp toplamı elle verilir.</summary>
+internal sealed class PromoComps : IDirectCompRepository
+{
+    public Dictionary<UserId, decimal> Given { get; } = [];
+
+    public Task<DirectComp?> Get(TenantId tenantId, Guid compId, CancellationToken ct) => Task.FromResult<DirectComp?>(null);
+
+    public void Add(DirectComp comp)
+    {
+    }
+
+    public Task<decimal> CommittedTotalTry(TenantId tenantId, UserId giver, BusinessDay day, Guid? excludeCompId, CancellationToken ct) =>
+        Task.FromResult(Given.GetValueOrDefault(giver));
+
+    public Task LockGiverDay(TenantId tenantId, UserId giver, BusinessDay day, CancellationToken ct) => Task.CompletedTask;
+}
+
 internal sealed class PromoPolicies : ICompPolicyStore
 {
     public CompPolicy Policy { get; set; } = CompPolicy.Create(5_000m, 500m, 10_000m).Value;
@@ -145,6 +164,7 @@ public sealed class PromoTournamentTests
     private static AuditContext Audit(UserId? who = null) => new(who ?? UserId.New(), "T1", ReasonCode.Of("PROMO"), Guid.NewGuid());
 
     private readonly PromoPolicies _policies = new();
+    private readonly PromoComps _comps = new();
 
     private async Task<Guid> DefinePromo(decimal value = 100m, int total = 10, int perPlayer = 2, string code = "WELCOME", string currency = "TRY", bool approve = true)
     {
@@ -164,7 +184,7 @@ public sealed class PromoTournamentTests
         new DecidePromotionHandler(_promos, Eligibility, _outbox, _uow).Handle(new DecidePromotionCommand(Tenant, id, approve, audit ?? Audit()), default);
 
     private Task<Result<IssuedCoupon>> Issue(Guid promo, Guid player, Guid? couponId = null, AuditContext? audit = null) =>
-        new IssueCouponHandler(_promos, Eligibility, _policies, new SeqCodes(), _outbox, _uow).Handle(new IssueCouponCommand(Tenant, couponId ?? Guid.NewGuid(), promo, player, audit ?? Audit()), default);
+        new IssueCouponHandler(_promos, Eligibility, _policies, new GiverDayTotals(_comps, _promos), new SeqCodes(), _outbox, _uow).Handle(new IssueCouponCommand(Tenant, couponId ?? Guid.NewGuid(), promo, player, audit ?? Audit()), default);
 
     private Task<Result<RedeemedCoupon>> Redeem(string code, Guid? requestId = null) =>
         new RedeemCouponHandler(_promos, Eligibility, _outbox, _uow).Handle(new RedeemCouponCommand(Tenant, requestId ?? Guid.NewGuid(), code, Audit()), default);
@@ -365,6 +385,30 @@ public sealed class PromoTournamentTests
         Assert.True((await Issue(promo, Guid.NewGuid(), audit: host)).IsSuccess);
         Assert.Equal(LoyaltyErrors.CompDailyLimitExceeded, (await Issue(promo, Guid.NewGuid(), audit: host)).Error);
         Assert.True((await Issue(promo, Guid.NewGuid(), audit: Audit())).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Issuer_daily_total_is_one_combined_figure_with_direct_comps_and_coupons()
+    {
+        var promo = await DefinePromo(value: 400m, total: 10, perPlayer: 5);
+        var host = Audit();
+        _comps.Given[host.Actor] = 9_300m; // doğrudan comp'lar
+        var context = new CompContextReader(_policies, new GiverDayTotals(_comps, _promos), _clock);
+
+        Assert.True((await Issue(promo, Guid.NewGuid(), audit: host)).IsSuccess); // 9.700
+        Assert.Equal(LoyaltyErrors.CompDailyLimitExceeded, (await Issue(promo, Guid.NewGuid(), audit: host)).Error); // 10.100 > 10.000
+
+        var ctx = await context.For(Tenant, host.Actor, default);
+        Assert.Equal(9_700m, ctx.GivenTodayTry); // comp tarafı kuponu da görür
+    }
+
+    [Fact]
+    public async Task Coupon_above_the_per_item_ceiling_is_rejected()
+    {
+        _policies.Policy = CompPolicy.Create(300m, 200m, 10_000m).Value;
+        var promo = await DefinePromo(value: 400m);
+
+        Assert.Equal(LoyaltyErrors.CompAboveCeiling, (await Issue(promo, Guid.NewGuid())).Error);
     }
 
     [Fact]

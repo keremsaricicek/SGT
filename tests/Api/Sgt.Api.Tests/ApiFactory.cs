@@ -13,6 +13,7 @@ using Sgt.BuildingBlocks;
 using Sgt.Modules.Accounting.Infrastructure;
 using Sgt.Modules.Hotel.Infrastructure;
 using Sgt.Modules.Slot.Infrastructure;
+using Sgt.Modules.Notifications.Infrastructure;
 using Sgt.Modules.HumanResources.Infrastructure;
 using Sgt.Modules.Assistant.Infrastructure;
 using Sgt.Modules.Audit.Infrastructure;
@@ -82,6 +83,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await scope.ServiceProvider.MigrateHumanResourcesDatabase(default);
         await scope.ServiceProvider.MigrateHotelDatabase(default);
         await scope.ServiceProvider.MigrateSlotDatabase(default);
+        await scope.ServiceProvider.MigrateNotificationsDatabase(default);
         await IdentityDevelopmentSeed.Run(scope.ServiceProvider, Tenant, SuperAdmin, [Product.SPlus, Product.SVista, Product.Assistant, Product.SSlot], default);
     }
 
