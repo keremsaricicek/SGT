@@ -45,15 +45,56 @@ public sealed record SearchGuestsQuery(TenantId TenantId, string Term, string? C
 /// <summary>Sayfa: HasMore true ise sonuç kesilmiştir ve NextCursor ile devam edilir (sessiz kesme yok).</summary>
 public sealed record GuestPage(IReadOnlyList<GuestView> Items, string? NextCursor, bool HasMore);
 
+/// <summary>
+/// Profil güncelleme: VipLevel None/Vip/Vvip; Preferences en çok 500, Notes en çok 1000 karakter (boş = temizle). Serbest metinlere kişisel/sağlık verisi YAZILMAZ;
+/// depolamada şifrelenir. Aynı değerlerle tekrar etkisizdir; eşzamanlı değişiklik 409.
+/// </summary>
+public sealed record UpdateGuestProfileCommand(TenantId TenantId, Guid GuestId, string VipLevel, string? Preferences, string? Notes, AuditContext Audit);
+
+public sealed class UpdateGuestProfileHandler(IGuestRepository guests, IClock clock, IHotelUnitOfWork unitOfWork) : ICommandHandler<UpdateGuestProfileCommand>
+{
+    public async Task<Result> Handle(UpdateGuestProfileCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var guest = await guests.Get(command.TenantId, command.GuestId, ct);
+        if (guest is null)
+        {
+            return HotelErrors.GuestNotFound;
+        }
+
+        var done = guest.UpdateProfile(command.VipLevel, command.Preferences, command.Notes, command.Audit, clock.UtcNow);
+        if (done.IsFailure)
+        {
+            return done;
+        }
+
+        await unitOfWork.Commit(ct);
+        return Result.Success();
+    }
+}
+
+public sealed record GetGuestProfileQuery(TenantId TenantId, Guid GuestId);
+
+public sealed record GuestProfileView(Guid GuestId, string VipLevel, string? Preferences, string? Notes);
+
+public sealed class GetGuestProfileHandler(IGuestRepository guests) : IQueryHandler<GetGuestProfileQuery, GuestProfileView?>
+{
+    public async Task<GuestProfileView?> Handle(GetGuestProfileQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return await guests.Get(query.TenantId, query.GuestId, ct) is { } g ? new GuestProfileView(g.Id, g.VipLevel.ToString(), g.Preferences, g.Notes) : null;
+    }
+}
+
 public sealed record GetGuestQuery(TenantId TenantId, Guid GuestId);
 
 /// <summary>Belge numarasının yalnız son 4 hanesi görünür (Spec 041 KK3).</summary>
-public sealed record GuestView(Guid Id, string FirstName, string LastName, string Nationality, string DocumentType, string DocumentLast4, Guid? PlayerId);
+public sealed record GuestView(Guid Id, string FirstName, string LastName, string Nationality, string DocumentType, string DocumentLast4, Guid? PlayerId, string VipLevel);
 
 public static class GuestViews
 {
     public static GuestView Of(Guest g) =>
-        new(g.Id, g.FirstName, g.LastName, g.Nationality, g.DocumentType.ToString(), g.DocumentNumber.Length <= 4 ? g.DocumentNumber : g.DocumentNumber[^4..], g.PlayerId);
+        new(g.Id, g.FirstName, g.LastName, g.Nationality, g.DocumentType.ToString(), g.DocumentNumber.Length <= 4 ? g.DocumentNumber : g.DocumentNumber[^4..], g.PlayerId, g.VipLevel.ToString());
 }
 
 public sealed class SearchGuestsHandler(IGuestRepository guests) : IQueryHandler<SearchGuestsQuery, Result<GuestPage>>

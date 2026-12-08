@@ -21,6 +21,12 @@ public sealed record RegisterGuestRequest(
 /// <summary>ReservationId idempotency anahtarıdır. Resepsiyon rezervasyonu doğrudan Onaylı açılır.</summary>
 public sealed record CreateReservationRequest(Guid ReservationId, Guid RoomTypeId, DateOnly Arrival, DateOnly Departure, int Adults, Guid? GuestId, string ReasonCode, Guid? RatePlanId = null);
 
+/// <summary>
+/// VipLevel: None, Vip, Vvip. Preferences (en çok 500) ve Notes (en çok 1000 karakter) serbest metindir: kişisel veri, sağlık bilgisi, kart/belge numarası YAZMAYIN.
+/// Boş metin alanı temizler. Depolamada şifrelenir.
+/// </summary>
+public sealed record UpdateGuestProfileRequest(string VipLevel, string? Preferences, string? Notes, string ReasonCode);
+
 public sealed record ReservationDecisionRequest(bool Approve, string ReasonCode);
 
 public sealed record GuestAnonymizationRequest(Guid RequestId, string ReasonCode);
@@ -92,6 +98,14 @@ public static partial class HotelEndpoints
         api.MapGet("/guests/{guestId:guid}", async (Guid guestId, IRequestContext r, IQueryHandler<GetGuestQuery, GuestView?> h, CancellationToken ct) =>
             await h.Handle(new GetGuestQuery(r.TenantId, guestId), ct) is { } guest ? Results.Ok(guest) : ResultHttpExtensions.Problem(Domain.HotelErrors.GuestNotFound))
             .RequirePermission("hotel.guests:view").Produces<GuestView>(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound).ProducesQueryProblems();
+
+        api.MapPut("/guests/{guestId:guid}/profile", async (Guid guestId, UpdateGuestProfileRequest b, IRequestContext r, ICommandHandler<UpdateGuestProfileCommand> h, CancellationToken ct) =>
+            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new UpdateGuestProfileCommand(r.TenantId, guestId, b.VipLevel, b.Preferences, b.Notes, a), ct)).ToHttp()))
+            .RequirePermission("hotel.guests:update_profile").ProducesNoContentCommand();
+
+        api.MapGet("/guests/{guestId:guid}/profile", async (Guid guestId, IRequestContext r, IQueryHandler<GetGuestProfileQuery, GuestProfileView?> h, CancellationToken ct) =>
+            await h.Handle(new GetGuestProfileQuery(r.TenantId, guestId), ct) is { } profile ? Results.Ok(profile) : ResultHttpExtensions.Problem(Domain.HotelErrors.GuestNotFound))
+            .RequirePermission("hotel.guests:view_profile").Produces<GuestProfileView>(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound).ProducesQueryProblems();
 
         api.MapPost("/guests/{guestId:guid}/anonymizations", async (Guid guestId, GuestAnonymizationRequest b, IRequestContext r, ICommandHandler<RequestGuestAnonymizationCommand, Guid> h, CancellationToken ct) =>
             await WithReason(b.ReasonCode, r, async a => (await h.Handle(new RequestGuestAnonymizationCommand(r.TenantId, guestId, b.RequestId, a), ct))

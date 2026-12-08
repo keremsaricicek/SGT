@@ -820,6 +820,10 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasColumnType("char(2)")
                         .HasColumnName("nationality");
 
+                    b.Property<string>("NotesCipher")
+                        .HasColumnType("text")
+                        .HasColumnName("notes_cipher");
+
                     b.Property<string>("PhoneCipher")
                         .HasColumnType("text")
                         .HasColumnName("phone_cipher");
@@ -827,6 +831,10 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PlayerId")
                         .HasColumnType("uuid")
                         .HasColumnName("player_id");
+
+                    b.Property<string>("PreferencesCipher")
+                        .HasColumnType("text")
+                        .HasColumnName("preferences_cipher");
 
                     b.Property<int>("Touch")
                         .HasColumnType("integer")
@@ -837,6 +845,14 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("VipLevel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("None")
+                        .HasColumnName("vip_level");
 
                     b.HasKey("TenantId", "Id")
                         .HasName("pk_guests");
@@ -853,7 +869,10 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_guests_player")
                         .HasFilter("player_id IS NOT NULL");
 
-                    b.ToTable("guests", "hotel");
+                    b.ToTable("guests", "hotel", t =>
+                        {
+                            t.HasCheckConstraint("ck_guests_vip_level", "vip_level IN ('None','Vip','Vvip')");
+                        });
                 });
 
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.HousekeepingTaskRow", b =>

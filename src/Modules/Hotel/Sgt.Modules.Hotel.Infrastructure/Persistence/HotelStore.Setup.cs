@@ -169,7 +169,8 @@ internal sealed class GuestRepository(HotelDbContext db, TrackedHotel tracked, I
 
     private Guest ToDomain(GuestRow r) => Guest.Restore(
         r.Id, new TenantId(r.TenantId), r.FirstName, r.LastName, r.Nationality, r.BirthDate, Enum.Parse<GuestDocumentType>(r.DocumentType), protector.Unprotect(r.DocumentCipher),
-        r.PhoneCipher is null ? null : protector.Unprotect(r.PhoneCipher), r.PlayerId, r.AnonymizedAt);
+        r.PhoneCipher is null ? null : protector.Unprotect(r.PhoneCipher), r.PlayerId, r.AnonymizedAt,
+        Enum.Parse<GuestVipLevel>(r.VipLevel), r.PreferencesCipher is null ? null : protector.Unprotect(r.PreferencesCipher), r.NotesCipher is null ? null : protector.Unprotect(r.NotesCipher));
 }
 
 internal sealed class GuestAnonymizationRepository(HotelDbContext db, TrackedHotel tracked) : IGuestAnonymizationRepository
@@ -416,6 +417,9 @@ internal sealed partial class HotelUnitOfWork
             }).Entity;
             tracked.Guests[guest] = row;
             row.PlayerId = guest.PlayerId;
+            row.VipLevel = guest.VipLevel.ToString();
+            row.PreferencesCipher = guest.Preferences is null ? null : (row.PreferencesCipher is not null && protector.Unprotect(row.PreferencesCipher) == guest.Preferences ? row.PreferencesCipher : protector.Protect(guest.Preferences));
+            row.NotesCipher = guest.Notes is null ? null : (row.NotesCipher is not null && protector.Unprotect(row.NotesCipher) == guest.Notes ? row.NotesCipher : protector.Protect(guest.Notes));
             if (guest.IsAnonymized && row.AnonymizedAt is null)
             {
                 // Spec 054: tek denetimli yol; tetikleyici yalnız bu değişime izin verir.

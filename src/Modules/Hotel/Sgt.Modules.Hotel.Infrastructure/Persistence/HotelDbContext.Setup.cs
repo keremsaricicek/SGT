@@ -43,7 +43,7 @@ internal sealed partial class HotelDbContext
 
         modelBuilder.Entity<GuestRow>(e =>
         {
-            e.ToTable("guests");
+            e.ToTable("guests", t => t.HasCheckConstraint("ck_guests_vip_level", "vip_level IN ('None','Vip','Vvip')"));
             e.HasKey(g => new { g.TenantId, g.Id });
             e.HasIndex(g => new { g.TenantId, g.DocumentIndex }).IsUnique();
             e.HasIndex(g => new { g.TenantId, g.PlayerId }).IsUnique().HasFilter("player_id IS NOT NULL").HasDatabaseName("ux_guests_player");
@@ -53,6 +53,7 @@ internal sealed partial class HotelDbContext
             e.Property(g => g.Nationality).HasColumnType("char(2)");
             e.Property(g => g.DocumentType).HasMaxLength(20);
             e.Property(g => g.DocumentIndex).HasMaxLength(100);
+            e.Property(g => g.VipLevel).HasMaxLength(10).HasDefaultValue("None");
             e.Property(g => g.Version).IsRowVersion();
         });
 
@@ -166,6 +167,14 @@ internal sealed class GuestRow
     public string DocumentIndex { get; set; } = string.Empty;
 
     public string? PhoneCipher { get; set; }
+
+    public string VipLevel { get; set; } = "None";
+
+    /// <summary>Şifreli tercihler (AES-GCM, serbest metin).</summary>
+    public string? PreferencesCipher { get; set; }
+
+    /// <summary>Şifreli resepsiyon notları (AES-GCM, serbest metin).</summary>
+    public string? NotesCipher { get; set; }
 
     public Guid? PlayerId { get; set; }
 

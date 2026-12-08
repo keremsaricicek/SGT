@@ -81,6 +81,8 @@ public static class HotelInfrastructureModule
         services.AddScoped<ICommandHandler<RegisterGuestCommand, Guid>, RegisterGuestHandler>();
         services.AddScoped<IQueryHandler<SearchGuestsQuery, Result<GuestPage>>, SearchGuestsHandler>();
         services.AddScoped<IQueryHandler<GetGuestQuery, GuestView?>, GetGuestHandler>();
+        services.AddScoped<ICommandHandler<UpdateGuestProfileCommand>, UpdateGuestProfileHandler>();
+        services.AddScoped<IQueryHandler<GetGuestProfileQuery, GuestProfileView?>, GetGuestProfileHandler>();
 
         services.AddScoped<ICommandHandler<CreateReservationCommand, Guid>, CreateReservationHandler>();
         services.AddScoped<ICommandHandler<DecideReservationCommand>, DecideReservationHandler>();

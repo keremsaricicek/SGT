@@ -19,6 +19,8 @@ public static class HotelErrors
     public static readonly Error GuestAlreadyAnonymized = new("Hotel.GuestAlreadyAnonymized", "Misafir zaten anonimleştirilmiş.", ErrorKind.Conflict);
     public static readonly Error AnonymizationNotFound = new("Hotel.AnonymizationNotFound", "Anonimleştirme talebi bulunamadı.", ErrorKind.NotFound);
     public static readonly Error AnonymizationExists = new("Hotel.AnonymizationExists", "Bu misafir için bekleyen bir anonimleştirme talebi var.", ErrorKind.Conflict);
+    public static readonly Error GuestProfileInvalid = new("Hotel.GuestProfileInvalid", "Misafir profili geçersiz (seviye None/Vip/Vvip; tercih en çok 500, not en çok 1000 karakter).");
+    public static readonly Error GuestAnonymized = new("Hotel.GuestAnonymized", "Anonimleştirilmiş misafirin profili güncellenemez.", ErrorKind.Conflict);
     public static readonly Error GuestInvalid = new("Hotel.GuestInvalid", "Misafir bilgisi geçersiz (ad, soyad, ISO 2 harf uyruk, belge türü ve numarası zorunlu).");
     public static readonly Error InvalidCursor = new("Hotel.InvalidCursor", "Sayfa imleci geçersiz.");
     public static readonly Error GuestDocumentTaken = new("Hotel.GuestDocumentTaken", "Bu belgeyle kayıtlı başka bir misafir var.", ErrorKind.Conflict);

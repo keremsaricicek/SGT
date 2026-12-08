@@ -10,6 +10,14 @@ public enum GuestDocumentType
     Other,
 }
 
+/// <summary>Misafir seviyesi (profil). Yalnız bu üç değer geçerlidir.</summary>
+public enum GuestVipLevel
+{
+    None,
+    Vip,
+    Vvip,
+}
+
 /// <summary>Misafir (Spec 041 KK3). Belge numarası ve telefon kişisel veridir: depolamada şifrelenir, denetim özetine girmez.</summary>
 public sealed class Guest
 {
@@ -48,6 +56,18 @@ public sealed class Guest
 
     public string? Phone { get; private set; }
 
+    public GuestVipLevel VipLevel { get; private set; }
+
+    /// <summary>Tercihler (ör. yastık, kat). Serbest metin, en çok <see cref="MaxPreferencesLength"/>; depolamada şifrelenir. Sağlık/kişisel veri yazılmaz.</summary>
+    public string? Preferences { get; private set; }
+
+    /// <summary>Resepsiyon notları. Serbest metin, en çok <see cref="MaxNotesLength"/>; depolamada şifrelenir, denetim özetine girmez.</summary>
+    public string? Notes { get; private set; }
+
+    public const int MaxPreferencesLength = 500;
+
+    public const int MaxNotesLength = 1000;
+
     /// <summary>Anonimleştirme anı (Spec 054); dolu ise kişisel alanlar geri döndürülemez biçimde değişmiştir.</summary>
     public DateTimeOffset? AnonymizedAt { get; private set; }
 
@@ -82,9 +102,12 @@ public sealed class Guest
 
     public static Guest Restore(
         Guid id, TenantId tenantId, string firstName, string lastName, string nationality, DateOnly? birthDate, GuestDocumentType documentType, string documentNumber, string? phone, Guid? playerId,
-        DateTimeOffset? anonymizedAt = null)
+        DateTimeOffset? anonymizedAt = null, GuestVipLevel vipLevel = GuestVipLevel.None, string? preferences = null, string? notes = null)
     {
-        var guest = new Guest(id, tenantId, firstName, lastName, nationality, birthDate, documentType, documentNumber, phone, playerId) { AnonymizedAt = anonymizedAt };
+        var guest = new Guest(id, tenantId, firstName, lastName, nationality, birthDate, documentType, documentNumber, phone, playerId)
+        {
+            AnonymizedAt = anonymizedAt, VipLevel = vipLevel, Preferences = preferences, Notes = notes,
+        };
         return guest;
     }
 
@@ -96,6 +119,40 @@ public sealed class Guest
         && Phone == (string.IsNullOrWhiteSpace(phone) ? null : phone.Trim());
 
     public void ClearPendingChanges() => _pending.Clear();
+
+    /// <summary>
+    /// Profil güncelleme (tercih, VIP, not). Boş metin alanı temizler. Uzunluk sınırı aşılırsa ya da denetim karakteri varsa geçersiz; anonim misafir güncellenmez.
+    /// Aynı değerlerle tekrar çağrı etkisizdir. Denetim özeti serbest metni İÇERMEZ (yalnız seviye ve hangi alanların dolu olduğu).
+    /// </summary>
+    public Result UpdateProfile(string vipLevel, string? preferences, string? notes, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        var prefs = Clean(preferences);
+        var note = Clean(notes);
+        if (!Enum.TryParse<GuestVipLevel>(vipLevel, true, out var vip) || !Enum.IsDefined(vip)
+            || prefs is { Length: > MaxPreferencesLength } || note is { Length: > MaxNotesLength } || HasControl(prefs) || HasControl(note))
+        {
+            return HotelErrors.GuestProfileInvalid;
+        }
+
+        if (IsAnonymized)
+        {
+            return HotelErrors.GuestAnonymized;
+        }
+
+        if (vip == VipLevel && prefs == Preferences && note == Notes)
+        {
+            return Result.Success();
+        }
+
+        (VipLevel, Preferences, Notes) = (vip, prefs, note);
+        _pending.Add(HotelChange.Of("GuestProfileUpdated", $"misafir {Id} seviye {vip} tercih {(prefs is null ? "yok" : "var")} not {(note is null ? "yok" : "var")}", audit, at));
+        return Result.Success();
+    }
+
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static bool HasControl(string? text) => text is not null && text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t'));
 
     /// <summary>Oyuncu bağlantısı (Spec 044 KK1).</summary>
     public Result LinkPlayer(Guid playerId, AuditContext audit, DateTimeOffset at)
@@ -129,6 +186,7 @@ public sealed class Guest
         BirthDate = null;
         DocumentNumber = $"ANON-{Id:N}";
         Phone = null;
+        (VipLevel, Preferences, Notes) = (GuestVipLevel.None, null, null);
         AnonymizedAt = at;
         _pending.Add(HotelChange.Of("GuestAnonymized", $"misafir {Id}", audit, at));
         return Result.Success();

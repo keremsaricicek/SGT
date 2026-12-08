@@ -161,7 +161,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         // Otel / S Vista (Spec 041-044; lisans anahtarı S Vista, S Plus gerekmez)
         new("hotel.room_types", Product.SVista, ["define", "edit", "deactivate"]),
         new("hotel.rooms", Product.SVista, ["define", "edit", "deactivate"]),
-        new("hotel.guests", Product.SVista, ["create", "anonymize_request", "anonymize_approve"]),
+        new("hotel.guests", Product.SVista, ["create", "update_profile", "view_profile", "anonymize_request", "anonymize_approve"]),
         new("hotel.reservations", Product.SVista, ["create", "approve", "cancel", "assign_guest", "request", "modify", "guarantee"]),
         new("hotel.frontdesk", Product.SVista, ["check_in", "check_out", "no_show", "walk_in", "move_room", "departure_fee"]),
         new("hotel.folios", Product.SVista, ["post", "post_nights", "reverse_request", "reverse_approve", "assign_unmatched", "reject_unmatched", "split", "transfer"]),
