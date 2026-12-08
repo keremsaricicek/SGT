@@ -79,6 +79,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("cage.handpay", Product.SPlus, ["pay"]),
         new("cage.tito", Product.SPlus, ["redeem", "approve"]),
         new("cage.hotel_cash", Product.SPlus, ["apply"]),
+        new("cage.promo_cash", Product.SPlus, ["apply"]),
         new("settings.finance", Product.SPlus, ["propose", "approve"]),
         new("vault.stock", Product.SPlus, []),
         new("vault.external", Product.SPlus, ["request", "approve"]),

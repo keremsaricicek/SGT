@@ -165,6 +165,7 @@ public static class FinanceEndpoints
         app.MapHandpayPayoutEndpoints();
         app.MapTitoPayoutEndpoints();
         app.MapHotelCashEndpoints();
+        app.MapPromoCashEndpoints();
         app.MapTableOpsEndpoints();
         app.MapSettingsEndpoints();
         return app;

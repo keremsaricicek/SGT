@@ -36,6 +36,9 @@ public enum LedgerAccount
     /// <summary>Otel (S Vista) nakit tahsilatı/iadesinin karşı hesabı: folio'dan gelen nakdin çekmeceye girişi/çıkışı.</summary>
     HotelSales,
 
+    /// <summary>Turnuva nakit akışının karşı hesabı: giriş ücreti girişi, iade ve ödül çıkışı (Spec 078). Yalnız çekmece defterinde kullanılır.</summary>
+    TournamentCash,
+
     /// <summary>Masa chip/plak stoğu (Spec 055): fill ile girer, credit ile çıkar. Yalnız vault_ledger_entries'te, masa koduyla kullanılır.</summary>
     Table,
 
@@ -73,6 +76,15 @@ public enum CageTransactionType
 
     /// <summary>Otel folio'sunda alınmış nakit ödemenin (dört gözlü ters kayıtla) iadesinin çekmeceden çıkışı. Oyuncu bağı yoktur.</summary>
     HotelCashRefund,
+
+    /// <summary>Turnuva giriş ücretinin çekmeceye girişi (Spec 078). Oyuncu bağı yoktur (PlayerId boş).</summary>
+    TournamentEntryFee,
+
+    /// <summary>Başlamamış turnuvadan çekilen oyuncunun giriş ücreti iadesinin çekmeceden çıkışı.</summary>
+    TournamentEntryRefund,
+
+    /// <summary>Dört göz onaylı turnuva ödülünün çekmeceden nakit çıkışı.</summary>
+    TournamentPrizePayout,
 }
 
 /// <summary>

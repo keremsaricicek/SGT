@@ -70,6 +70,12 @@ public static class FinanceErrors
     public static readonly Error StaffPayoutBadMethod = new("Finance.StaffPayoutBadMethod", "Ödeme yöntemi Cash veya Bank olmalıdır.");
 
     public static readonly Error CannotReverseHotelCash = new("Finance.CannotReverseHotelCash", "Otel nakit tahsilatı/iadesi çekmeceden ters çevrilemez; düzeltme otel folio'sunda yapılır.", ErrorKind.Conflict);
+    public static readonly Error CannotReversePromoCash = new("Finance.CannotReversePromoCash", "Turnuva nakit işlemi çekmeceden ters çevrilemez; düzeltme turnuva kaydında yapılır.", ErrorKind.Conflict);
+    public static readonly Error PromoCashNotFound = new("Finance.PromoCashNotFound", "Promosyon/turnuva nakit hareketi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error PromoCashNotPending = new("Finance.PromoCashNotPending", "Promosyon/turnuva nakit hareketi bekleyen durumda değil.", ErrorKind.Conflict);
+    public static readonly Error PromoCashAboveCeiling = new("Finance.PromoCashAboveCeiling", "Promosyon/turnuva nakit tutarı tek işlem üst sınırını aşıyor.", ErrorKind.Validation);
+    public static readonly Error PromoCashFeeNotApplied = new("Finance.PromoCashFeeNotApplied", "İade edilecek giriş ücreti henüz çekmeceye alınmamış ya da bulunamadı; önce tahsilat uygulanmalı.", ErrorKind.Conflict);
+    public static readonly Error PromoCashSameActor = new("Finance.PromoCashSameActor", "Nakit çıkışını olayı başlatan kullanıcı uygulayamaz; farklı bir kasiyer gerekir (dört göz).", ErrorKind.Forbidden);
     public static readonly Error HotelCashNotFound = new("Finance.HotelCashNotFound", "Otel nakit hareketi bulunamadı.", ErrorKind.NotFound);
     public static readonly Error HotelCashNotPending = new("Finance.HotelCashNotPending", "Otel nakit hareketi bekleyen durumda değil.", ErrorKind.Conflict);
     public static readonly Error FbCashNotFound = new("Finance.FbCashNotFound", "F&B nakit tahsilat kaydı bulunamadı.", ErrorKind.NotFound);

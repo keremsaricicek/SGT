@@ -204,6 +204,33 @@ public sealed class CashierShift
             () => [Drawer(Instrument.Cash, amount.Currency, -amount.Amount), new LedgerEntry(LedgerAccount.HotelSales, Instrument.Cash, amount.Currency, amount.Amount)]));
     }
 
+    /// <summary>Turnuva giriş ücreti nakit girişi: karşı hesap TournamentCash. İşlem kimliği promosyon nakit kaydı kimliğidir (idempotency).</summary>
+    public Result<CageTransaction> ReceiveTournamentEntryFee(Guid transactionId, Money amount, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+        ArgumentNullException.ThrowIfNull(audit);
+        return Execute(transactionId, CageTransactionType.TournamentEntryFee, Guid.Empty, amount, audit, at, rate: null, () => Build(
+            null,
+            () => [Drawer(Instrument.Cash, amount.Currency, amount.Amount), new LedgerEntry(LedgerAccount.TournamentCash, Instrument.Cash, amount.Currency, -amount.Amount)]));
+    }
+
+    /// <summary>Turnuva giriş ücreti iadesi: nakit çekmeceden çıkar (çekmece yetmelidir). Ters çevrilemez.</summary>
+    public Result<CageTransaction> RefundTournamentEntryFee(Guid transactionId, Money amount, AuditContext audit, DateTimeOffset at) =>
+        TournamentOutflow(transactionId, CageTransactionType.TournamentEntryRefund, amount, audit, at);
+
+    /// <summary>Turnuva ödülü nakit çıkışı (çekmece yetmelidir). Ters çevrilemez.</summary>
+    public Result<CageTransaction> PayTournamentPrize(Guid transactionId, Money amount, AuditContext audit, DateTimeOffset at) =>
+        TournamentOutflow(transactionId, CageTransactionType.TournamentPrizePayout, amount, audit, at);
+
+    private Result<CageTransaction> TournamentOutflow(Guid transactionId, CageTransactionType type, Money amount, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(amount);
+        ArgumentNullException.ThrowIfNull(audit);
+        return Execute(transactionId, type, Guid.Empty, amount, audit, at, rate: null, () => Build(
+            Require(Instrument.Cash, amount.Currency, amount.Amount),
+            () => [Drawer(Instrument.Cash, amount.Currency, -amount.Amount), new LedgerEntry(LedgerAccount.TournamentCash, Instrument.Cash, amount.Currency, amount.Amount)]));
+    }
+
     /// <summary>
     /// Personel ödemesi (bordro net / avans) çekmeceden nakit çıkışı: karşı hesap StaffPayout. Vardiya sahibi yapar, çekmece yetmelidir.
     /// İşlem kimliği ödeme kaydı kimliğidir (idempotency). Ters çevrilemez (düzeltme yeni kayıtla).
@@ -274,6 +301,11 @@ public sealed class CashierShift
         if (original.Type is CageTransactionType.HotelCashReceipt or CageTransactionType.HotelCashRefund)
         {
             return FinanceErrors.CannotReverseHotelCash;
+        }
+
+        if (original.Type is CageTransactionType.TournamentEntryFee or CageTransactionType.TournamentEntryRefund or CageTransactionType.TournamentPrizePayout)
+        {
+            return FinanceErrors.CannotReversePromoCash;
         }
 
         if (original.Type == CageTransactionType.FbCashReceipt)

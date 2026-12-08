@@ -1716,6 +1716,142 @@ namespace Sgt.Modules.Finance.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.PromoCashMovementRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by");
+
+                    b.Property<Guid?>("ResolvedCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_correlation_id");
+
+                    b.Property<string>("ResolvedReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("resolved_reason_code");
+
+                    b.Property<string>("ResolvedTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("resolved_terminal");
+
+                    b.Property<Guid?>("ShiftId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shift_id");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<Guid?>("TournamentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tournament_id");
+
+                    b.Property<decimal?>("TryAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("try_amount");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_promo_cash_movements");
+
+                    b.HasIndex("TenantId", "Kind", "SourceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_promo_cash_movements_tenant_id_kind_source_id");
+
+                    b.HasIndex("TenantId", "Status", "ReceivedAt")
+                        .HasDatabaseName("ix_promo_cash_movements_tenant_id_status_received_at");
+
+                    b.ToTable("promo_cash_movements", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_promo_cash_movements_applied_value", "status = 'Rejected' OR (amount > 0 AND amount <= 10000000 AND currency IN ('TRY','EUR','GBP','USD'))");
+
+                            t.HasCheckConstraint("ck_promo_cash_movements_flow", "(status = 'Pending' AND resolved_at IS NULL AND shift_id IS NULL AND error_code IS NULL AND kind <> 'FreePlay') OR (status = 'Applied' AND resolved_at IS NOT NULL AND error_code IS NULL AND ((kind = 'FreePlay' AND shift_id IS NULL) OR (kind <> 'FreePlay' AND shift_id IS NOT NULL))) OR (status = 'Rejected' AND error_code IS NOT NULL AND shift_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_promo_cash_movements_kind", "kind IN ('EntryFee','EntryFeeRefund','Prize','FreePlay') AND (kind <> 'FreePlay' OR (tournament_id IS NULL AND (status = 'Rejected' OR try_amount > 0))) AND (kind = 'FreePlay' OR try_amount IS NULL)");
+
+                            t.HasCheckConstraint("ck_promo_cash_movements_status", "status IN ('Pending','Applied','Rejected')");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Finance.Infrastructure.Persistence.RejectedHandRow", b =>
                 {
                     b.Property<Guid>("TenantId")

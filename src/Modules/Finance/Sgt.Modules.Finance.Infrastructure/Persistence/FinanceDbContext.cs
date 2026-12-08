@@ -96,6 +96,7 @@ public sealed partial class FinanceDbContext(DbContextOptions<FinanceDbContext> 
         ConfigureFbCash(modelBuilder);
         ConfigureStaffPayouts(modelBuilder);
         ConfigureHotelCash(modelBuilder);
+        ConfigurePromoCash(modelBuilder);
 
         modelBuilder.Entity<ClosingCountRow>(e =>
         {
