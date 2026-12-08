@@ -377,6 +377,142 @@ namespace Sgt.Modules.Loyalty.Infrastructure.Persistence.Migrations
                     b.ToTable("comp_requests", "loyalty");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.CouponRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset?>("ApprovalDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approval_decided_at");
+
+                    b.Property<Guid?>("ApprovalDecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approval_decided_by");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<Guid>("IssuedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issued_by");
+
+                    b.Property<bool>("NeedsApproval")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_approval");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("promotion_id");
+
+                    b.Property<Guid?>("RedeemRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("redeem_request_id");
+
+                    b.Property<DateTimeOffset?>("RedeemedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("redeemed_at");
+
+                    b.Property<Guid?>("RedeemedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("redeemed_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("TryAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("try_amount");
+
+                    b.Property<decimal>("TryRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("try_rate");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("void_reason");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_coupons");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_coupons_tenant_id_code");
+
+                    b.HasIndex("TenantId", "RedeemRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_coupons_tenant_id_redeem_request_id")
+                        .HasFilter("redeem_request_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PlayerId", "IssuedAt")
+                        .HasDatabaseName("ix_coupons_tenant_id_player_id_issued_at");
+
+                    b.HasIndex("TenantId", "PromotionId", "PlayerId")
+                        .HasDatabaseName("ix_coupons_tenant_id_promotion_id_player_id");
+
+                    b.HasIndex("TenantId", "Status", "IssuedAt")
+                        .HasDatabaseName("ix_coupons_tenant_id_status_issued_at");
+
+                    b.ToTable("coupons", "loyalty", t =>
+                        {
+                            t.HasCheckConstraint("ck_coupons_amount", "amount > 0 AND try_amount > 0 AND try_rate > 0");
+
+                            t.HasCheckConstraint("ck_coupons_approval", "status <> 'PendingApproval' OR (needs_approval AND approval_decided_by IS NULL)");
+
+                            t.HasCheckConstraint("ck_coupons_code", "code ~ '^[A-Z0-9]{12}$'");
+
+                            t.HasCheckConstraint("ck_coupons_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_coupons_four_eyes", "approval_decided_by IS NULL OR approval_decided_by <> issued_by");
+
+                            t.HasCheckConstraint("ck_coupons_redeemed", "(status = 'Redeemed') = (redeem_request_id IS NOT NULL AND redeemed_at IS NOT NULL AND redeemed_by IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_coupons_status", "status IN ('PendingApproval','Issued','Redeemed','Voided')");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.DirectCompRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -569,6 +705,85 @@ namespace Sgt.Modules.Loyalty.Infrastructure.Persistence.Migrations
                     b.ToTable("points_entries", "loyalty");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.PromotionRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("IssuedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("issued_count");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("PerPlayerLimit")
+                        .HasColumnType("integer")
+                        .HasColumnName("per_player_limit");
+
+                    b.Property<int>("TotalLimit")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_limit");
+
+                    b.Property<DateTimeOffset>("ValidUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valid_until");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_promotions");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_promotions_tenant_id_code");
+
+                    b.ToTable("promotions", "loyalty", t =>
+                        {
+                            t.HasCheckConstraint("ck_promotions_code", "code ~ '^[A-Z0-9-]{2,30}$'");
+
+                            t.HasCheckConstraint("ck_promotions_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_promotions_values", "amount > 0 AND total_limit BETWEEN 1 AND 1000000 AND per_player_limit BETWEEN 1 AND total_limit AND issued_count BETWEEN 0 AND total_limit");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.RuleProposalRow", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -736,6 +951,171 @@ namespace Sgt.Modules.Loyalty.Infrastructure.Persistence.Migrations
                         .HasFilter("proposal_id IS NOT NULL");
 
                     b.ToTable("rule_sets", "loyalty");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.TournamentEntryRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("RegistrationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registration_id");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<DateTimeOffset>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
+
+                    b.Property<decimal?>("Score")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("score");
+
+                    b.Property<Guid>("TournamentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tournament_id");
+
+                    b.Property<DateTimeOffset?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("withdrawn_at");
+
+                    b.HasKey("TenantId", "RegistrationId")
+                        .HasName("pk_tournament_entries");
+
+                    b.HasIndex("TenantId", "TournamentId")
+                        .HasDatabaseName("ix_tournament_entries_tenant_id_tournament_id");
+
+                    b.HasIndex("TenantId", "TournamentId", "PlayerId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tournament_entries_tenant_id_tournament_id_player_id")
+                        .HasFilter("withdrawn_at IS NULL");
+
+                    b.ToTable("tournament_entries", "loyalty", t =>
+                        {
+                            t.HasCheckConstraint("ck_tournament_entries_score", "score IS NULL OR score >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.TournamentPrizeRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("TournamentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tournament_id");
+
+                    b.Property<int>("Place")
+                        .HasColumnType("integer")
+                        .HasColumnName("place");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.HasKey("TenantId", "TournamentId", "Place")
+                        .HasName("pk_tournament_prizes");
+
+                    b.ToTable("tournament_prizes", "loyalty", t =>
+                        {
+                            t.HasCheckConstraint("ck_tournament_prizes_amount", "amount > 0 AND place >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.TournamentRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("EntryFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("entry_fee");
+
+                    b.Property<DateTimeOffset?>("FinishDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finish_decided_at");
+
+                    b.Property<Guid?>("FinishDecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finish_decided_by");
+
+                    b.Property<Guid?>("FinishRequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finish_requested_by");
+
+                    b.Property<int>("MaxPlayers")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_players");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.PrimitiveCollection<decimal[]>("PrizePercents")
+                        .IsRequired()
+                        .HasColumnType("numeric(5,2)[]")
+                        .HasColumnName("prize_percents");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_tournaments");
+
+                    b.HasIndex("TenantId", "Status", "CreatedAt")
+                        .HasDatabaseName("ix_tournaments_tenant_id_status_created_at");
+
+                    b.ToTable("tournaments", "loyalty", t =>
+                        {
+                            t.HasCheckConstraint("ck_tournaments_currency", "currency IN ('TRY','EUR','GBP','USD')");
+
+                            t.HasCheckConstraint("ck_tournaments_four_eyes", "finish_decided_by IS NULL OR finish_decided_by <> finish_requested_by");
+
+                            t.HasCheckConstraint("ck_tournaments_status", "status IN ('Registration','Running','FinishPending','Finished')");
+
+                            t.HasCheckConstraint("ck_tournaments_values", "entry_fee >= 0 AND max_players BETWEEN 2 AND 1000 AND cardinality(prize_percents) BETWEEN 1 AND 10");
+                        });
                 });
 
             modelBuilder.Entity("Sgt.Modules.Loyalty.Infrastructure.Persistence.PointsEntryRow", b =>

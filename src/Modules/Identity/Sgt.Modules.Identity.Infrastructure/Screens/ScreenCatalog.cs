@@ -105,6 +105,8 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("loyalty.points", Product.SPlus, ["adjust", "approve"]),
         new("loyalty.comp", Product.SPlus, ["request", "approve", "give", "policy_propose", "policy_approve"]),
         new("loyalty.host_portfolio", Product.SPlus, []),
+        new("loyalty.promotions", Product.SPlus, ["define", "issue", "redeem", "void", "approve"]),
+        new("loyalty.tournaments", Product.SPlus, ["define", "register", "withdraw", "score", "approve_prizes"]),
         new("loyalty.rules", Product.SPlus, ["propose", "approve", "run_expiry"]),
 
         // F&B (Spec 031-033; lisans anahtarı S Plus)

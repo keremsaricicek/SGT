@@ -75,6 +75,7 @@ public static class LoyaltyEndpoints
             .ProducesNoContentCommand();
 
         MapDirectComps(api);
+        api.MapPromoEndpoints();
 
         MapRules(api);
 

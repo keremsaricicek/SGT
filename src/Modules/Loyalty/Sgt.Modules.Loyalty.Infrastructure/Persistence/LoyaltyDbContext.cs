@@ -4,7 +4,7 @@ using Sgt.BuildingBlocks.Infrastructure.Messaging;
 namespace Sgt.Modules.Loyalty.Infrastructure.Persistence;
 
 /// <summary>Loyalty şeması. points_entries append-only'dir (Spec 008 KK3).</summary>
-public sealed class LoyaltyDbContext(DbContextOptions<LoyaltyDbContext> options) : DbContext(options)
+public sealed partial class LoyaltyDbContext(DbContextOptions<LoyaltyDbContext> options) : DbContext(options)
 {
     public const string Schema = "loyalty";
 
@@ -28,6 +28,7 @@ public sealed class LoyaltyDbContext(DbContextOptions<LoyaltyDbContext> options)
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.AddOutboxAndInbox();
+        ConfigurePromo(modelBuilder);
 
         modelBuilder.Entity<AccountRow>(e =>
         {
