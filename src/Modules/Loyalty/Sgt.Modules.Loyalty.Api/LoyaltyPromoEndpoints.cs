@@ -53,6 +53,12 @@ public static class LoyaltyPromoEndpoints
             .RequirePermission("loyalty.promotions:define")
             .ProducesCreatedCommand();
 
+        api.MapPost("/promotions/{promotionId:guid}/decision", async (Guid promotionId, PromoDecisionRequest body, IRequestContext request, ICommandHandler<DecidePromotionCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new DecidePromotionCommand(request.TenantId, promotionId, body.Approve, audit), ct)).ToHttp()))
+            .RequirePermission("loyalty.promotions:approve")
+            .ProducesNoContentCommand();
+
         api.MapPost("/promotions/{promotionId:guid}/active", async (Guid promotionId, PromotionActiveRequest body, IRequestContext request, ICommandHandler<SetPromotionActiveCommand> handler, CancellationToken ct) =>
             await WithReason(body.ReasonCode, request, async audit =>
                 (await handler.Handle(new SetPromotionActiveCommand(request.TenantId, promotionId, body.Active, audit), ct)).ToHttp()))

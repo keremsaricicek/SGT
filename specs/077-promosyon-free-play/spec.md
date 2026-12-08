@@ -12,3 +12,9 @@ Modül: Loyalty · Ekran: `loyalty.promotions` (define, issue, redeem, void, app
 - KK7 DB: CHECK (tutar>0, durum IN), kupon kodu UNIQUE (tenant, code); kupon/kullanım append-only izleri; durum geçişleri yalnız Issued→Redeemed|Voided.
 ## Uçlar
 `/api/v1/loyalty/promotions` (GET/POST) · `/promotions/{id}/coupons` (POST issue) · `/coupons/redeem` · `/coupons/{id}/void` · `/coupons/{id}/decide` · `GET /coupons`
+
+## Güvenlik eki (07.12.2026)
+- Kampanya tanımı dört gözlüdür: tanımlayan ≠ onaylayan (`POST /promotions/{id}/decision`, `loyalty.promotions:approve`). Onaysız kampanya kupon vermez/açılmaz; reddedilen bir daha açılmaz.
+- Onay eşiği tesis politikasından gelir (CompPolicy.ApprovalThreshold). Oyuncunun o günkü kupon toplamı eşiğe eklenir (parçalama engeli). Verenin günlük toplamı CompPolicy.DailyUserLimit'i aşamaz.
+- Kampanya pasif/onaysız/süresi dolmuşsa açık kupon bozdurulamaz; zaten bozdurulmuş kuponun aynı istekle tekrarı etkisizdir.
+- Turnuva bitiş onayında ödül kazananlarının kısıtı yeniden okunur; kısıtlı kazanan varsa onay reddedilir (turnuva FinishPending kalır, onaylayan "reddet" diyebilir).

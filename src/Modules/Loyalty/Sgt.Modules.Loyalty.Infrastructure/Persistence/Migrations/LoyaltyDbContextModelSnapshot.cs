@@ -720,6 +720,22 @@ namespace Sgt.Modules.Loyalty.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<DateTimeOffset?>("ApprovalDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approval_decided_at");
+
+                    b.Property<Guid?>("ApprovalDecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approval_decided_by");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Approved")
+                        .HasColumnName("approval_status");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -734,6 +750,10 @@ namespace Sgt.Modules.Loyalty.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("character(3)")
                         .HasColumnName("currency");
+
+                    b.Property<Guid>("DefinedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("defined_by");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -776,6 +796,8 @@ namespace Sgt.Modules.Loyalty.Infrastructure.Persistence.Migrations
 
                     b.ToTable("promotions", "loyalty", t =>
                         {
+                            t.HasCheckConstraint("ck_promotions_approval", "approval_status IN ('Pending','Approved','Rejected') AND (approval_decided_by IS NULL OR approval_decided_by <> defined_by)");
+
                             t.HasCheckConstraint("ck_promotions_code", "code ~ '^[A-Z0-9-]{2,30}$'");
 
                             t.HasCheckConstraint("ck_promotions_currency", "currency IN ('TRY','EUR','GBP','USD')");

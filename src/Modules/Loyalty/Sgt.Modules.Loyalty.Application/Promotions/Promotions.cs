@@ -45,7 +45,7 @@ public sealed class DefinePromotionHandler(IPromotionRepository promotions, Prom
 
         var now = eligibility.Now;
         var promotion = Promotion.Define(
-            command.PromotionId, command.TenantId, command.Code, command.Name, command.Value, command.Currency, command.ValidUntil, command.TotalLimit, command.PerPlayerLimit, now);
+            command.PromotionId, command.TenantId, command.Code, command.Name, command.Value, command.Currency, command.ValidUntil, command.TotalLimit, command.PerPlayerLimit, command.Audit.Actor, now);
         if (promotion.IsFailure)
         {
             return promotion.Error;
@@ -71,6 +71,36 @@ public sealed class DefinePromotionHandler(IPromotionRepository promotions, Prom
     }
 }
 
+public sealed record DecidePromotionCommand(TenantId TenantId, Guid PromotionId, bool Approve, AuditContext Audit);
+
+/// <summary>Kampanya tanımı dört göz kararı: tanımlayan ≠ karar veren. Onaylanmamış kampanya kupon veremez.</summary>
+public sealed class DecidePromotionHandler(IPromotionRepository promotions, PromoEligibility eligibility, ILoyaltyOutbox outbox, ILoyaltyUnitOfWork unitOfWork)
+    : ICommandHandler<DecidePromotionCommand>
+{
+    public async Task<Result> Handle(DecidePromotionCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var promotion = await promotions.Get(command.TenantId, command.PromotionId, ct);
+        if (promotion is null)
+        {
+            return PromoErrors.PromotionNotFound;
+        }
+
+        var now = eligibility.Now;
+        var decided = promotion.DecideDefinition(command.Audit.Actor, command.Approve, now);
+        if (decided.IsFailure)
+        {
+            return decided;
+        }
+
+        promotions.Update(promotion);
+        outbox.Add(new LoyaltyChangedV1(
+            Guid.NewGuid(), command.Audit.CorrelationId, now, command.TenantId, command.Audit, null, command.Approve ? "PromotionApproved" : "PromotionRejected", promotion.Code));
+        await unitOfWork.Commit(ct);
+        return Result.Success();
+    }
+}
+
 public sealed record SetPromotionActiveCommand(TenantId TenantId, Guid PromotionId, bool Active, AuditContext Audit);
 
 public sealed class SetPromotionActiveHandler(IPromotionRepository promotions, PromoEligibility eligibility, ILoyaltyOutbox outbox, ILoyaltyUnitOfWork unitOfWork)
@@ -83,6 +113,11 @@ public sealed class SetPromotionActiveHandler(IPromotionRepository promotions, P
         if (promotion is null)
         {
             return PromoErrors.PromotionNotFound;
+        }
+
+        if (command.Active && promotion.Approval.Status != DecisionStatus.Approved)
+        {
+            return promotion.Approval.Status == DecisionStatus.Pending ? PromoErrors.PromotionNotApproved : PromoErrors.PromotionInactive;
         }
 
         if (!promotion.SetActive(command.Active))
@@ -107,7 +142,7 @@ public sealed record IssuedCoupon(Guid CouponId, string Code, string Status, str
 /// Kupon verir: kısıtlı oyuncuya verilmez; kampanya aktif/süresi içinde, toplam ve oyuncu sınırı altında olmalı. Eşik üstü kupon PendingApproval kalır (dört göz).
 /// Tekrar istek (aynı CouponId) aynı kuponu döner; yeniden hesaplama yok.
 /// </summary>
-public sealed class IssueCouponHandler(IPromotionRepository promotions, PromoEligibility eligibility, ICouponCodeGenerator codes, ILoyaltyOutbox outbox, ILoyaltyUnitOfWork unitOfWork)
+public sealed class IssueCouponHandler(IPromotionRepository promotions, PromoEligibility eligibility, ICompPolicyStore policies, ICouponCodeGenerator codes, ILoyaltyOutbox outbox, ILoyaltyUnitOfWork unitOfWork)
     : ICommandHandler<IssueCouponCommand, IssuedCoupon>
 {
     private const int CodeAttempts = 5;
@@ -162,7 +197,18 @@ public sealed class IssueCouponHandler(IPromotionRepository promotions, PromoEli
             return PromoErrors.CodeGenerationFailed;
         }
 
-        var coupon = Coupon.Issue(command.CouponId, promotion, command.PlayerId, code, rate.Value, command.Audit, now);
+        // Eşik ve günlük limit tesis politikasından (CompPolicy); parçalama (structuring) için oyuncu ve veren günlük toplamı sayılır.
+        var policy = await policies.Current(command.TenantId, ct);
+        var day = BusinessDay.For(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, BusinessCalendar.TimeZone).DateTime));
+        var tryAmount = decimal.Round(promotion.Value.Amount * rate.Value, 2, MidpointRounding.AwayFromZero);
+        var issuerToday = await promotions.IssuedTotalTry(command.TenantId, null, command.Audit.Actor.Value, day.Start, day.End, ct);
+        if (issuerToday + tryAmount > policy.DailyUserLimit)
+        {
+            return LoyaltyErrors.CompDailyLimitExceeded;
+        }
+
+        var playerToday = await promotions.IssuedTotalTry(command.TenantId, command.PlayerId, null, day.Start, day.End, ct);
+        var coupon = Coupon.Issue(command.CouponId, promotion, command.PlayerId, code, rate.Value, policy.ApprovalThreshold, playerToday, command.Audit, now);
         promotions.Update(promotion);
         promotions.AddCoupon(coupon);
         outbox.Add(Event(coupon, command.Audit, now, coupon.Status == CouponStatus.PendingApproval ? "PendingApproval" : "Issued"));
@@ -264,6 +310,13 @@ public sealed class RedeemCouponHandler(IPromotionRepository promotions, PromoEl
             {
                 return player.Error;
             }
+
+            // Kampanya pasife alınmış/onaysız/süresi dolmuşsa açık kupon da bozdurulamaz.
+            var promotion = await promotions.Get(command.TenantId, coupon.PromotionId, ct);
+            if (promotion is null || !promotion.IsUsable(now))
+            {
+                return PromoErrors.PromotionInactive;
+            }
         }
 
         var redeemed = coupon.Redeem(command.RedeemRequestId, command.Audit.Actor, now);
@@ -329,7 +382,7 @@ public sealed class VoidCouponHandler(IPromotionRepository promotions, PromoElig
     }
 }
 
-public sealed record PromotionView(Guid Id, string Code, string Name, string Currency, decimal Value, DateTimeOffset ValidUntil, int TotalLimit, int PerPlayerLimit, int IssuedCount, bool IsActive);
+public sealed record PromotionView(Guid Id, string Code, string Name, string Currency, decimal Value, DateTimeOffset ValidUntil, int TotalLimit, int PerPlayerLimit, int IssuedCount, bool IsActive, string Approval);
 
 public sealed record ListPromotionsQuery(TenantId TenantId, int Take = 100);
 
@@ -339,7 +392,7 @@ public sealed class ListPromotionsHandler(IPromotionRepository promotions) : IQu
     {
         ArgumentNullException.ThrowIfNull(query);
         return (await promotions.List(query.TenantId, Math.Clamp(query.Take, 1, 200), ct))
-            .Select(p => new PromotionView(p.Id, p.Code, p.Name, p.Value.Currency, p.Value.Amount, p.ValidUntil, p.TotalLimit, p.PerPlayerLimit, p.IssuedCount, p.IsActive)).ToList();
+            .Select(p => new PromotionView(p.Id, p.Code, p.Name, p.Value.Currency, p.Value.Amount, p.ValidUntil, p.TotalLimit, p.PerPlayerLimit, p.IssuedCount, p.IsActive, p.Approval.Status.ToString())).ToList();
     }
 }
 

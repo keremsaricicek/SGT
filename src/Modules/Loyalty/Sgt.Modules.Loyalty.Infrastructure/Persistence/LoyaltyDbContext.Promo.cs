@@ -26,6 +26,7 @@ public sealed partial class LoyaltyDbContext
                 t.HasCheckConstraint("ck_promotions_currency", $"currency IN {PromoCurrencies}");
                 t.HasCheckConstraint("ck_promotions_code", "code ~ '^[A-Z0-9-]{2,30}$'");
                 t.HasCheckConstraint("ck_promotions_values", "amount > 0 AND total_limit BETWEEN 1 AND 1000000 AND per_player_limit BETWEEN 1 AND total_limit AND issued_count BETWEEN 0 AND total_limit");
+                t.HasCheckConstraint("ck_promotions_approval", "approval_status IN ('Pending','Approved','Rejected') AND (approval_decided_by IS NULL OR approval_decided_by <> defined_by)");
             });
             e.HasKey(r => new { r.TenantId, r.Id });
             e.HasIndex(r => new { r.TenantId, r.Code }).IsUnique();
@@ -33,6 +34,7 @@ public sealed partial class LoyaltyDbContext
             e.Property(r => r.Name).HasMaxLength(100);
             e.Property(r => r.Currency).HasColumnType("character(3)");
             e.Property(r => r.Amount).HasPrecision(18, 2);
+            e.Property(r => r.ApprovalStatus).HasMaxLength(10).HasDefaultValue("Approved");
             e.Property(r => r.Version).IsRowVersion();
         });
 
@@ -126,6 +128,15 @@ internal sealed class PromotionRow
     public bool IsActive { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    public Guid DefinedBy { get; set; }
+
+    public Guid? ApprovalDecidedBy { get; set; }
+
+    public DateTimeOffset? ApprovalDecidedAt { get; set; }
+
+    /// <summary>Pending | Approved | Rejected.</summary>
+    public string ApprovalStatus { get; set; } = "Pending";
 
     public uint Version { get; set; }
 }

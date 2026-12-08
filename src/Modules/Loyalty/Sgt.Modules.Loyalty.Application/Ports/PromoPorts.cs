@@ -37,6 +37,9 @@ public interface IPromotionRepository
     /// <summary>Oyuncunun bu kampanyadaki iptal/red olmayan kupon sayısı (SQL sayımı).</summary>
     Task<int> ActiveCouponCount(TenantId tenantId, Guid promotionId, Guid playerId, CancellationToken ct);
 
+    /// <summary>[from, to) aralığında verilen, iptal/red olmayan kuponların TRY toplamı; oyuncu ve/veya veren filtresi (SQL toplamı).</summary>
+    Task<decimal> IssuedTotalTry(TenantId tenantId, Guid? playerId, Guid? issuedBy, DateTimeOffset from, DateTimeOffset to, CancellationToken ct);
+
     void AddCoupon(Coupon coupon);
 
     void UpdateCoupon(Coupon coupon);

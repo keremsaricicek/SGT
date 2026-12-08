@@ -53,7 +53,7 @@ internal sealed class PromotionRepository(LoyaltyDbContext db) : IPromotionRepos
         var row = new PromotionRow
         {
             TenantId = p.TenantId.Value, Id = p.Id, Code = p.Code, Name = p.Name, Currency = p.Value.Currency, Amount = p.Value.Amount, ValidUntil = p.ValidUntil,
-            TotalLimit = p.TotalLimit, PerPlayerLimit = p.PerPlayerLimit, CreatedAt = p.CreatedAt,
+            TotalLimit = p.TotalLimit, PerPlayerLimit = p.PerPlayerLimit, CreatedAt = p.CreatedAt, DefinedBy = p.Approval.RequestedBy.Value,
         };
         Copy(p, row);
         db.Promotions.Add(row);
@@ -82,6 +82,10 @@ internal sealed class PromotionRepository(LoyaltyDbContext db) : IPromotionRepos
 
     public Task<int> ActiveCouponCount(TenantId tenantId, Guid promotionId, Guid playerId, CancellationToken ct) =>
         db.Coupons.CountAsync(r => r.TenantId == tenantId.Value && r.PromotionId == promotionId && r.PlayerId == playerId && r.Status != "Voided", ct);
+
+    public async Task<decimal> IssuedTotalTry(TenantId tenantId, Guid? playerId, Guid? issuedBy, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
+        await db.Coupons.Where(r => r.TenantId == tenantId.Value && r.Status != "Voided" && r.IssuedAt >= from && r.IssuedAt < to
+            && (playerId == null || r.PlayerId == playerId) && (issuedBy == null || r.IssuedBy == issuedBy)).SumAsync(r => (decimal?)r.TryAmount, ct) ?? 0m;
 
     public void AddCoupon(Coupon c)
     {
@@ -140,6 +144,9 @@ internal sealed class PromotionRepository(LoyaltyDbContext db) : IPromotionRepos
     {
         r.IssuedCount = p.IssuedCount;
         r.IsActive = p.IsActive;
+        r.ApprovalStatus = p.Approval.Status.ToString();
+        r.ApprovalDecidedBy = p.Approval.DecidedBy?.Value;
+        r.ApprovalDecidedAt = p.Approval.DecidedAt;
     }
 
     private static void CopyCoupon(Coupon c, CouponRow r)
@@ -154,7 +161,8 @@ internal sealed class PromotionRepository(LoyaltyDbContext db) : IPromotionRepos
     }
 
     private static Promotion ToDomain(PromotionRow r) => Promotion.Restore(
-        r.Id, new TenantId(r.TenantId), r.Code, r.Name, Money.Of(r.Amount, r.Currency), r.ValidUntil, r.TotalLimit, r.PerPlayerLimit, r.IssuedCount, r.IsActive, r.CreatedAt);
+        r.Id, new TenantId(r.TenantId), r.Code, r.Name, Money.Of(r.Amount, r.Currency), r.ValidUntil, r.TotalLimit, r.PerPlayerLimit, r.IssuedCount, r.IsActive, r.CreatedAt,
+        FourEyesDecision.Restore(new UserId(r.DefinedBy), Enum.Parse<DecisionStatus>(r.ApprovalStatus), r.ApprovalDecidedBy is { } d ? new UserId(d) : null, r.ApprovalDecidedAt));
 
     private static Coupon ToDomain(CouponRow r)
     {

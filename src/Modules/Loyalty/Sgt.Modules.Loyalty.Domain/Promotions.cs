@@ -17,6 +17,7 @@ public static class PromoErrors
     public static readonly Error CouponAlreadyRedeemed = new("Loyalty.Promo.AlreadyRedeemed", "Kupon başka bir istekle zaten kullanıldı.", ErrorKind.Conflict);
     public static readonly Error CouponNotVoidable = new("Loyalty.Promo.NotVoidable", "Yalnız kullanılmamış kupon iptal edilir.", ErrorKind.Conflict);
     public static readonly Error InvalidNote = new("Loyalty.Promo.InvalidNote", "Not en çok 500 karakter olmalıdır.");
+    public static readonly Error PromotionNotApproved = new("Loyalty.Promo.NotApproved", "Kampanya henüz başka bir yetkili tarafından onaylanmadı.", ErrorKind.Conflict);
     public static readonly Error CodeGenerationFailed = new("Loyalty.Promo.CodeGeneration", "Kupon kodu üretilemedi; tekrar deneyin.", ErrorKind.Conflict);
 }
 
@@ -29,8 +30,9 @@ public sealed class Promotion
     public const int MaxLimit = 1_000_000;
 
     private Promotion(
-        Guid id, TenantId tenantId, string code, string name, Money value, DateTimeOffset validUntil, int totalLimit, int perPlayerLimit, int issuedCount, bool isActive, DateTimeOffset createdAt)
+        Guid id, TenantId tenantId, string code, string name, Money value, DateTimeOffset validUntil, int totalLimit, int perPlayerLimit, int issuedCount, bool isActive, DateTimeOffset createdAt, FourEyesDecision approval)
     {
+        Approval = approval;
         Id = id;
         TenantId = tenantId;
         Code = code;
@@ -66,8 +68,11 @@ public sealed class Promotion
 
     public DateTimeOffset CreatedAt { get; }
 
+    /// <summary>Tanım dört göz onaylıdır: tanımlayan ≠ onaylayan. Onaylanana dek kampanya kupon veremez.</summary>
+    public FourEyesDecision Approval { get; }
+
     public static Result<Promotion> Define(
-        Guid id, TenantId tenantId, string? code, string? name, decimal value, string? currency, DateTimeOffset validUntil, int totalLimit, int perPlayerLimit, DateTimeOffset now)
+        Guid id, TenantId tenantId, string? code, string? name, decimal value, string? currency, DateTimeOffset validUntil, int totalLimit, int perPlayerLimit, UserId definedBy, DateTimeOffset now)
     {
         var c = (code ?? string.Empty).Trim().ToUpperInvariant();
         var n = (name ?? string.Empty).Trim();
@@ -80,13 +85,30 @@ public sealed class Promotion
         }
 
         return SupportedCurrencies.IsSupported(cur)
-            ? new Promotion(id, tenantId, c, n, Money.Of(value, cur), validUntil, totalLimit, perPlayerLimit, 0, true, now)
+            ? new Promotion(id, tenantId, c, n, Money.Of(value, cur), validUntil, totalLimit, perPlayerLimit, 0, true, now, FourEyesDecision.Request(definedBy))
             : LoyaltyErrors.UnsupportedCurrency;
     }
 
     public static Promotion Restore(
-        Guid id, TenantId tenantId, string code, string name, Money value, DateTimeOffset validUntil, int totalLimit, int perPlayerLimit, int issuedCount, bool isActive, DateTimeOffset createdAt) =>
-        new(id, tenantId, code, name, value, validUntil, totalLimit, perPlayerLimit, issuedCount, isActive, createdAt);
+        Guid id, TenantId tenantId, string code, string name, Money value, DateTimeOffset validUntil, int totalLimit, int perPlayerLimit, int issuedCount, bool isActive, DateTimeOffset createdAt, FourEyesDecision approval) =>
+        new(id, tenantId, code, name, value, validUntil, totalLimit, perPlayerLimit, issuedCount, isActive, createdAt, approval);
+
+    /// <summary>Tanım kararı (dört göz). Onayda kampanya aktif kalır; redde pasife alınır ve bir daha açılamaz.</summary>
+    public Result DecideDefinition(UserId by, bool approve, DateTimeOffset at)
+    {
+        var decided = Approval.Decide(by, approve, at);
+        if (decided.IsFailure)
+        {
+            return decided;
+        }
+
+        if (!approve)
+        {
+            IsActive = false;
+        }
+
+        return Result.Success();
+    }
 
     public bool SameDefinition(string? code, string? name, decimal value, string? currency, DateTimeOffset validUntil, int totalLimit, int perPlayerLimit)
     {
@@ -96,13 +118,13 @@ public sealed class Promotion
             && TotalLimit == totalLimit && PerPlayerLimit == perPlayerLimit;
     }
 
-    public bool IsUsable(DateTimeOffset now) => IsActive && now < ValidUntil;
+    public bool IsUsable(DateTimeOffset now) => IsActive && Approval.Status == DecisionStatus.Approved && now < ValidUntil;
 
     public Result ReserveOne(DateTimeOffset now)
     {
         if (!IsUsable(now))
         {
-            return PromoErrors.PromotionInactive;
+            return Approval.Status == DecisionStatus.Pending ? PromoErrors.PromotionNotApproved : PromoErrors.PromotionInactive;
         }
 
         if (IssuedCount >= TotalLimit)
@@ -124,7 +146,7 @@ public sealed class Promotion
 
     public bool SetActive(bool active)
     {
-        if (IsActive == active)
+        if (IsActive == active || (active && Approval.Status != DecisionStatus.Approved))
         {
             return false;
         }
@@ -148,9 +170,6 @@ public enum CouponStatus
 /// </summary>
 public sealed class Coupon
 {
-    /// <summary>Bu TRY karşılığının üstündeki kuponlar dört göz onayı ister (tesis varsayılanı).</summary>
-    public const decimal ApprovalThresholdTry = 500m;
-
     private Coupon(
         Guid id, TenantId tenantId, Guid promotionId, Guid playerId, string code, Money value, decimal tryRate, decimal tryAmount, DateTimeOffset expiresAt, CouponStatus status,
         FourEyesDecision? approval, UserId issuedBy, DateTimeOffset issuedAt, Guid? redeemRequestId, DateTimeOffset? redeemedAt, UserId? redeemedBy, string? voidReason)
@@ -209,12 +228,17 @@ public sealed class Coupon
 
     public string? VoidReason { get; private set; }
 
-    public static Coupon Issue(Guid id, Promotion promotion, Guid playerId, string code, decimal tryRate, AuditContext audit, DateTimeOffset now)
+    /// <summary>
+    /// Onay eşiği tesis politikasından gelir (CompPolicy.ApprovalThreshold, TRY). Parçalayarak aşmayı önlemek için oyuncunun o gün aldığı
+    /// kuponların toplamı da eşiğe eklenir: tek tek eşik altı olsa bile günlük toplam eşiği aşarsa dört göz ister.
+    /// </summary>
+    public static Coupon Issue(
+        Guid id, Promotion promotion, Guid playerId, string code, decimal tryRate, decimal approvalThresholdTry, decimal playerTodayTry, AuditContext audit, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(promotion);
         ArgumentNullException.ThrowIfNull(audit);
         var tryAmount = decimal.Round(promotion.Value.Amount * tryRate, 2, MidpointRounding.AwayFromZero);
-        var needsApproval = tryAmount > ApprovalThresholdTry;
+        var needsApproval = tryAmount > approvalThresholdTry || playerTodayTry + tryAmount > approvalThresholdTry;
         return new Coupon(
             id, promotion.TenantId, promotion.Id, playerId, code, promotion.Value, tryRate, tryAmount, promotion.ValidUntil,
             needsApproval ? CouponStatus.PendingApproval : CouponStatus.Issued, needsApproval ? FourEyesDecision.Request(audit.Actor) : null, audit.Actor, now, null, null, null, null);

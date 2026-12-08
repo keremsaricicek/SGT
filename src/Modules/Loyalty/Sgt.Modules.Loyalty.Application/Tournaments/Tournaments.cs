@@ -230,6 +230,19 @@ public sealed class DecideFinishHandler(ITournamentRepository tournaments, Promo
         }
 
         var now = clock.Now;
+        if (command.Approve)
+        {
+            // Ödül kazananlarının uygunluğu onay anında yeniden okunur: kısıtlı oyuncuya ödül çıkmaz; onaylayan reddedebilir.
+            foreach (var winner in t.Standings().Take(t.PrizePercents.Count))
+            {
+                var eligible = await clock.PlayerCanReceiveValue(command.TenantId, winner.PlayerId, ct);
+                if (eligible.IsFailure)
+                {
+                    return eligible;
+                }
+            }
+        }
+
         var decided = t.DecideFinish(command.Audit.Actor, command.Approve, now);
         if (decided.IsFailure)
         {

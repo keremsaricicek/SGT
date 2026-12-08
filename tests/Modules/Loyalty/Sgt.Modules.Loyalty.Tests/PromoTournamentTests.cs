@@ -39,6 +39,10 @@ internal sealed class FakePromos : IPromotionRepository
     public Task<int> ActiveCouponCount(TenantId tenantId, Guid promotionId, Guid playerId, CancellationToken ct) =>
         Task.FromResult(Coupons.Count(c => c.TenantId == tenantId && c.PromotionId == promotionId && c.PlayerId == playerId && c.Status != CouponStatus.Voided));
 
+    public Task<decimal> IssuedTotalTry(TenantId tenantId, Guid? playerId, Guid? issuedBy, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
+        Task.FromResult(Coupons.Where(c => c.TenantId == tenantId && c.Status != CouponStatus.Voided && c.IssuedAt >= from && c.IssuedAt < to
+            && (playerId is null || c.PlayerId == playerId) && (issuedBy is null || c.IssuedBy.Value == issuedBy)).Sum(c => c.TryAmount));
+
     public void AddCoupon(Coupon coupon) => Coupons.Add(coupon);
 
     public void UpdateCoupon(Coupon coupon)
@@ -104,6 +108,21 @@ internal sealed class PromoRates : IExchangeRateQuery
         Task.FromResult<ExchangeRateDto?>(new ExchangeRateDto(currency, 39m, 40m, at));
 }
 
+internal sealed class PromoPolicies : ICompPolicyStore
+{
+    public CompPolicy Policy { get; set; } = CompPolicy.Create(5_000m, 500m, 10_000m).Value;
+
+    public Task<CompPolicy> Current(TenantId tenantId, CancellationToken ct) => Task.FromResult(Policy);
+
+    public Task<CompPolicyProposal?> GetProposal(TenantId tenantId, Guid proposalId, CancellationToken ct) => Task.FromResult<CompPolicyProposal?>(null);
+
+    public void Add(CompPolicyProposal proposal)
+    {
+    }
+
+    public void Apply(TenantId tenantId, CompPolicy policy) => Policy = policy;
+}
+
 internal sealed class PromoClock : IClock
 {
     public DateTimeOffset UtcNow { get; set; } = new(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
@@ -125,17 +144,27 @@ public sealed class PromoTournamentTests
 
     private static AuditContext Audit(UserId? who = null) => new(who ?? UserId.New(), "T1", ReasonCode.Of("PROMO"), Guid.NewGuid());
 
-    private async Task<Guid> DefinePromo(decimal value = 100m, int total = 10, int perPlayer = 2, string code = "WELCOME", string currency = "TRY")
+    private readonly PromoPolicies _policies = new();
+
+    private async Task<Guid> DefinePromo(decimal value = 100m, int total = 10, int perPlayer = 2, string code = "WELCOME", string currency = "TRY", bool approve = true)
     {
         var id = Guid.NewGuid();
         var r = await new DefinePromotionHandler(_promos, Eligibility, _outbox, _uow).Handle(
             new DefinePromotionCommand(Tenant, id, code, "Hoş geldin", value, currency, _clock.UtcNow.AddDays(10), total, perPlayer, Audit()), default);
         Assert.True(r.IsSuccess, r.IsFailure ? r.Error.Code : null);
+        if (approve)
+        {
+            Assert.True((await DecidePromo(id, true)).IsSuccess);
+        }
+
         return id;
     }
 
+    private Task<Result> DecidePromo(Guid id, bool approve, AuditContext? audit = null) =>
+        new DecidePromotionHandler(_promos, Eligibility, _outbox, _uow).Handle(new DecidePromotionCommand(Tenant, id, approve, audit ?? Audit()), default);
+
     private Task<Result<IssuedCoupon>> Issue(Guid promo, Guid player, Guid? couponId = null, AuditContext? audit = null) =>
-        new IssueCouponHandler(_promos, Eligibility, new SeqCodes(), _outbox, _uow).Handle(new IssueCouponCommand(Tenant, couponId ?? Guid.NewGuid(), promo, player, audit ?? Audit()), default);
+        new IssueCouponHandler(_promos, Eligibility, _policies, new SeqCodes(), _outbox, _uow).Handle(new IssueCouponCommand(Tenant, couponId ?? Guid.NewGuid(), promo, player, audit ?? Audit()), default);
 
     private Task<Result<RedeemedCoupon>> Redeem(string code, Guid? requestId = null) =>
         new RedeemCouponHandler(_promos, Eligibility, _outbox, _uow).Handle(new RedeemCouponCommand(Tenant, requestId ?? Guid.NewGuid(), code, Audit()), default);
@@ -271,6 +300,106 @@ public sealed class PromoTournamentTests
     }
 
     [Fact]
+    public async Task Promotion_definition_needs_a_different_approver_and_unapproved_promotion_issues_nothing()
+    {
+        var definer = Audit();
+        var id = Guid.NewGuid();
+        await new DefinePromotionHandler(_promos, Eligibility, _outbox, _uow).Handle(
+            new DefinePromotionCommand(Tenant, id, "NEW", "Yeni", 100m, "TRY", _clock.UtcNow.AddDays(10), 10, 2, definer), default);
+
+        Assert.Equal(PromoErrors.PromotionNotApproved, (await Issue(id, Guid.NewGuid())).Error);
+        Assert.Equal(FourEyesDecision.SameUser, (await DecidePromo(id, true, definer)).Error);
+        Assert.Equal(PromoErrors.PromotionNotApproved, (await new SetPromotionActiveHandler(_promos, Eligibility, _outbox, _uow)
+            .Handle(new SetPromotionActiveCommand(Tenant, id, true, Audit()), default)).Error);
+
+        Assert.True((await DecidePromo(id, true)).IsSuccess);
+        Assert.True((await Issue(id, Guid.NewGuid())).IsSuccess);
+        Assert.Equal(FourEyesDecision.AlreadyDecided, (await DecidePromo(id, false)).Error);
+    }
+
+    [Fact]
+    public async Task Rejected_promotion_stays_inactive_and_cannot_be_reactivated()
+    {
+        var id = await DefinePromo(approve: false);
+        Assert.True((await DecidePromo(id, false)).IsSuccess);
+
+        Assert.Equal(PromoErrors.PromotionInactive, (await Issue(id, Guid.NewGuid())).Error);
+        Assert.Equal(PromoErrors.PromotionInactive, (await new SetPromotionActiveHandler(_promos, Eligibility, _outbox, _uow)
+            .Handle(new SetPromotionActiveCommand(Tenant, id, true, Audit()), default)).Error);
+    }
+
+    [Fact]
+    public async Task Approval_threshold_comes_from_facility_policy()
+    {
+        var promo = await DefinePromo(value: 300m, perPlayer: 5);
+        _policies.Policy = CompPolicy.Create(5_000m, 250m, 10_000m).Value;
+
+        var issued = await Issue(promo, Guid.NewGuid());
+
+        Assert.Equal("PendingApproval", issued.Value.Status);
+    }
+
+    [Fact]
+    public async Task Splitting_into_small_coupons_cannot_bypass_four_eyes_for_the_same_player()
+    {
+        var promo = await DefinePromo(value: 200m, perPlayer: 5);
+        var player = Guid.NewGuid();
+
+        var first = await Issue(promo, player);
+        var second = await Issue(promo, player);
+        var third = await Issue(promo, player);
+
+        Assert.Equal("Issued", first.Value.Status);
+        Assert.Equal("Issued", second.Value.Status);
+        Assert.Equal("PendingApproval", third.Value.Status);
+    }
+
+    [Fact]
+    public async Task Issuer_daily_total_is_capped_by_policy()
+    {
+        _policies.Policy = CompPolicy.Create(1_000m, 500m, 1_000m).Value;
+        var promo = await DefinePromo(value: 400m, total: 10, perPlayer: 5);
+        var host = Audit();
+
+        Assert.True((await Issue(promo, Guid.NewGuid(), audit: host)).IsSuccess);
+        Assert.True((await Issue(promo, Guid.NewGuid(), audit: host)).IsSuccess);
+        Assert.Equal(LoyaltyErrors.CompDailyLimitExceeded, (await Issue(promo, Guid.NewGuid(), audit: host)).Error);
+        Assert.True((await Issue(promo, Guid.NewGuid(), audit: Audit())).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Deactivated_promotion_blocks_redeem_but_repeat_of_a_done_redeem_still_succeeds()
+    {
+        var promo = await DefinePromo();
+        var issued = await Issue(promo, Guid.NewGuid());
+        var other = await Issue(promo, Guid.NewGuid());
+        var req = Guid.NewGuid();
+        Assert.True((await Redeem(issued.Value.Code, req)).IsSuccess);
+
+        await new SetPromotionActiveHandler(_promos, Eligibility, _outbox, _uow).Handle(new SetPromotionActiveCommand(Tenant, promo, false, Audit()), default);
+
+        Assert.Equal(PromoErrors.PromotionInactive, (await Redeem(other.Value.Code)).Error);
+        Assert.True((await Redeem(issued.Value.Code, req)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Tournament_finish_approval_rechecks_winner_eligibility()
+    {
+        var (tid, _) = await RunningTournament(100m, 3, 50m, 30m, 20m);
+        await new SetScoreHandler(_tournaments, Eligibility, _outbox, _uow).Handle(new SetScoreCommand(Tenant, tid, _playerIds.GetOrAdd(1), 10m, Audit()), default);
+        await new RequestFinishHandler(_tournaments, Eligibility, _outbox, _uow).Handle(new RequestFinishCommand(Tenant, tid, Audit()), default);
+        var decide = new DecideFinishHandler(_tournaments, Eligibility, _outbox, _uow);
+        _players.Restricted.Add(_playerIds.GetOrAdd(1));
+
+        Assert.Equal(LoyaltyErrors.PlayerRestricted, (await decide.Handle(new DecideFinishCommand(Tenant, tid, true, Audit()), default)).Error);
+        Assert.Empty(_outbox.Events.OfType<TournamentPrizeAwardedV1>());
+        Assert.Equal(TournamentStatus.FinishPending, _tournaments.Items[0].Status);
+
+        Assert.True((await decide.Handle(new DecideFinishCommand(Tenant, tid, false, Audit()), default)).IsSuccess);
+        Assert.Equal(TournamentStatus.Running, _tournaments.Items[0].Status);
+    }
+
+    [Fact]
     public async Task Other_tenant_cannot_use_a_coupon()
     {
         var promo = await DefinePromo();
@@ -301,6 +430,7 @@ public sealed class PromoTournamentTests
             var reg = await new RegisterTournamentHandler(_tournaments, Eligibility, _outbox, _uow).Handle(
                 new RegisterTournamentCommand(Tenant, id, Guid.NewGuid(), _playerIds.GetOrAdd(i), Audit()), default);
             Assert.True(reg.IsSuccess);
+            _clock.UtcNow = _clock.UtcNow.AddSeconds(1); // kayıt sırası belirleyici olsun
         }
 
         var starter = Audit();

@@ -46,6 +46,7 @@ public static class LoyaltyInfrastructureModule
         services.AddScoped<PromoEligibility>();
         services.AddScoped<ICommandHandler<DefinePromotionCommand, Guid>, DefinePromotionHandler>();
         services.AddScoped<ICommandHandler<SetPromotionActiveCommand>, SetPromotionActiveHandler>();
+        services.AddScoped<ICommandHandler<DecidePromotionCommand>, DecidePromotionHandler>();
         services.AddScoped<ICommandHandler<IssueCouponCommand, IssuedCoupon>, IssueCouponHandler>();
         services.AddScoped<ICommandHandler<DecideCouponCommand>, DecideCouponHandler>();
         services.AddScoped<ICommandHandler<RedeemCouponCommand, RedeemedCoupon>, RedeemCouponHandler>();
