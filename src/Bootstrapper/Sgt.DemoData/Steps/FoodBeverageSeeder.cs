@@ -25,8 +25,8 @@ public sealed class FoodBeverageSeeder(FoodBeverageDesk desk, DemoCommands comma
         var guest = players[^1];
         var compId = run.NextGuid();
         await commands.Ask<ICommandHandler<GiveDirectCompCommand, Guid>, Guid>(
-            "yemek comp", h => h.Handle(new GiveDirectCompCommand(run.Tenant, compId, guest.Id, "Food", "TRY", 3_000m, "Restoran ikramı (demo)", run.Audit(DemoUsers.Host.Id)), ct));
-        await commands.Try<ICommandHandler<DecideDirectCompCommand>>(h => h.Handle(new DecideDirectCompCommand(run.Tenant, compId, true, run.Audit(DemoUsers.CasinoManager.Id)), ct));
+            "yemek comp", h => h.Handle(new GiveDirectCompCommand(run.Tenant, compId, guest.Id, "Food", "TRY", 9_000m, "Restoran ikramı (demo)", run.Audit(DemoUsers.Host.Id)), ct));
+        await commands.Do<ICommandHandler<DecideDirectCompCommand>>("comp onayı", h => h.Handle(new DecideDirectCompCommand(run.Tenant, compId, true, run.Audit(DemoUsers.CasinoManager.Id)), ct));
         await outbox.DrainAll(ct);
         await desk.Sell(run, "Masa 9", guest.Id, "Comp", null, true, ct);
     }
