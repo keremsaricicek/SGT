@@ -11,6 +11,8 @@ internal sealed partial class HotelDbContext
 
     internal DbSet<NightAuditRow> NightAudits => Set<NightAuditRow>();
 
+    internal DbSet<NightAuditSettingsRow> NightAuditSettings => Set<NightAuditSettingsRow>();
+
     internal DbSet<InvoiceRow> Invoices => Set<InvoiceRow>();
 
     internal DbSet<CityLedgerAccountRow> CityLedgerAccounts => Set<CityLedgerAccountRow>();
@@ -55,6 +57,15 @@ internal sealed partial class HotelDbContext
             e.HasKey(x => new { x.TenantId, x.BusinessDate });
             e.Property(x => x.Terminal).HasMaxLength(100);
             e.Property(x => x.ReasonCode).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<NightAuditSettingsRow>(e =>
+        {
+            e.ToTable("night_audit_settings");
+            e.HasKey(x => x.TenantId);
+            e.Property(x => x.Terminal).HasMaxLength(100);
+            e.Property(x => x.ReasonCode).HasMaxLength(50);
+            e.Property(x => x.Version).IsRowVersion();
         });
 
         modelBuilder.Entity<InvoiceRow>(e =>

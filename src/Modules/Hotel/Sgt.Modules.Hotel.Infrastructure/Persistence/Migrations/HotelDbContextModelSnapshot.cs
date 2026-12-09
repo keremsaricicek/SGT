@@ -1259,6 +1259,61 @@ namespace Sgt.Modules.Hotel.Infrastructure.Persistence.Migrations
                     b.ToTable("night_audits", "hotel");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.NightAuditSettingsRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<TimeOnly>("RunAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("run_at");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<int>("Touch")
+                        .HasColumnType("integer")
+                        .HasColumnName("touch");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId")
+                        .HasName("pk_night_audit_settings");
+
+                    b.ToTable("night_audit_settings", "hotel");
+                });
+
             modelBuilder.Entity("Sgt.Modules.Hotel.Infrastructure.Persistence.PackageComponentRow", b =>
                 {
                     b.Property<Guid>("TenantId")

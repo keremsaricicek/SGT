@@ -88,6 +88,7 @@ public static class HotelErrors
     public static readonly Error MinNightsNotMet = new("Hotel.MinNightsNotMet", "Konaklama, fiyat planının asgari gece sayısından kısa.", ErrorKind.Conflict);
     public static readonly Error RoomTypeInactive = new("Hotel.RoomTypeInactive", "Oda tipi pasif; yeni rezervasyon alınamaz.", ErrorKind.Conflict);
     public static readonly Error RoomTypeInUse = new("Hotel.RoomTypeInUse", "Oda tipinde aktif oda veya yaklaşan/süren rezervasyon var; pasife alınamaz.", ErrorKind.Conflict);
+    public static readonly Error InvalidAuditRunTime = new("Hotel.InvalidAuditRunTime", "Gece denetimi çalışma saati 00:00–23:59 arasında olmalıdır.");
     public static readonly Error AuditDateInFuture = new("Hotel.AuditDateInFuture", "Gece denetimi gelecek bir iş günü için çalıştırılamaz.");
     public static readonly Error AuditOutOfSequence = new("Hotel.AuditOutOfSequence", "İş günleri sırayla kapatılır: son kapanan günden sonraki gün denetlenmelidir.", ErrorKind.Conflict);
     public static readonly Error InvoiceNotFound = new("Hotel.InvoiceNotFound", "Fatura/makbuz bulunamadı.", ErrorKind.NotFound);

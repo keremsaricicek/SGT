@@ -27,6 +27,9 @@ public sealed record AddRateSeasonRequest(Guid SeasonId, DateOnly From, DateOnly
 
 public sealed record RunNightAuditRequest(DateOnly BusinessDate, string ReasonCode);
 
+/// <summary>RunAt yerel saat "HH:mm" (boşsa mevcut saat korunur; varsayılan 03:00). Enabled=false: zamanlayıcı hiçbir şey çalıştırmaz.</summary>
+public sealed record NightAuditScheduleRequest(bool Enabled, string? RunAt, string ReasonCode);
+
 /// <summary>InvoiceId idempotency anahtarı. BillToName/BillToTaxNo serbest metin (kişisel veri olabilir).</summary>
 public sealed record IssueInvoiceRequest(Guid InvoiceId, string BillToName, string? BillToTaxNo, string ReasonCode);
 
@@ -58,6 +61,7 @@ public static partial class HotelEndpoints
         MapSetupEdits(api);
         MapRatePlans(api);
         MapNightAudit(api);
+        MapNightAuditSchedule(api);
         MapInvoices(api);
         MapFolioSplit(api);
         MapCityLedger(api);
@@ -117,6 +121,17 @@ public static partial class HotelEndpoints
         api.MapGet("/night-audits", async (DateOnly? before, int? take, IRequestContext r, IQueryHandler<ListNightAuditsQuery, IReadOnlyList<NightAuditView>> h, CancellationToken ct) =>
             Results.Ok(await h.Handle(new ListNightAuditsQuery(r.TenantId, before, take ?? 30), ct)))
             .RequirePermission("hotel.night_audit:view").Produces<IReadOnlyList<NightAuditView>>(StatusCodes.Status200OK).ProducesQueryProblems();
+    }
+
+    private static void MapNightAuditSchedule(RouteGroupBuilder api)
+    {
+        api.MapGet("/night-audit-settings", async (IRequestContext r, IQueryHandler<GetNightAuditScheduleQuery, NightAuditScheduleView> h, CancellationToken ct) =>
+            Results.Ok(await h.Handle(new GetNightAuditScheduleQuery(r.TenantId), ct)))
+            .RequirePermission("hotel.night_audit:view").Produces<NightAuditScheduleView>(StatusCodes.Status200OK).ProducesQueryProblems();
+
+        api.MapPut("/night-audit-settings", async (NightAuditScheduleRequest b, IRequestContext r, ICommandHandler<ConfigureNightAuditScheduleCommand> h, CancellationToken ct) =>
+            await WithReason(b.ReasonCode, r, async a => (await h.Handle(new ConfigureNightAuditScheduleCommand(r.TenantId, b.Enabled, b.RunAt, a), ct)).ToHttp()))
+            .RequirePermission("hotel.night_audit:configure").ProducesNoContentCommand();
     }
 
     private static void MapInvoices(RouteGroupBuilder api)

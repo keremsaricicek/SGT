@@ -69,6 +69,9 @@ public static class HotelInfrastructureModule
         services.AddScoped<StayPricer>();
         services.AddScoped<IRatePlanRepository, RatePlanRepository>();
         services.AddScoped<INightAuditRepository, NightAuditRepository>();
+        services.AddScoped<INightAuditScheduleRepository, NightAuditScheduleRepository>();
+        services.AddScoped<ScheduledNightAuditRunner>();
+        services.AddHostedService<NightAuditSchedulerService>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IInvoiceNumbering, InvoiceNumbering>();
         services.AddScoped<ICityLedgerRepository, CityLedgerRepository>();
@@ -135,6 +138,8 @@ public static class HotelInfrastructureModule
         services.AddScoped<IQueryHandler<QuoteStayQuery, Result<StayQuoteView>>, QuoteStayHandler>();
         services.AddScoped<ICommandHandler<RunNightAuditCommand, NightAuditView>, RunNightAuditHandler>();
         services.AddScoped<IQueryHandler<ListNightAuditsQuery, IReadOnlyList<NightAuditView>>, ListNightAuditsHandler>();
+        services.AddScoped<ICommandHandler<ConfigureNightAuditScheduleCommand>, ConfigureNightAuditScheduleHandler>();
+        services.AddScoped<IQueryHandler<GetNightAuditScheduleQuery, NightAuditScheduleView>, GetNightAuditScheduleHandler>();
         services.AddScoped<ICommandHandler<IssueInvoiceCommand, IssuedInvoice>, IssueInvoiceHandler>();
         services.AddScoped<ICommandHandler<IssueReceiptCommand, IssuedInvoice>, IssueReceiptHandler>();
         services.AddScoped<IQueryHandler<GetInvoiceQuery, InvoiceView?>, GetInvoiceHandler>();

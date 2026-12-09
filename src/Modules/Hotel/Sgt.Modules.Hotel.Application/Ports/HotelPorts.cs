@@ -127,3 +127,22 @@ public interface INightAuditRepository
     /// <summary>En yeni iş gününden eskiye; before verilirse yalnız ondan eskiler; en çok take satır.</summary>
     Task<IReadOnlyList<NightAuditRun>> List(TenantId tenantId, DateOnly? before, int take, CancellationToken ct);
 }
+
+/// <summary>Tenant başına gece denetimi zamanlayıcı ayarı (Spec 084): varsayılan KAPALI, çalışma saati yerel saat (varsayılan 03:00).</summary>
+public sealed record NightAuditSchedule(TenantId TenantId, bool Enabled, TimeOnly RunAt)
+{
+    public static readonly TimeOnly DefaultRunAt = new(3, 0);
+
+    public static NightAuditSchedule Default(TenantId tenantId) => new(tenantId, false, DefaultRunAt);
+}
+
+public interface INightAuditScheduleRepository
+{
+    Task<NightAuditSchedule?> Get(TenantId tenantId, CancellationToken ct);
+
+    /// <summary>Ayarı yazar (yoksa ekler) ve denetim olayını aynı unit of work içinde yayımlar.</summary>
+    Task Save(NightAuditSchedule schedule, AuditContext audit, DateTimeOffset at, CancellationToken ct);
+
+    /// <summary>Sistem işi için tüm kiracılarda etkin ayarlar (tek sorgu; kiracı verisi okunmaz).</summary>
+    Task<IReadOnlyList<NightAuditSchedule>> Enabled(CancellationToken ct);
+}

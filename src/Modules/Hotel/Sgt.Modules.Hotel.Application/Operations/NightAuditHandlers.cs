@@ -120,3 +120,90 @@ public sealed class ListNightAuditsHandler(INightAuditRepository audits) : IQuer
             .Select(r => new NightAuditView(r.BusinessDate, r.StaysProcessed, r.NightsPosted, r.NoShows, true, r.At)).ToList();
     }
 }
+
+public sealed record ConfigureNightAuditScheduleCommand(TenantId TenantId, bool Enabled, string? RunAt, AuditContext Audit);
+
+public sealed record GetNightAuditScheduleQuery(TenantId TenantId);
+
+public sealed record NightAuditScheduleView(bool Enabled, string RunAt);
+
+/// <summary>Zamanlayıcı ayarı (Spec 084 KK1): çalışma saati "HH:mm" (yerel); boşsa mevcut/varsayılan saat korunur. Her değişiklik denetime düşer.</summary>
+public sealed class ConfigureNightAuditScheduleHandler(INightAuditScheduleRepository schedules, IHotelUnitOfWork unitOfWork, IClock clock)
+    : ICommandHandler<ConfigureNightAuditScheduleCommand>
+{
+    public async Task<Result> Handle(ConfigureNightAuditScheduleCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var current = await schedules.Get(command.TenantId, ct) ?? NightAuditSchedule.Default(command.TenantId);
+        var runAt = current.RunAt;
+        if (!string.IsNullOrWhiteSpace(command.RunAt))
+        {
+            if (!TimeOnly.TryParseExact(command.RunAt.Trim(), "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out runAt))
+            {
+                return HotelErrors.InvalidAuditRunTime;
+            }
+        }
+
+        await schedules.Save(new NightAuditSchedule(command.TenantId, command.Enabled, runAt), command.Audit, clock.UtcNow, ct);
+        await unitOfWork.Commit(ct);
+        return Result.Success();
+    }
+}
+
+public sealed class GetNightAuditScheduleHandler(INightAuditScheduleRepository schedules) : IQueryHandler<GetNightAuditScheduleQuery, NightAuditScheduleView>
+{
+    public async Task<NightAuditScheduleView> Handle(GetNightAuditScheduleQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var s = await schedules.Get(query.TenantId, ct) ?? NightAuditSchedule.Default(query.TenantId);
+        return new NightAuditScheduleView(s.Enabled, s.RunAt.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+    }
+}
+
+/// <summary>
+/// Zamanlanmış gece denetimi (Spec 084 KK2-KK3): yerel saat çalışma saatini geçtiyse, son kapanan günden sonraki iş günleri (en çok bugünden önceki gün) sırayla kapatılır.
+/// Çift çalışma yok: her gün için mevcut handler tenant kilidi altında çalışır ve kapanmış günü yeniden yazmaz. Bir tetikte en çok <see cref="MaxDaysPerRun"/> gün işlenir.
+/// </summary>
+public sealed class ScheduledNightAuditRunner(INightAuditRepository audits, ICommandHandler<RunNightAuditCommand, NightAuditView> run, IClock clock)
+{
+    public const int MaxDaysPerRun = 7;
+    public static readonly UserId SystemActor = new(Guid.Empty);
+
+    /// <summary>Kapatılan (yeni yazılan) iş günü sayısı; ilk hatada durur ve hatayı döner.</summary>
+    public async Task<Result<int>> RunTenant(NightAuditSchedule schedule, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        if (!schedule.Enabled)
+        {
+            return 0;
+        }
+
+        var localNow = TimeZoneInfo.ConvertTime(clock.UtcNow, BusinessCalendar.TimeZone);
+        if (TimeOnly.FromDateTime(localNow.DateTime) < schedule.RunAt)
+        {
+            return 0;
+        }
+
+        var today = clock.LocalToday();
+        var last = await audits.LastClosed(schedule.TenantId, ct);
+        var next = last is { } l ? l.AddDays(1) : today.AddDays(-1);
+        var closed = 0;
+        var examined = 0;
+        for (var day = next; day < today && examined < MaxDaysPerRun; day = day.AddDays(1), examined++)
+        {
+            var audit = new AuditContext(SystemActor, "SCHEDULER", ReasonCode.Of("AUTO_NIGHT_AUDIT"), Guid.NewGuid());
+            var result = await run.Handle(new RunNightAuditCommand(schedule.TenantId, day, audit), ct);
+            if (result.IsFailure)
+            {
+                return result.Error;
+            }
+
+            if (!result.Value.AlreadyClosed)
+            {
+                closed++;
+            }
+        }
+
+        return closed;
+    }
+}

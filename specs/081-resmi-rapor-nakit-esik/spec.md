@@ -11,4 +11,4 @@ Vergi/eşik kuralları henüz gelmedi: tüm alanlar ayarlanabilir ve varsayılan
 - KK4 Finance Contracts `ICashTransactionQuery` (tenant kapsamlı, tek sorgu, Take'li, SQL'de süzgeç).
 - KK5 Her öneri/karar AuditContext taşır; tutar/oran ondalık, para birimi char(3).
 ## Uçlar
-`GET /api/v1/reporting/official-settings` · `GET .../official-settings/proposals` · `POST .../official-settings/proposals` · `POST .../official-settings/proposals/{id}/decision` · rapor kataloğu `cash-threshold`, `official-cash`
+`GET /api/v1/reports/official-settings` · `GET .../official-settings/proposals` · `POST .../official-settings/proposals` · `POST .../official-settings/proposals/{id}/decision` · raporlar `GET /api/v1/reports/cash-threshold`, `/official-cash`
