@@ -22,6 +22,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("admin.integrations", Product.Core, ["reprocess"]),
         new("admin.code_lists", Product.Core, ["define", "edit", "deactivate"]),
         new("approvals.inbox", Product.Core, []),
+        new("surveillance.incidents", Product.SPlus, ["open", "note", "close", "approve_close"]),
 
         // Oyuncu
         new("player.search", Product.SPlus, []),
@@ -175,7 +176,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("hotel.maintenance", Product.SVista, ["create", "update"]),
         new("hotel.services", Product.SVista, ["define", "book", "complete"]),
         new("hotel.rate_plans", Product.SVista, ["define", "season", "deactivate"]),
-        new("hotel.night_audit", Product.SVista, ["run"]),
+        new("hotel.night_audit", Product.SVista, ["run", "configure"]),
         new("hotel.invoices", Product.SVista, ["issue"]),
         new("hotel.city_ledger", Product.SVista, ["define", "transfer", "settle"]),
 
@@ -189,6 +190,7 @@ internal sealed class ScreenCatalog : IScreenCatalog
         new("report.cage", Product.SPlus, []),
         new("report.player", Product.SPlus, []),
         new("report.official", Product.SPlus, []),
+        new("report.official_settings", Product.SPlus, ["propose", "approve"]),
         new("report.host", Product.SPlus, []),
         new("report.reconciliation", Product.SPlus, []),
         new("report.fnb", Product.SPlus, []),

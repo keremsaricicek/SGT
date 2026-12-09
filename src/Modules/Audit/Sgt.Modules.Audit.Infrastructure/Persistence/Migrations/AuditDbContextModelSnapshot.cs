@@ -169,6 +169,306 @@ namespace Sgt.Modules.Audit.Infrastructure.Persistence.Migrations
 
                     b.ToTable("audit_entries", "audit");
                 });
+
+            modelBuilder.Entity("Sgt.Modules.Audit.Infrastructure.Persistence.IncidentEventRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_incident_events");
+
+                    b.HasIndex("TenantId", "IncidentId", "At")
+                        .HasDatabaseName("ix_incident_events_tenant_id_incident_id_at");
+
+                    b.ToTable("incident_events", "audit");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Audit.Infrastructure.Persistence.IncidentNoteRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Terminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("terminal");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_incident_notes");
+
+                    b.HasIndex("TenantId", "IncidentId", "At")
+                        .HasDatabaseName("ix_incident_notes_tenant_id_incident_id_at");
+
+                    b.ToTable("incident_notes", "audit");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Audit.Infrastructure.Persistence.IncidentRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CameraRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("camera_ref");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset?>("CloseDecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("close_decided_at");
+
+                    b.Property<Guid?>("CloseDecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("close_decided_by");
+
+                    b.Property<Guid?>("CloseDecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("close_decision_correlation_id");
+
+                    b.Property<string>("CloseDecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("close_decision_reason_code");
+
+                    b.Property<string>("CloseDecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("close_decision_terminal");
+
+                    b.Property<Guid?>("CloseRequestCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("close_request_correlation_id");
+
+                    b.Property<string>("CloseRequestReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("close_request_reason_code");
+
+                    b.Property<string>("CloseRequestTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("close_request_terminal");
+
+                    b.Property<DateTimeOffset?>("CloseRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("close_requested_at");
+
+                    b.Property<Guid?>("CloseRequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("close_requested_by");
+
+                    b.Property<string>("CloseStatus")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("close_status");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("location");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("OpenCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("open_correlation_id");
+
+                    b.Property<string>("OpenReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("open_reason_code");
+
+                    b.Property<string>("OpenTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("open_terminal");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("OpenedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opened_by");
+
+                    b.Property<string>("PlayerNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("player_number");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("resolution");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("severity");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<int>("Touch")
+                        .HasColumnType("integer")
+                        .HasColumnName("touch");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_incidents");
+
+                    b.HasIndex("TenantId", "OpenedAt", "Id")
+                        .HasDatabaseName("ix_incidents_tenant_id_opened_at_id");
+
+                    b.HasIndex("TenantId", "Status", "OpenedAt")
+                        .HasDatabaseName("ix_incidents_tenant_id_status_opened_at");
+
+                    b.ToTable("incidents", "audit", t =>
+                        {
+                            t.HasCheckConstraint("ck_incidents_category", "category IN ('Cheating','Theft','Dispute','Safety','Procedure','Other')");
+
+                            t.HasCheckConstraint("ck_incidents_close_status", "close_status IS NULL OR close_status IN ('Pending','Approved','Rejected')");
+
+                            t.HasCheckConstraint("ck_incidents_severity", "severity IN ('Low','Medium','High')");
+
+                            t.HasCheckConstraint("ck_incidents_status", "status IN ('Open','ClosePending','Closed')");
+                        });
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Audit.Infrastructure.Persistence.IncidentEventRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Audit.Infrastructure.Persistence.IncidentRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "IncidentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_incident_events_incidents_tenant_id_incident_id");
+                });
+
+            modelBuilder.Entity("Sgt.Modules.Audit.Infrastructure.Persistence.IncidentNoteRow", b =>
+                {
+                    b.HasOne("Sgt.Modules.Audit.Infrastructure.Persistence.IncidentRow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "IncidentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_incident_notes_incidents_tenant_id_incident_id");
+                });
 #pragma warning restore 612, 618
         }
     }

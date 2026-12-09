@@ -47,6 +47,13 @@ public sealed class AuditEntry
             recordedAt);
     }
 
+    /// <summary>Modülün kendi işlemi için denetim kaydı (olay günlüğü adımları); kimlik yeni üretilir, tekrar istek önce erken döner.</summary>
+    public static AuditEntry Record(TenantId tenantId, string eventType, string summary, AuditContext audit, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        return new AuditEntry(Guid.NewGuid(), tenantId, eventType, summary, audit, at, at);
+    }
+
     /// <summary>Kalıcı kayıttan geri yükler. Yalnızca altyapı kullanır.</summary>
     public static AuditEntry Restore(
         Guid id, TenantId tenantId, string eventType, string summary, AuditContext audit, DateTimeOffset occurredAt, DateTimeOffset recordedAt) =>

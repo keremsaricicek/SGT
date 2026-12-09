@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sgt.BuildingBlocks;
 using Sgt.BuildingBlocks.Infrastructure.Messaging;
+using Sgt.Modules.Audit.Application.Incidents;
 using Sgt.Modules.Audit.Application.Ports;
 using Sgt.Modules.Audit.Application.Recording;
 using Sgt.Modules.Audit.Application.Search;
@@ -22,6 +23,15 @@ public static class AuditInfrastructureModule
         services.AddScoped<IAuditSearch, AuditSearch>();
         services.AddScoped<IAuditInbox, AuditInbox>();
         services.AddScoped<IAuditUnitOfWork, AuditUnitOfWork>();
+        services.AddScoped<TrackedIncidents>();
+        services.AddScoped<IIncidentRepository, IncidentRepository>();
+        services.AddPendingApprovalSource();
+        services.AddScoped<ICommandHandler<OpenIncidentCommand, Guid>, OpenIncidentHandler>();
+        services.AddScoped<ICommandHandler<AddIncidentNoteCommand>, AddIncidentNoteHandler>();
+        services.AddScoped<ICommandHandler<RequestIncidentCloseCommand>, RequestIncidentCloseHandler>();
+        services.AddScoped<ICommandHandler<DecideIncidentCloseCommand>, DecideIncidentCloseHandler>();
+        services.AddScoped<IQueryHandler<ListIncidentsQuery, Result<IncidentPage>>, ListIncidentsHandler>();
+        services.AddScoped<IQueryHandler<GetIncidentQuery, Result<IncidentReportView>>, GetIncidentReportHandler>();
 
         services.AddScoped<IIntegrationEventHandler<IAuditableEvent>, RecordAuditEntryHandler>();
         services.AddScoped<IQueryHandler<SearchAuditEntriesQuery, IReadOnlyList<AuditEntryView>>, SearchAuditEntriesHandler>();

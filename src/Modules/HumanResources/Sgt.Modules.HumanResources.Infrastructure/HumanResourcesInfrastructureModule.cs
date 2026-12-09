@@ -25,6 +25,7 @@ public static class HumanResourcesInfrastructureModule
     public static IServiceCollection AddHumanResourcesModule(this IServiceCollection services, string connectionString, string? documentRoot, bool allowTemporaryDocumentRoot = false, bool simulatedCardReader = false, int? reportMinGroupSize = null, int? anonymizationRetentionYears = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.AddPendingApprovalSource();
         services.AddDbContext<HrDbContext>(o => o
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", HrDbContext.Schema))
             .UseSnakeCaseNamingConvention());

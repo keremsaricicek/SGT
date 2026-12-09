@@ -21,6 +21,7 @@ public static class LoyaltyInfrastructureModule
 {
     public static IServiceCollection AddLoyaltyModule(this IServiceCollection services, string connectionString)
     {
+        services.AddPendingApprovalSource();
         services.AddDbContext<LoyaltyDbContext>(o => o
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", LoyaltyDbContext.Schema))
             .UseSnakeCaseNamingConvention());

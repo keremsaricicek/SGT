@@ -28,6 +28,7 @@ public static class HotelInfrastructureModule
 {
     public static IServiceCollection AddHotelModule(this IServiceCollection services, string connectionString)
     {
+        services.AddPendingApprovalSource();
         services.AddDbContext<HotelDbContext>(o => o
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", HotelDbContext.Schema))
             .UseSnakeCaseNamingConvention());

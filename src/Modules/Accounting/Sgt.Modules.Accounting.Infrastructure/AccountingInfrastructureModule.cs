@@ -27,6 +27,7 @@ public static class AccountingInfrastructureModule
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton(DeterministicIds.FromBase64(idKeyBase64));
+        services.AddPendingApprovalSource();
         services.AddDbContext<AccountingDbContext>(o => o
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations", AccountingDbContext.Schema))
             .UseSnakeCaseNamingConvention());
