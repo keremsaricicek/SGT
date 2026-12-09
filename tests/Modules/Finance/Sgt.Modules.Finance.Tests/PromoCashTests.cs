@@ -86,6 +86,23 @@ public sealed class PromoCashTests
     }
 
     [Fact]
+    public async Task Apply_requires_the_actor_to_own_an_open_shift()
+    {
+        await Prizes().Handle(Prize(Guid.NewGuid(), 1, 100m, CashierShiftTests.Audit(new UserId(Guid.NewGuid()))), default);
+        var id = _movements.Items.Single().Id;
+        var stranger = CashierShiftTests.Audit(new UserId(Guid.NewGuid()));
+
+        // Başkasının vardiyasına uygulama: vardiya sahibi değil.
+        Assert.Equal(FinanceErrors.NotShiftOwner, (await Apply().Handle(new ApplyPromoCashCommand(Tenant, id, _shift.Id, stranger), default)).Error);
+        Assert.Equal(PromoCashStatus.Pending, _movements.Items.Single().Status);
+
+        // Kapalı vardiyaya uygulama.
+        _shift.Close([new DrawerAmount(Instrument.Cash, "TRY", 10_000m), new DrawerAmount(Instrument.Chips, "TRY", 50_000m), new DrawerAmount(Instrument.Cash, "EUR", 500m)], null, CashierShiftTests.Audit(), Now);
+        Assert.Equal(FinanceErrors.ShiftClosed, (await Apply().Handle(new ApplyPromoCashCommand(Tenant, id, _shift.Id, CashierShiftTests.Audit()), default)).Error);
+        Assert.Equal(PromoCashStatus.Pending, _movements.Items.Single().Status);
+    }
+
+    [Fact]
     public async Task Prize_per_place_is_idempotent_and_a_short_drawer_keeps_it_pending()
     {
         var tournament = Guid.NewGuid();

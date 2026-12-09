@@ -43,6 +43,9 @@ public sealed class PromoCashApiTests(ApiFactory api) : IClassFixture<ApiFactory
 
         // Ödülü olayı başlatan kasiyer uygulayamaz (dört göz); farklı kasiyer uygular, tekrar aynı sonuç, başka vardiya çakışır.
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PostAsJsonAsync($"/api/v1/promo-cash/{prizeId}/apply", new { shiftId, reasonCode = "PROMO_CASH" })).StatusCode);
+        // Başkasının vardiyasına uygulama: 403 (vardiya sahibi değil); kayıt Pending kalır.
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsJsonAsync($"/api/v1/promo-cash/{prizeId}/apply", new { shiftId, reasonCode = "PROMO_CASH" })).StatusCode);
+        Assert.Equal(1L, await Count(connection, $"SELECT count(*) FROM finance.promo_cash_movements WHERE id = '{prizeId}' AND status = 'Pending'"));
         var applies = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => other.PostAsJsonAsync($"/api/v1/promo-cash/{prizeId}/apply", new { shiftId = otherShift, reasonCode = "PROMO_CASH" })));
         Assert.All(applies, r => Assert.True(r.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.Conflict, r.StatusCode.ToString()));
         Assert.Contains(applies, r => r.StatusCode == HttpStatusCode.NoContent);

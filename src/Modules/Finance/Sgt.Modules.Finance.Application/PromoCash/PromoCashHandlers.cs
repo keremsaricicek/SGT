@@ -53,6 +53,16 @@ public sealed class ApplyPromoCashHandler(IPromoCashRepository movements, IShift
             return FinanceErrors.ShiftNotFound;
         }
 
+        if (shift.CashierId != command.Audit.Actor)
+        {
+            return FinanceErrors.NotShiftOwner;
+        }
+
+        if (!shift.IsOpen)
+        {
+            return FinanceErrors.ShiftClosed;
+        }
+
         var now = clock.UtcNow;
         var done = PromoCashPosting.Post(shift, movement, command.Audit, now);
         if (done.IsFailure)
