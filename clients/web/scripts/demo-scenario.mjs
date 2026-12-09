@@ -359,8 +359,10 @@ async function writeSteps() {
     const dialog = page.getByRole("dialog");
     await dialog.waitFor();
     const select = dialog.locator("select").first();
-    await select.locator("option", { hasText: /STE/ }).first().waitFor({ state: "attached", timeout: 15_000 });
-    await select.selectOption({ index: (await select.locator("option").evaluateAll((os) => os.findIndex((o) => /STE/.test(o.textContent ?? "")))) });
+    // Faturasız kapanmış suit konaklaması: durum "Çıkış yaptı"; aday çok ise ilk eşleşen (DLX konaklamanın faturası tohumda kesildi).
+    const closedSuite = select.locator("option", { hasText: /STE.*Çıkış yaptı/ });
+    await closedSuite.first().waitFor({ state: "attached", timeout: 15_000 });
+    await select.selectOption({ index: await select.locator("option").evaluateAll((os) => os.findIndex((o) => /STE.*Çıkış yaptı/.test(o.textContent ?? ""))) });
     await dialog.getByLabel("Fatura adı").fill(invoiceName);
     await submitDialog(dialog, "DEMO_FATURA", "Fatura kes");
   });
@@ -481,7 +483,7 @@ async function run(theme, shoot) {
   await page.goto(`${BASE}/slot/tito`);
   await settle(page);
   const titoRow = await rowOf(validation);
-  check(`[${theme}] TITO bileti basıldı ve kasada bozdurma istendi`, /Bozdurma|Bozduruldu|Kasa/i.test(titoRow), titoRow.slice(0, 100));
+  check(`[${theme}] TITO bileti basıldı ve kasada bozdurma istendi`, /Ödeme bekliyor|Bozdur/i.test(titoRow), titoRow.slice(0, 100));
 
   await page.goto(`${BASE}/loyalty/promosyon`);
   await settle(page);
