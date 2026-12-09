@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\Modules\Hotel\Sgt.Modules.Hotel.Application\Sgt.Modules.Hotel.Application.csproj" />
     <ProjectReference Include="..\..\Modules\FoodBeverage\Sgt.Modules.FoodBeverage.Application\Sgt.Modules.FoodBeverage.Application.csproj" />
     <ProjectReference Include="..\..\Modules\Accounting\Sgt.Modules.Accounting.Application\Sgt.Modules.Accounting.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Audit\Sgt.Modules.Audit.Application\Sgt.Modules.Audit.Application.csproj" />
     <ProjectReference Include="..\..\Modules\HumanResources\Sgt.Modules.HumanResources.Application\Sgt.Modules.HumanResources.Application.csproj" />
   </ItemGroup>
 

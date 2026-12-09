@@ -43,6 +43,11 @@ public static class DemoDataServiceCollectionExtensions
         services.AddTransient<IDemoStep, FoodBeverageSeeder>();
         services.AddTransient<IDemoStep, HotelSeeder>();
         services.AddTransient<IDemoStep, HumanResourcesSeeder>();
+        services.AddTransient<IDemoStep, TableOpsSeeder>();
+        services.AddTransient<IDemoStep, SlotShowcaseSeeder>();
+        services.AddTransient<IDemoStep, PromotionSeeder>();
+        services.AddTransient<IDemoStep, HotelShowcaseSeeder>();
+        services.AddTransient<IDemoStep, SurveillanceSeeder>();
         services.AddTransient<IDemoStep, AccountingJournalSeeder>();
         services.AddTransient<DemoSeedGate>();
         services.AddTransient<DemoCompletion>();
