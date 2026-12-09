@@ -1,0 +1,38 @@
+using Sgt.BuildingBlocks;
+using Sgt.Modules.GamingFloor.Application.Devices;
+using Sgt.Modules.GamingFloor.Application.Ratings;
+using Sgt.Modules.GamingFloor.Domain;
+
+namespace Sgt.Modules.GamingFloor.Application.Rfid;
+
+public sealed record SeatPlayerByCardCommand(TenantId TenantId, Guid TableId, int? Seat, decimal OpeningChips, AuditContext Audit, string? DeviceKey = null);
+
+/// <summary>Oyuncu kartını okutarak masaya oturtur: kayıtlı cihaz → kart oku → oyuncu bul → rating başlat (Spec 029 KK3–KK5).</summary>
+public sealed class SeatPlayerByCardHandler(
+    DeviceGate gate, IRfidReader reader, IPlayerCardResolver cards, ICommandHandler<StartRatingCommand, Guid> start)
+    : ICommandHandler<SeatPlayerByCardCommand, Guid>
+{
+    public async Task<Result<Guid>> Handle(SeatPlayerByCardCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var device = await gate.Ensure(command.TenantId, command.Audit, command.DeviceKey, ct);
+        if (device.IsFailure)
+        {
+            return device.Error;
+        }
+
+        var reading = await reader.Read(command.Audit.Terminal, ct);
+        if (reading.IsFailure)
+        {
+            return reading.Error;
+        }
+
+        var playerId = await cards.FindPlayerByCard(command.TenantId, reading.Value.CardUid, ct);
+        if (playerId is null)
+        {
+            return FloorErrors.CardNotRecognized;
+        }
+
+        return await start.Handle(new StartRatingCommand(command.TenantId, command.TableId, playerId.Value, command.Audit, command.Seat, command.OpeningChips, command.DeviceKey), ct);
+    }
+}

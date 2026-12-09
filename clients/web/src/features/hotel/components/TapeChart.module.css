@@ -1,0 +1,125 @@
+/* Oda planı (tape chart): oda × gün şeridi. Renkler tema belirteçlerinden gelir (koyu/açık). */
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.grid {
+  display: grid;
+  min-width: 100%;
+  width: max-content;
+}
+
+.corner,
+.day,
+.rowHead {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel-head);
+  border-bottom: 1px solid var(--rule);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-small);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.day {
+  position: static;
+  text-align: center;
+  min-width: 52px;
+}
+
+.day[data-today="true"] {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.rowHead {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-right: 1px solid var(--rule);
+  background: var(--panel);
+  min-width: 120px;
+}
+
+.rowHead strong {
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
+
+.rowBody {
+  position: relative;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Gün ayırıcısı: düz çizgi (gradyan kullanılmaz; tema belirteci). */
+.dayLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--rule);
+}
+
+.block {
+  position: absolute;
+  height: 24px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rule-strong);
+  border-left-width: 3px;
+  border-radius: var(--radius-control);
+  background: var(--row-alt);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.block:hover {
+  background: var(--row-hover);
+}
+
+.block:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.block[data-status="Requested"] {
+  background: var(--warning-bg);
+  border-left-color: var(--warning);
+}
+
+.block[data-status="Approved"] {
+  background: var(--info-bg);
+  border-left-color: var(--info);
+}
+
+.block[data-status="CheckedIn"] {
+  background: var(--success-bg);
+  border-left-color: var(--success);
+}
+
+.block[data-status="CheckedOut"] {
+  background: var(--row-alt);
+  border-left-color: var(--ink-disabled);
+  color: var(--ink-secondary);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  font-size: var(--text-small);
+  color: var(--ink-muted);
+}
