@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { useT } from "@/shared/i18n/I18nProvider";
 
 export const REASON_CODE_MAX = 50;
@@ -32,6 +32,22 @@ export function TextField({ label, ...input }: FieldProps) {
     <label className={fieldClass(input.required)} htmlFor={id}>
       <span>{label}</span>
       <input id={id} {...input} />
+    </label>
+  );
+}
+
+interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  readonly label: string;
+  readonly className?: string;
+}
+
+/** Serbest metin alanı; uzunluk sınırı maxLength ile verilir (sunucu sınırıyla aynı tutulur). */
+export function TextAreaField({ label, className, ...area }: TextAreaProps) {
+  const id = useId();
+  return (
+    <label className={className ? `${fieldClass(area.required)} ${className}` : fieldClass(area.required)} htmlFor={id}>
+      <span>{label}</span>
+      <textarea id={id} rows={3} {...area} />
     </label>
   );
 }

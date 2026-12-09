@@ -23,6 +23,14 @@ function toPage<T>(items: readonly T[], at: string | null | undefined, id: strin
 export type RoomTypeView = Schemas["RoomTypeView"];
 export type RoomView = Schemas["RoomView"];
 export type GuestView = Schemas["GuestView"];
+export type GuestProfileView = Schemas["GuestProfileView"];
+export type UpdateGuestProfileInput = Schemas["UpdateGuestProfileRequest"];
+
+/** Misafir VIP seviyesi (sunucudaki kod kümesi). */
+export const GUEST_VIP_LEVELS = ["None", "Vip", "Vvip"] as const;
+/** Serbest metin sınırları (sunucuyla aynı). */
+export const GUEST_PREFERENCES_MAX = 500;
+export const GUEST_NOTES_MAX = 1000;
 export type GuestPage = Schemas["GuestPage"];
 export type ReservationView = Schemas["ReservationView"];
 export type ReservationItem = Schemas["ReservationPage"]["items"][number];
@@ -66,6 +74,8 @@ export interface HotelService {
   defineRoom(body: Schemas["DefineRoomRequest"]): Promise<void>;
   guests(term: string): Promise<GuestPage>;
   guest(guestId: string): Promise<GuestView>;
+  guestProfile(guestId: string): Promise<GuestProfileView>;
+  updateGuestProfile(guestId: string, body: UpdateGuestProfileInput): Promise<void>;
   registerGuest(body: Schemas["RegisterGuestRequest"]): Promise<void>;
   reservations(filter: ReservationFilter, cursor: string | null): Promise<CursorPage<ReservationItem>>;
   reservation(reservationId: string): Promise<ReservationView>;
@@ -130,6 +140,8 @@ export function createHotelService(api: SgtApi): HotelService {
     defineRoom: (body) => api.done(client.POST("/api/v1/hotel/rooms", { body })),
     guests: (term) => api.data<GuestPage>(client.GET("/api/v1/hotel/guests", { params: { query: { term, limit: 50 } } })),
     guest: (guestId) => api.data<GuestView>(client.GET("/api/v1/hotel/guests/{guestId}", { params: { path: { guestId } } })),
+    guestProfile: (guestId) => api.data<GuestProfileView>(client.GET("/api/v1/hotel/guests/{guestId}/profile", { params: { path: { guestId } } })),
+    updateGuestProfile: (guestId, body) => api.done(client.PUT("/api/v1/hotel/guests/{guestId}/profile", { params: { path: { guestId } }, body })),
     registerGuest: (body) => api.done(client.POST("/api/v1/hotel/guests", { body })),
     async reservations(filter, cursor) {
       const before = decodeHotelCursor(cursor);

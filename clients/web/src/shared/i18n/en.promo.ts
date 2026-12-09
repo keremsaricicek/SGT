@@ -21,6 +21,7 @@ export const enPromo = {
   "promo.totalLimit": "Total coupon limit",
   "promo.perPlayerLimit": "Limit per player",
   "promo.issuedOf": "Issued / limit",
+  "promo.issuedBy": "Issued by",
   "promo.state": "State",
   "promo.active": "Active",
   "promo.passive": "Inactive",
@@ -54,5 +55,8 @@ export const enPromo = {
   "tournament.place": "Place",
   "tournament.prize": "Prize",
   "tournament.scoreValue": "Score",
+  "tournament.finishRequestedBy": "Finish requested by",
+  "tournament.playerNumber": "Player no",
+  "tournament.playerName": "Player name",
   "promo.publication": "Publication",
 } as const;

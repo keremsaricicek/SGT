@@ -70,3 +70,18 @@ describe("HotelService", () => {
     expect(fake.requests[2]?.body).toMatchObject({ seasonId: ID2, rate: "2500.00" });
   });
 });
+
+describe("HotelService misafir profili", () => {
+  it("profili okur ve VIP/tercih/not alanlarını PUT ile yazar", async () => {
+    const fake = fakeFetch([
+      { method: "GET", path: `/api/v1/hotel/guests/${ID}/profile`, body: { guestId: ID, vipLevel: "Vip", preferences: null, notes: null } },
+      { method: "PUT", path: `/api/v1/hotel/guests/${ID}/profile` },
+    ]);
+    const svc = createHotelService(testApi(fake.fetch));
+    const profile = await svc.guestProfile(ID);
+    await svc.updateGuestProfile(ID, { vipLevel: "Vvip", preferences: "Oda: yüksek kat", notes: null, reasonCode: "GUEST_PROFILE" });
+    expect(profile.vipLevel).toBe("Vip");
+    expect(fake.requests[1]?.method).toBe("PUT");
+    expect(fake.requests[1]?.body).toEqual({ vipLevel: "Vvip", preferences: "Oda: yüksek kat", notes: null, reasonCode: "GUEST_PROFILE" });
+  });
+});

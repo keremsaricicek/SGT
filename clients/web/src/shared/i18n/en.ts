@@ -15,6 +15,7 @@ import { enGaps } from "./en.gaps";
 import { enNotifications } from "./en.notifications";
 import { enPromo } from "./en.promo";
 import { enProgressive } from "./en.progressive";
+import { enPromoCash } from "./en.promoCash";
 
 /** English dictionary. Must define every key of the Turkish dictionary. */
 export const en: Record<MessageKey, string> = {
@@ -661,4 +662,5 @@ export const en: Record<MessageKey, string> = {
   ...enNotifications,
   ...enPromo,
   ...enProgressive,
+  ...enPromoCash,
 };

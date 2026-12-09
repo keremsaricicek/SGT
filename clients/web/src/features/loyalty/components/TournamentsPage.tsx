@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Can, ScreenGuard, useAccess } from "@/shared/access/AccessProvider";
+import { useCurrentUserId } from "@/shared/auth/useCurrentUserId";
 import { newRequestId, parsePositiveAmount } from "@/shared/format/decimal";
 import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import { useRequestId } from "@/shared/hooks/useRequestId";
@@ -110,6 +111,7 @@ function TournamentsContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [active, setActive] = useState<Active>(null);
   const [message, setMessage] = useState("");
+  const me = useCurrentUserId();
   const list = useApiQuery(`loyalty/tournaments#${token}`, (api) => createTournamentService(api).list());
   const selected: TournamentView | undefined = list.data?.find((x) => x.id === selectedId);
   const standingsKey = selected && access.canView(SCREEN) ? `loyalty/tournaments/${selected.id}/standings#${token}` : null;
@@ -164,6 +166,11 @@ function TournamentsContent() {
       </Section>
       {selected ? (
         <Section title={selected.name} aside={<StatusBadge status={selected.status} />}>
+          {selected.finishRequestedByName ? (
+            <p className="muted">
+              {t("tournament.finishRequestedBy")}: {selected.finishRequestedByName}
+            </p>
+          ) : null}
           <div className="row-actions">
             {selected.status === "Registration" ? (
               <>
@@ -186,7 +193,7 @@ function TournamentsContent() {
                 </Can>
               </>
             ) : null}
-            {selected.status === "FinishPending" && access.can(SCREEN, "approve_prizes") ? (
+            {selected.status === "FinishPending" && access.can(SCREEN, "approve_prizes") && selected.finishRequestedBy !== me ? (
               <Button onClick={() => setActive({ kind: "finishDecision" })}>{t("tournament.decideFinish")}</Button>
             ) : null}
           </div>
@@ -201,6 +208,8 @@ function TournamentsContent() {
             rowKey={(s) => `${s.place}-${s.playerId}`}
             columns={[
               { key: "place", header: t("tournament.place"), align: "end", cell: (s) => s.place },
+              { key: "number", header: t("tournament.playerNumber"), cell: (s) => s.playerNumber ?? "—" },
+              { key: "name", header: t("tournament.playerName"), className: "wrap", cell: (s) => s.playerName ?? "—" },
               { key: "score", header: t("tournament.scoreValue"), align: "end", cell: (s) => <Amount value={s.score} /> },
               { key: "prize", header: t("tournament.prize"), align: "end", cell: (s) => (s.prize == null ? "—" : <Amount value={s.prize} />) },
             ]}

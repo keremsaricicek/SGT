@@ -204,6 +204,7 @@ function PromotionsContent() {
             { key: "valid", header: t("promo.validUntil"), cell: (p) => formatDate(locale, p.validUntil) },
             { key: "limits", header: t("promo.issuedOf"), align: "end", cell: (p) => `${p.issuedCount} / ${p.totalLimit}` },
             { key: "active", header: t("promo.publication"), cell: (p) => <Badge tone={p.isActive ? "success" : "neutral"}>{p.isActive ? t("promo.active") : t("promo.passive")}</Badge> },
+            { key: "requester", header: t("common.requestedBy"), cell: (p) => p.requestedByName ?? "—" },
             { key: "approval", header: t("common.status"), cell: (p) => <StatusBadge status={p.approval} /> },
             {
               key: "actions",
@@ -211,7 +212,7 @@ function PromotionsContent() {
               className: "actions",
               cell: (p) => (
                 <span className="row-actions">
-                  {p.approval === "Pending" && access.can(SCREEN, "approve") ? (
+                  {p.approval === "Pending" && access.can(SCREEN, "approve") && p.requestedBy !== me ? (
                     <Button size="small" onClick={() => setActive({ kind: "decide", promotion: p })}>{t("common.decide")}</Button>
                   ) : null}
                   {p.approval === "Approved" && access.can(SCREEN, "define") ? (
@@ -247,6 +248,7 @@ function PromotionsContent() {
             { key: "promo", header: t("promo.campaign"), cell: (c) => names.get(c.promotionId) ?? "—" },
             { key: "amount", header: t("common.amount"), align: "end", cell: (c) => <><span className="muted">{c.currency}</span> <Amount value={c.amount} /></> },
             { key: "expires", header: t("promo.expiresAt"), cell: (c) => formatDate(locale, c.expiresAt) },
+            { key: "issuer", header: t("promo.issuedBy"), cell: (c) => c.issuedByName ?? "—" },
             { key: "status", header: t("common.status"), cell: (c) => <StatusBadge status={c.status} /> },
             {
               key: "actions",

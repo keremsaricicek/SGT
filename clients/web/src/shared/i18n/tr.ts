@@ -14,6 +14,7 @@ import { trGaps } from "./tr.gaps";
 import { trNotifications } from "./tr.notifications";
 import { trPromo } from "./tr.promo";
 import { trProgressive } from "./tr.progressive";
+import { trPromoCash } from "./tr.promoCash";
 
 /** Türkçe sözlük (varsayılan dil). Anahtarlar tüm dillerde aynıdır; en.ts bu tipe uymak zorundadır. */
 export const tr = {
@@ -660,6 +661,7 @@ export const tr = {
   ...trNotifications,
   ...trPromo,
   ...trProgressive,
+  ...trPromoCash,
 } as const;
 
 export type MessageKey = keyof typeof tr;

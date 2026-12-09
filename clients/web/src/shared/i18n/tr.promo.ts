@@ -21,6 +21,7 @@ export const trPromo = {
   "promo.totalLimit": "Toplam kupon sınırı",
   "promo.perPlayerLimit": "Oyuncu başına sınır",
   "promo.issuedOf": "Verilen / sınır",
+  "promo.issuedBy": "Düzenleyen",
   "promo.state": "Durum",
   "promo.active": "Aktif",
   "promo.passive": "Pasif",
@@ -54,5 +55,8 @@ export const trPromo = {
   "tournament.place": "Sıra",
   "tournament.prize": "Ödül",
   "tournament.scoreValue": "Skor",
+  "tournament.finishRequestedBy": "Bitiş talebini yapan",
+  "tournament.playerNumber": "Oyuncu no",
+  "tournament.playerName": "Oyuncu adı",
   "promo.publication": "Yayın",
 } as const;

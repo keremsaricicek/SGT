@@ -7315,6 +7315,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/promo-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    kind?: string;
+                    cursor?: string;
+                    limit?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromoCashPage"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/promo-cash/{movementId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    movementId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyPromoCashRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/table-ops/stock": {
         parameters: {
             query?: never;
@@ -22873,6 +22997,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hotel/guests/{guestId}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    guestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GuestProfileView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    guestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateGuestProfileRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hotel/guests/{guestId}/anonymizations": {
         parameters: {
             query?: never;
@@ -32450,6 +32688,11 @@ export interface components {
             shiftId: string;
             reasonCode: string;
         };
+        ApplyPromoCashRequest: {
+            /** Format: uuid */
+            shiftId: string;
+            reasonCode: string;
+        };
         ApplyStaffPayoutRequest: {
             method: string;
             /** Format: uuid */
@@ -33081,6 +33324,7 @@ export interface components {
             issuedAt: string;
             /** Format: uuid */
             issuedBy: string;
+            issuedByName: null | string;
         };
         CreatedId: {
             /** Format: uuid */
@@ -34082,6 +34326,13 @@ export interface components {
             nextCursor: null | string;
             hasMore: boolean;
         };
+        GuestProfileView: {
+            /** Format: uuid */
+            guestId: string;
+            vipLevel: string;
+            preferences: null | string;
+            notes: null | string;
+        };
         GuestView: {
             /** Format: uuid */
             id: string;
@@ -34092,6 +34343,7 @@ export interface components {
             documentLast4: string;
             /** Format: uuid */
             playerId: null | string;
+            vipLevel: string;
         };
         /** @enum {unknown} */
         HandpayKind: "Jackpot" | "CancelCredit";
@@ -35667,6 +35919,36 @@ export interface components {
             balance: number | string;
             isActive: boolean;
         };
+        PromoCashPage: {
+            items: components["schemas"]["PromoCashView"][];
+            nextCursor: null | string;
+        };
+        PromoCashView: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: uuid */
+            tournamentId: null | string;
+            /** Format: uuid */
+            playerId: string;
+            currency: string;
+            /** Format: double */
+            amount: number | string;
+            /** Format: double */
+            tryAmount: null | number | string;
+            status: string;
+            errorCode: null | string;
+            /** Format: uuid */
+            shiftId: null | string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            resolvedAt: null | string;
+        };
         PromoDecisionRequest: {
             approve: boolean;
             reasonCode: string;
@@ -35696,6 +35978,9 @@ export interface components {
             issuedCount: number | string;
             isActive: boolean;
             approval: string;
+            /** Format: uuid */
+            requestedBy: string;
+            requestedByName: null | string;
         };
         ProposalOffer: {
             /** Format: uuid */
@@ -36857,6 +37142,8 @@ export interface components {
             score: number | string;
             /** Format: double */
             prize: null | number | string;
+            playerNumber: null | string;
+            playerName: null | string;
         };
         StartRatingRequest: {
             /** Format: uuid */
@@ -37328,6 +37615,9 @@ export interface components {
             registered: number | string;
             /** Format: double */
             prizePool: number | string;
+            /** Format: uuid */
+            finishRequestedBy: null | string;
+            finishRequestedByName: null | string;
         };
         TransferChargeRequest: {
             /** Format: uuid */
@@ -37490,6 +37780,12 @@ export interface components {
             documentType: string;
             documentNumber: string;
             phone: null | string;
+            reasonCode: string;
+        };
+        UpdateGuestProfileRequest: {
+            vipLevel: string;
+            preferences: null | string;
+            notes: null | string;
             reasonCode: string;
         };
         UpdatePreferencesRequest: {
