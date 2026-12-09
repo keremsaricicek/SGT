@@ -51,7 +51,7 @@ public sealed class DemoShowcaseTests(DemoSeedFixture fx)
     [Fact]
     public async Task Hotel_invoice_group_block_and_housekeeping_tasks_exist()
     {
-        Assert.Single((await fx.Query<ListInvoicesQuery, InvoicePage>(new ListInvoicesQuery(Tenant, null, null, null, 50))).Items, i => i.Kind == "Invoice");
+        Assert.Single((await fx.Query<ListInvoicesQuery, InvoicePage>(new ListInvoicesQuery(Tenant, null, null, null, 50))).Items, i => i.Kind == "Invoice"); // ikinci kapanmış folio faturasız kalır
         Assert.Contains(await fx.Query<ListGroupBlocksQuery, IReadOnlyList<GroupBlockView>>(new ListGroupBlocksQuery(Tenant)), b => b.Code == "GRP-DEMO");
         Assert.True((await fx.Query<ListTasksQuery, HousekeepingTaskPage>(new ListTasksQuery(Tenant, null, null, null, null, null, 50))).Items.Count >= 2);
     }
