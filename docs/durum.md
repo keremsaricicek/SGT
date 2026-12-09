@@ -1,4 +1,4 @@
-# Devir notu (06.12.2026)
+# Devir notu (09.12.2026)
 
 Yeni oturum önce bunu, sonra `CLAUDE.md` ve `docs/kararlar.md` bölüm 9a–9g'yi okur. Başka belge okumaz.
 
@@ -31,6 +31,11 @@ logo (`design/marka/`), kararlar belgesi, skill'ler (find-skills, security-audit
 
 ## Plan (06.12.2026)
 - Tam uygulama planı: `docs/SGT-tam-uygulama-plani.md` (T0–T8, ~60 iş paketi). Uygulama Sonnet, basit/tekrarlayan işler Haiku; plan danışmanı Opus (Fable hakkı bitmişti). Sahip kararları (8) planın 4. bölümünde, varsayılanlarla ilerlenir.
+
+## Eklenen (09.12.2026)
+- Bitti (sunucu + web): masa fill/credit/drop/envanter, handpay/jackpot, slot sayım odası, slot oyuncu oturumu/puan, NEXIO adaptörü, TITO, progressive jackpot, otel (fiyat/sezon, gece denetimi, fatura, folio bölme, cari, ön büro, kapı kilidi, grup, paket, kat hizmetleri, raporlar, misafir profili), yazdırma (PDF), ortak onay kutusu, kod listeleri, bildirim merkezi, promosyon/free play, turnuva, dealer rotasyonu, promosyon nakdi. Tam test yeşil.
+- Plan: `docs/SGT-tam-uygulama-plani.md`, `docs/ozellik-kapsami.md` (40 maddelik yapım listesi; kalan: #29 resmi rapor, #30 gözetim, #40 gelir yönetimi, sonraya bırakılanlar).
+- Açık: gece denetimi zamanlayıcısı yok; fatura iptal/iade yok; TITO eşiği sabit 5.000; cihazdan otomatik bilet yok; onay kutusu yalnız Finance+Slot; demo senaryosu yeni özellikleri kapsamıyor; mobil/Windows güncellenmedi; para kodu için aşama sonu finans denetimi + teknik lider onayı bekliyor.
 
 ## Hız ve hak kuralları (05.12.2026, sahip)
 - Ekran/web ve tekrarlayan işler **Haiku**; kod, para ve güvenlik işleri **Sonnet**. Her ajan dar tek iş (tek modül/ekran grubu).
