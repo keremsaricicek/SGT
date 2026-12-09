@@ -315,4 +315,11 @@ export const enHotel = {
   "hotel.package.addComponent": "Add component",
   "hotel.package.reserve": "Package reservation",
   "status.Assigned": "Assigned",
+  "hotel.night.schedule": "Scheduler settings",
+  "hotel.night.schedule.enabled": "Run automatically",
+  "hotel.night.schedule.runAt": "Run time (local)",
+  "hotel.night.schedule.hint": "The scheduler checks every minute; the same business day never runs twice. At most 7 days are processed per run.",
+  "hotel.night.schedule.current": "Current setting",
+  "hotel.night.schedule.on": "On",
+  "hotel.night.schedule.off": "Off",
 };

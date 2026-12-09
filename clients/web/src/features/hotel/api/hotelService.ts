@@ -45,6 +45,7 @@ export type RatePlanView = Schemas["RatePlanView"];
 export type RateSeasonView = Schemas["RateSeasonView"];
 export type StayQuoteView = Schemas["StayQuoteView"];
 export type NightAuditView = Schemas["NightAuditView"];
+export type NightAuditScheduleView = Schemas["NightAuditScheduleView"];
 export type InvoiceSummaryView = Schemas["InvoiceSummaryView"];
 export type InvoiceView = Schemas["InvoiceView"];
 export type InvoiceLineView = Schemas["InvoiceLineView"];
@@ -115,6 +116,9 @@ export interface HotelService {
   setRatePlanActive(ratePlanId: string, active: boolean, reasonCode: string): Promise<void>;
   quote(roomTypeId: string, ratePlanId: string | null, arrival: string, departure: string): Promise<StayQuoteView>;
   runNightAudit(body: Schemas["RunNightAuditRequest"]): Promise<NightAuditView>;
+  /** Gece denetimi zamanlayıcısı (hotel.night_audit:configure). */
+  nightAuditSettings(): Promise<NightAuditScheduleView>;
+  configureNightAudit(body: Schemas["NightAuditScheduleRequest"]): Promise<void>;
   nightAudits(cursor: string | null): Promise<CursorPage<NightAuditView>>;
   invoices(cursor: string | null): Promise<CursorPage<InvoiceSummaryView>>;
   invoice(invoiceId: string): Promise<InvoiceView>;
@@ -267,6 +271,8 @@ export function createHotelService(api: SgtApi): HotelService {
         }),
       ),
     runNightAudit: (body) => api.data<NightAuditView>(client.POST("/api/v1/hotel/night-audits", { body })),
+    nightAuditSettings: () => api.data<NightAuditScheduleView>(client.GET("/api/v1/hotel/night-audit-settings")),
+    configureNightAudit: (body) => api.done(client.PUT("/api/v1/hotel/night-audit-settings", { body })),
     async nightAudits(cursor) {
       const items = await api.data<NightAuditView[]>(
         client.GET("/api/v1/hotel/night-audits", {

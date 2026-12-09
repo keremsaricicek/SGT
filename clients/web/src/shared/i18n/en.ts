@@ -16,6 +16,8 @@ import { enNotifications } from "./en.notifications";
 import { enPromo } from "./en.promo";
 import { enProgressive } from "./en.progressive";
 import { enPromoCash } from "./en.promoCash";
+import { enSurveillance } from "./en.surveillance";
+import { enOfficial } from "./en.official";
 
 /** English dictionary. Must define every key of the Turkish dictionary. */
 export const en: Record<MessageKey, string> = {
@@ -663,4 +665,6 @@ export const en: Record<MessageKey, string> = {
   ...enPromo,
   ...enProgressive,
   ...enPromoCash,
+  ...enSurveillance,
+  ...enOfficial,
 };

@@ -315,4 +315,11 @@ export const trHotel = {
   "hotel.package.addComponent": "Bileşen ekle",
   "hotel.package.reserve": "Paket rezervasyonu",
   "status.Assigned": "Atandı",
+  "hotel.night.schedule": "Zamanlayıcı ayarları",
+  "hotel.night.schedule.enabled": "Otomatik çalışsın",
+  "hotel.night.schedule.runAt": "Çalışma saati (yerel)",
+  "hotel.night.schedule.hint": "Zamanlayıcı dakikada bir kontrol eder; aynı iş günü ikinci kez çalışmaz. Tek tetikte en çok 7 gün işlenir.",
+  "hotel.night.schedule.current": "Mevcut ayar",
+  "hotel.night.schedule.on": "Açık",
+  "hotel.night.schedule.off": "Kapalı",
 };

@@ -8,7 +8,20 @@ export type SlotPerformance = Schemas["PerformanceReport"];
 export type SlotPerformanceRow = Schemas["MachineDayPerformance"];
 export type SlotCurrencyTotal = Schemas["CurrencyTotal"];
 export type SlotIncident = Schemas["IncidentView"];
-export type SlotIncidentKind = Schemas["IncidentKind"];
+/**
+ * Arıza türü (Slot domain enum IncidentKind). OpenAPI'de `IncidentKind` ve slot gövdesinin `OpenIncidentRequest` adı,
+ * gözetim (Audit) tipleriyle çakıştığı için sözleşmeden okunamıyor; ad ayrılana kadar burada tanımlanır.
+ */
+export type SlotIncidentKind = "Fault" | "Maintenance";
+
+/** Slot arıza açma gövdesi. Sözleşmede bu uç `OpenIncidentRequest` adını kullanır; o ad Audit tipine ait olduğu için cast gerekir. */
+interface SlotOpenIncidentBody {
+  readonly assetNumber: string;
+  readonly kind: SlotIncidentKind;
+  readonly description: string;
+  readonly reference: string;
+  readonly reasonCode: string;
+}
 export type SlotAlert = Schemas["AlertView"];
 export type SlotCorrection = Schemas["StateCorrectionView"];
 export type SlotImportReport = Schemas["ImportReport"];
@@ -122,7 +135,12 @@ export function createSlotService(api: SgtApi): SlotService {
         client.GET("/api/v1/slot/incidents", { params: { query: { openOnly, machineId: machineId ?? undefined, take: 200 } } }),
       ),
     openIncident: (assetNumber, kind, description, reference, reasonCode) =>
-      api.done(client.POST("/api/v1/slot/incidents", { body: { assetNumber, kind, description, reference, reasonCode } })),
+      api.done(
+        client.POST("/api/v1/slot/incidents", {
+          // Gövde Slot'a ait; OpenAPI adı çakışması giderilene kadar (backend yeniden adlandırması) sözleşme tipine cast edilir.
+          body: { assetNumber, kind, description, reference, reasonCode } satisfies SlotOpenIncidentBody as unknown as Schemas["OpenIncidentRequest"],
+        }),
+      ),
     closeIncident: (incidentId, resolution, reasonCode) =>
       api.done(client.POST("/api/v1/slot/incidents/{incidentId}/close", { ...path(incidentId), body: { resolution, reasonCode } })),
     alerts: (openOnly) =>

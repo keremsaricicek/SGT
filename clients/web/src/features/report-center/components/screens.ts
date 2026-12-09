@@ -17,6 +17,10 @@ export const REPORT_SCREEN: Record<ReportCode, string> = {
   "hotel-occupancy": "report.hotel",
   "hotel-revenue": "report.hotel",
   "hotel-day-end": "report.hotel",
+  "hotel-revenue-mgmt": "report.hotel",
+  "hotel-pickup": "report.hotel",
+  "cash-threshold": "report.official",
+  "official-cash": "report.official",
 };
 
 export const SCREEN_REPORT_EXPORT = "report.export";

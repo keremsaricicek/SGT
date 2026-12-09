@@ -1876,3 +1876,105 @@ fieldset.lines .line {
   background: var(--row-selected);
   border-color: var(--rule-strong);
 }
+
+/* ---------------------------------------------------------- Gözetim, rapor özeti, yazdırma */
+
+/* Ayrıntı listesi: etiket + değer çiftleri (olay ve resmi ayar ayrıntıları). */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0 0 var(--space-4);
+}
+
+.facts > div {
+  min-width: 0;
+}
+
+.facts dt {
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.facts dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Özet kartları: tablo yerine para birimi başına sayılar. */
+.summary-block {
+  margin: 0 0 var(--space-4);
+}
+
+.summary-block .muted {
+  margin: 0 0 var(--space-3);
+}
+
+.kpi-group + .kpi-group {
+  margin-top: var(--space-4);
+}
+
+.kpi-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-secondary);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.kpi {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  background: var(--panel);
+  border: var(--border-width) solid var(--rule);
+  border-radius: var(--radius-panel);
+}
+
+.kpi-label {
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.kpi-value {
+  font-size: var(--text-figure);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
+
+/* Yazdırma: yalnız olay ya da rapor görünümü kağıda gider; düğmeler ve pencere çerçevesi gizlenir. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    background: #ffffff;
+    color: #000000;
+  }
+}
+
+.section-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+}
