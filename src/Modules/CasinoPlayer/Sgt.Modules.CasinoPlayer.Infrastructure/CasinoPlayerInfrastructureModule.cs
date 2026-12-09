@@ -42,6 +42,7 @@ public static class CasinoPlayerInfrastructureModule
         services.AddScoped<IPlayerUnitOfWork, PlayerUnitOfWork>();
         services.AddScoped<IPlayerStatusQuery, PlayerStatusQuery>();
         services.AddScoped<IPlayerCardQuery, PlayerCardQuery>();
+        services.AddScoped<IPlayerNameQuery, PlayerNameQuery>();
         services.AddScoped<IPlayerDocumentMatchQuery, PlayerDocumentMatchQuery>();
         services.AddSingleton<IPlayerDocumentStore>(new FileSystemPlayerDocumentStore(
             DocumentRootPolicy.Resolve(documentRoot, allowTemporaryDocumentRoot)));

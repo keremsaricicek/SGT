@@ -1,4 +1,6 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.CasinoPlayer.Contracts;
+using Sgt.Modules.Identity.Contracts;
 using Sgt.Modules.Loyalty.Application.Ports;
 using Sgt.Modules.Loyalty.Application.Promotions;
 using Sgt.Modules.Loyalty.Contracts;
@@ -262,27 +264,31 @@ public sealed class DecideFinishHandler(ITournamentRepository tournaments, Promo
     }
 }
 
-public sealed record TournamentView(Guid Id, string Name, string Currency, decimal EntryFee, int MaxPlayers, IReadOnlyList<decimal> PrizePercents, string Status, int Registered, decimal PrizePool);
+public sealed record TournamentView(Guid Id, string Name, string Currency, decimal EntryFee, int MaxPlayers, IReadOnlyList<decimal> PrizePercents, string Status, int Registered, decimal PrizePool, Guid? FinishRequestedBy, string? FinishRequestedByName);
 
 public sealed record ListTournamentsQuery(TenantId TenantId, string? Status, int Take = 100);
 
-public sealed class ListTournamentsHandler(ITournamentRepository tournaments) : IQueryHandler<ListTournamentsQuery, IReadOnlyList<TournamentView>>
+public sealed class ListTournamentsHandler(ITournamentRepository tournaments, IUserNameQuery userNames) : IQueryHandler<ListTournamentsQuery, IReadOnlyList<TournamentView>>
 {
     public async Task<IReadOnlyList<TournamentView>> Handle(ListTournamentsQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         TournamentStatus? status = Enum.TryParse<TournamentStatus>(query.Status, true, out var s) ? s : null;
-        return (await tournaments.List(query.TenantId, status, Math.Clamp(query.Take, 1, 200), ct))
-            .Select(t => new TournamentView(t.Id, t.Name, t.EntryFee.Currency, t.EntryFee.Amount, t.MaxPlayers, t.PrizePercents, t.Status.ToString(), t.ActiveCount, t.PrizePool.Amount)).ToList();
+        var rows = await tournaments.List(query.TenantId, status, Math.Clamp(query.Take, 1, 200), ct);
+        var names = await userNames.DisplayNames(query.TenantId, rows.Where(t => t.Finish is not null).Select(t => t.Finish!.RequestedBy.Value).Distinct().ToList(), ct);
+        return rows.Select(t => new TournamentView(
+            t.Id, t.Name, t.EntryFee.Currency, t.EntryFee.Amount, t.MaxPlayers, t.PrizePercents, t.Status.ToString(), t.ActiveCount, t.PrizePool.Amount,
+            t.Finish?.RequestedBy.Value, t.Finish is null ? null : names.GetValueOrDefault(t.Finish.RequestedBy.Value))).ToList();
     }
 }
 
-public sealed record StandingView(int Place, Guid PlayerId, decimal Score, decimal? Prize);
+/// <summary>PlayerNumber/PlayerName: kişisel veri minimumu (oyuncu no + "Ad S.").</summary>
+public sealed record StandingView(int Place, Guid PlayerId, decimal Score, decimal? Prize, string? PlayerNumber, string? PlayerName);
 
 public sealed record StandingsQuery(TenantId TenantId, Guid TournamentId);
 
 /// <summary>Sıralama; bitmiş turnuvada kesinleşen ödül yanında gösterilir.</summary>
-public sealed class StandingsHandler(ITournamentRepository tournaments) : IQueryHandler<StandingsQuery, Result<IReadOnlyList<StandingView>>>
+public sealed class StandingsHandler(ITournamentRepository tournaments, IPlayerNameQuery playerNames) : IQueryHandler<StandingsQuery, Result<IReadOnlyList<StandingView>>>
 {
     public async Task<Result<IReadOnlyList<StandingView>>> Handle(StandingsQuery query, CancellationToken ct)
     {
@@ -293,7 +299,11 @@ public sealed class StandingsHandler(ITournamentRepository tournaments) : IQuery
             return TournamentErrors.NotFound;
         }
 
-        IReadOnlyList<StandingView> rows = t.Standings().Select(s => new StandingView(s.Place, s.PlayerId, s.Score, t.Prizes.FirstOrDefault(p => p.Place == s.Place)?.Amount)).ToList();
+        var standings = t.Standings().ToList();
+        var names = await playerNames.Names(query.TenantId, standings.Select(s => s.PlayerId).Distinct().ToList(), ct);
+        IReadOnlyList<StandingView> rows = standings.Select(s => new StandingView(
+            s.Place, s.PlayerId, s.Score, t.Prizes.FirstOrDefault(p => p.Place == s.Place)?.Amount,
+            names.GetValueOrDefault(s.PlayerId)?.PlayerNumber, names.GetValueOrDefault(s.PlayerId)?.DisplayName)).ToList();
         return Result.Success(rows);
     }
 }

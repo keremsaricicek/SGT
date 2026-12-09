@@ -1,4 +1,5 @@
 using Sgt.BuildingBlocks;
+using Sgt.Modules.Identity.Contracts;
 using Sgt.Modules.CasinoPlayer.Contracts;
 using Sgt.Modules.Loyalty.Application.DirectComps;
 using Sgt.Modules.Loyalty.Application.Ports;
@@ -390,27 +391,30 @@ public sealed class VoidCouponHandler(IPromotionRepository promotions, PromoElig
     }
 }
 
-public sealed record PromotionView(Guid Id, string Code, string Name, string Currency, decimal Value, DateTimeOffset ValidUntil, int TotalLimit, int PerPlayerLimit, int IssuedCount, bool IsActive, string Approval);
+public sealed record PromotionView(Guid Id, string Code, string Name, string Currency, decimal Value, DateTimeOffset ValidUntil, int TotalLimit, int PerPlayerLimit, int IssuedCount, bool IsActive, string Approval, Guid RequestedBy, string? RequestedByName);
 
 public sealed record ListPromotionsQuery(TenantId TenantId, int Take = 100);
 
-public sealed class ListPromotionsHandler(IPromotionRepository promotions) : IQueryHandler<ListPromotionsQuery, IReadOnlyList<PromotionView>>
+public sealed class ListPromotionsHandler(IPromotionRepository promotions, IUserNameQuery userNames) : IQueryHandler<ListPromotionsQuery, IReadOnlyList<PromotionView>>
 {
     public async Task<IReadOnlyList<PromotionView>> Handle(ListPromotionsQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return (await promotions.List(query.TenantId, Math.Clamp(query.Take, 1, 200), ct))
-            .Select(p => new PromotionView(p.Id, p.Code, p.Name, p.Value.Currency, p.Value.Amount, p.ValidUntil, p.TotalLimit, p.PerPlayerLimit, p.IssuedCount, p.IsActive, p.Approval.Status.ToString())).ToList();
+        var rows = await promotions.List(query.TenantId, Math.Clamp(query.Take, 1, 200), ct);
+        var names = await userNames.DisplayNames(query.TenantId, rows.Select(p => p.Approval.RequestedBy.Value).Distinct().ToList(), ct);
+        return rows.Select(p => new PromotionView(
+            p.Id, p.Code, p.Name, p.Value.Currency, p.Value.Amount, p.ValidUntil, p.TotalLimit, p.PerPlayerLimit, p.IssuedCount, p.IsActive, p.Approval.Status.ToString(),
+            p.Approval.RequestedBy.Value, names.GetValueOrDefault(p.Approval.RequestedBy.Value))).ToList();
     }
 }
 
-public sealed record CouponView(Guid Id, Guid PromotionId, Guid PlayerId, string Code, string Status, string Currency, decimal Amount, DateTimeOffset ExpiresAt, DateTimeOffset IssuedAt, Guid IssuedBy);
+public sealed record CouponView(Guid Id, Guid PromotionId, Guid PlayerId, string Code, string Status, string Currency, decimal Amount, DateTimeOffset ExpiresAt, DateTimeOffset IssuedAt, Guid IssuedBy, string? IssuedByName);
 
 public sealed record CouponPage(IReadOnlyList<CouponView> Items, DateTimeOffset? NextBeforeAt, Guid? NextBeforeId);
 
 public sealed record ListCouponsQuery(TenantId TenantId, Guid? PlayerId, string? Status, DateTimeOffset? BeforeAt, Guid? BeforeId, int Take);
 
-public sealed class ListCouponsHandler(IPromotionRepository promotions) : IQueryHandler<ListCouponsQuery, CouponPage>
+public sealed class ListCouponsHandler(IPromotionRepository promotions, IUserNameQuery userNames) : IQueryHandler<ListCouponsQuery, CouponPage>
 {
     private const int MaxTake = 100;
 
@@ -422,8 +426,9 @@ public sealed class ListCouponsHandler(IPromotionRepository promotions) : IQuery
         var rows = await promotions.ListCoupons(query.TenantId, query.PlayerId, status, query.BeforeAt, query.BeforeId, take + 1, ct);
         var page = rows.Take(take).ToList();
         var more = rows.Count > take;
+        var names = await userNames.DisplayNames(query.TenantId, page.Select(c => c.IssuedBy.Value).Distinct().ToList(), ct);
         return new CouponPage(
-            page.Select(c => new CouponView(c.Id, c.PromotionId, c.PlayerId, c.Code, c.Status.ToString(), c.Value.Currency, c.Value.Amount, c.ExpiresAt, c.IssuedAt, c.IssuedBy.Value)).ToList(),
+            page.Select(c => new CouponView(c.Id, c.PromotionId, c.PlayerId, c.Code, c.Status.ToString(), c.Value.Currency, c.Value.Amount, c.ExpiresAt, c.IssuedAt, c.IssuedBy.Value, names.GetValueOrDefault(c.IssuedBy.Value))).ToList(),
             more ? page[^1].IssuedAt : null,
             more ? page[^1].Id : null);
     }

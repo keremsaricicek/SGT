@@ -71,6 +71,18 @@ internal sealed class FakeTournaments : ITournamentRepository
     }
 }
 
+internal sealed class FakeUserNames(UserId user, string name) : Sgt.Modules.Identity.Contracts.IUserNameQuery
+{
+    public Task<IReadOnlyDictionary<Guid, string>> DisplayNames(TenantId tenantId, IReadOnlyCollection<Guid> userIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(userIds.Contains(user.Value) ? new Dictionary<Guid, string> { [user.Value] = name } : []);
+}
+
+internal sealed class FakePlayerNames : IPlayerNameQuery
+{
+    public Task<IReadOnlyDictionary<Guid, PlayerNameDto>> Names(TenantId tenantId, IReadOnlyCollection<Guid> playerIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, PlayerNameDto>>(playerIds.ToDictionary(id => id, id => new PlayerNameDto($"P-{id:N}"[..10], "Ad S.")));
+}
+
 internal sealed class PromoOutbox : ILoyaltyOutbox
 {
     public List<IIntegrationEvent> Events { get; } = [];
@@ -427,6 +439,26 @@ public sealed class PromoTournamentTests
     }
 
     [Fact]
+    public async Task Approval_lists_show_who_requested_with_the_display_name()
+    {
+        var requester = UserId.New();
+        var promo = Guid.NewGuid();
+        await new DefinePromotionHandler(_promos, Eligibility, _outbox, _uow).Handle(
+            new DefinePromotionCommand(Tenant, promo, "REQ", "Talep", 100m, "TRY", _clock.UtcNow.AddDays(10), 10, 2, Audit(requester)), default);
+        var names = new FakeUserNames(requester, "Host Ayşe");
+
+        var promoRow = Assert.Single(await new ListPromotionsHandler(_promos, names).Handle(new ListPromotionsQuery(Tenant), default));
+        Assert.Equal((requester.Value, "Host Ayşe", "Pending"), (promoRow.RequestedBy, promoRow.RequestedByName, promoRow.Approval));
+
+        var (tid, _) = await RunningTournament(100m, 3, 50m, 30m, 20m);
+        var tournamentsBefore = (await new ListTournamentsHandler(_tournaments, names).Handle(new ListTournamentsQuery(Tenant, null), default)).Single(t => t.Id == tid);
+        Assert.Null(tournamentsBefore.FinishRequestedBy);
+        await new RequestFinishHandler(_tournaments, Eligibility, _outbox, _uow).Handle(new RequestFinishCommand(Tenant, tid, Audit(requester)), default);
+        var after = (await new ListTournamentsHandler(_tournaments, names).Handle(new ListTournamentsQuery(Tenant, null), default)).Single(t => t.Id == tid);
+        Assert.Equal((requester.Value, "Host Ayşe"), (after.FinishRequestedBy, after.FinishRequestedByName));
+    }
+
+    [Fact]
     public async Task Tournament_finish_approval_rechecks_winner_eligibility()
     {
         var (tid, _) = await RunningTournament(100m, 3, 50m, 30m, 20m);
@@ -539,9 +571,10 @@ public sealed class PromoTournamentTests
         await score.Handle(new SetScoreCommand(Tenant, tid, _playerIds.GetOrAdd(0), 50m, Audit()), default);
         await score.Handle(new SetScoreCommand(Tenant, tid, _playerIds.GetOrAdd(1), 50m, Audit()), default);
 
-        var standings = (await new StandingsHandler(_tournaments).Handle(new StandingsQuery(Tenant, tid), default)).Value;
+        var standings = (await new StandingsHandler(_tournaments, new FakePlayerNames()).Handle(new StandingsQuery(Tenant, tid), default)).Value;
 
         Assert.Equal([_playerIds.GetOrAdd(2), _playerIds.GetOrAdd(0), _playerIds.GetOrAdd(1)], standings.Select(s => s.PlayerId).ToArray());
+        Assert.All(standings, s => Assert.Equal(($"P-{s.PlayerId:N}"[..10], "Ad S."), (s.PlayerNumber, s.PlayerName)));
         Assert.DoesNotContain(_outbox.Events.OfType<TournamentEntryFeeCollectedV1>(), e => e.Amount == 0);
         Assert.Equal(TournamentErrors.InvalidScore, (await score.Handle(new SetScoreCommand(Tenant, tid, _playerIds.GetOrAdd(0), -1m, Audit()), default)).Error);
     }
