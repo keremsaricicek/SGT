@@ -7,6 +7,7 @@ using Sgt.Modules.Reporting.Application.Daily;
 using Sgt.Modules.Reporting.Application.Export;
 using Sgt.Modules.Reporting.Application.Ports;
 using Sgt.Modules.Reporting.Application.Live;
+using Sgt.Modules.Reporting.Application.Official;
 using Sgt.Modules.Reporting.Application.Panel;
 using Sgt.Modules.Reporting.Application.Reports;
 using Sgt.Modules.Reporting.Application.Targets;
@@ -17,6 +18,9 @@ namespace Sgt.Modules.Reporting.Api;
 public sealed record TargetProposalRequest(Guid RequestId, string Period, string Kind, string Currency, decimal Amount, string? Note, string ReasonCode);
 
 public sealed record ExportRequest(Guid RequestId, string ReportCode, DateOnly? From, DateOnly? To, string Format, string ReasonCode);
+
+/// <summary>Eşikler para birimi → tutar (boş = izlenmez). Serbest alanlara kişisel veri yazmayın.</summary>
+public sealed record OfficialSettingsProposalRequest(Guid RequestId, bool Enabled, Dictionary<string, decimal?>? Thresholds, decimal? TaxPercent, string? TaxNumber, string ReasonCode);
 
 public sealed record TargetDecisionRequest(bool Approve, string ReasonCode);
 
@@ -50,6 +54,8 @@ public static class ReportingEndpoints
         MapReports(api);
         MapExports(api.MapGroup("/exports"));
 
+        MapOfficialSettings(api.MapGroup("/official-settings"));
+
         var targets = api.MapGroup("/targets");
 
         targets.MapGet("/proposals", async (string? status, string? cursor, int? limit, IRequestContext request, IQueryHandler<ListTargetProposalsQuery, TargetProposalPage> handler, CancellationToken ct) =>
@@ -78,6 +84,29 @@ public static class ReportingEndpoints
         return app;
     }
 
+    private static void MapOfficialSettings(RouteGroupBuilder settings)
+    {
+        settings.MapGet("/", async (IRequestContext request, IQueryHandler<GetOfficialSettingsQuery, OfficialSettingsView> handler, CancellationToken ct) =>
+            Results.Ok(await handler.Handle(new GetOfficialSettingsQuery(request.TenantId), ct)))
+            .RequirePermission("report.official_settings:view").Produces<OfficialSettingsView>(StatusCodes.Status200OK).ProducesQueryProblems();
+
+        settings.MapGet("/proposals", async (string? status, string? cursor, int? limit, IRequestContext request, IQueryHandler<ListOfficialSettingsProposalsQuery, OfficialSettingsProposalPage> handler, CancellationToken ct) =>
+            status is not null && (!Enum.TryParse<DecisionStatus>(status, true, out var parsed) || !Enum.IsDefined(parsed))
+                ? Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Geçersiz durum.")
+                : Results.Ok(await handler.Handle(new ListOfficialSettingsProposalsQuery(request.TenantId, status is null ? null : Enum.Parse<DecisionStatus>(status, true), cursor, limit ?? 50), ct)))
+            .RequirePermission("report.official_settings:view").Produces<OfficialSettingsProposalPage>(StatusCodes.Status200OK).ProducesQueryProblems();
+
+        settings.MapPost("/proposals", async (OfficialSettingsProposalRequest body, IRequestContext request, ICommandHandler<ProposeOfficialSettingsCommand, Guid> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit =>
+                (await handler.Handle(new ProposeOfficialSettingsCommand(request.TenantId, body.RequestId, body.Enabled, body.Thresholds, body.TaxPercent, body.TaxNumber, audit), ct))
+                .ToHttp(id => Results.Created("/api/v1/reports/official-settings/proposals", new CreatedId(id)))))
+            .RequirePermission("report.official_settings:propose").ProducesCreatedCommand();
+
+        settings.MapPost("/proposals/{proposalId:guid}/decision", async (Guid proposalId, TargetDecisionRequest body, IRequestContext request, ICommandHandler<DecideOfficialSettingsCommand> handler, CancellationToken ct) =>
+            await WithReason(body.ReasonCode, request, async audit => (await handler.Handle(new DecideOfficialSettingsCommand(request.TenantId, proposalId, body.Approve, audit), ct)).ToHttp()))
+            .RequirePermission("report.official_settings:approve").ProducesNoContentCommand();
+    }
+
     /// <summary>Rapor kodu başına sabit uç nokta: yetki kodu rapora bağlıdır (Spec 045 KK8).</summary>
     public static readonly IReadOnlyList<(string Code, string Permission)> ReportRoutes =
     [
@@ -98,6 +127,8 @@ public static class ReportingEndpoints
         ("hotel-day-end", "report.hotel:view"),
         ("hotel-revenue-mgmt", "report.hotel:view"),
         ("hotel-pickup", "report.hotel:view"),
+        ("cash-threshold", "report.official:view"),
+        ("official-cash", "report.official:view"),
     ];
 
     private static void MapReports(RouteGroupBuilder api)

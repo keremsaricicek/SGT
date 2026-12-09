@@ -53,3 +53,19 @@ public sealed record ReportExportedV1(
 {
     public string Summary => $"Rapor dışa aktarım {Kind}: {ReportCode} {From:yyyy-MM-dd}..{To:yyyy-MM-dd} {Format}";
 }
+
+/// <summary>Resmi rapor ayar önerisi yapıldı veya karara bağlandı (Kind: Proposed/Approved/Rejected); denetime düşer (Spec 081 KK5). Eşik ve oran olay içinde taşınır.</summary>
+public sealed record OfficialSettingsChangedV1(
+    Guid EventId,
+    Guid CorrelationId,
+    DateTimeOffset OccurredAt,
+    TenantId TenantId,
+    AuditContext Audit,
+    Guid ProposalId,
+    string Kind,
+    bool Enabled,
+    decimal? TaxPercent,
+    IReadOnlyDictionary<string, decimal> Thresholds) : IAuditableEvent
+{
+    public string Summary => $"Resmi rapor ayarı {Kind}: etkin={Enabled}, vergi %={TaxPercent?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "-"}, eşik={string.Join('/', Thresholds.Select(t => $"{t.Key}:{t.Value:0.##}"))}";
+}

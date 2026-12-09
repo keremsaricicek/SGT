@@ -100,6 +100,117 @@ internal sealed class TargetRepository(ReportingDbContext db) : ITargetRepositor
                 : null);
 }
 
+internal sealed class OfficialSettingsRepository(ReportingDbContext db) : IOfficialSettingsRepository
+{
+    private readonly Dictionary<Guid, OfficialSettingsRow> _tracked = [];
+
+    public async Task<OfficialSettingsProposal?> Get(TenantId tenantId, Guid proposalId, CancellationToken ct)
+    {
+        var row = await db.OfficialSettings.SingleOrDefaultAsync(p => p.TenantId == tenantId.Value && p.Id == proposalId, ct);
+        if (row is null)
+        {
+            return null;
+        }
+
+        _tracked[row.Id] = row;
+        return ToDomain(row);
+    }
+
+    public void Add(OfficialSettingsProposal p)
+    {
+        var t = p.Settings.Thresholds;
+        var row = new OfficialSettingsRow
+        {
+            TenantId = p.TenantId.Value, Id = p.Id, Enabled = p.Settings.Enabled,
+            ThresholdTry = Threshold(t, "TRY"), ThresholdEur = Threshold(t, "EUR"), ThresholdGbp = Threshold(t, "GBP"), ThresholdUsd = Threshold(t, "USD"),
+            TaxPercent = p.Settings.TaxPercent, TaxNumber = p.Settings.TaxNumber,
+            RequestedBy = p.RequestAudit.Actor.Value, RequestTerminal = p.RequestAudit.Terminal, RequestReasonCode = p.RequestAudit.Reason.Value,
+            RequestCorrelationId = p.RequestAudit.CorrelationId, RequestedAt = p.RequestedAt,
+        };
+        CopyDecision(p, row);
+        db.OfficialSettings.Add(row);
+    }
+
+    public Task<bool> HasPending(TenantId tenantId, CancellationToken ct)
+    {
+        var pending = nameof(DecisionStatus.Pending);
+        return db.OfficialSettings.AsNoTracking().AnyAsync(r => r.TenantId == tenantId.Value && r.Status == pending, ct);
+    }
+
+    public void SaveDecision(OfficialSettingsProposal p) => CopyDecision(p, _tracked[p.Id]);
+
+    public async Task<OfficialReportSettings> Active(TenantId tenantId, CancellationToken ct)
+    {
+        var approved = nameof(DecisionStatus.Approved);
+        var row = await db.OfficialSettings.AsNoTracking()
+            .Where(p => p.TenantId == tenantId.Value && p.Status == approved)
+            .OrderByDescending(p => p.DecidedAt).ThenByDescending(p => p.Id).FirstOrDefaultAsync(ct);
+        return row is null ? OfficialReportSettings.Default : ToSettings(row);
+    }
+
+    public async Task<IReadOnlyList<OfficialSettingsProposalView>> List(TenantId tenantId, TargetProposalFilter filter, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        var query = db.OfficialSettings.AsNoTracking().Where(p => p.TenantId == tenantId.Value);
+        if (filter.Status is { } status)
+        {
+            var name = status.ToString();
+            query = query.Where(p => p.Status == name);
+        }
+
+        if (filter.BeforeRequestedAt is { } at && filter.BeforeId is { } beforeId)
+        {
+            query = query.Where(p => p.RequestedAt < at || (p.RequestedAt == at && p.Id.CompareTo(beforeId) < 0));
+        }
+
+        var rows = await query.OrderByDescending(p => p.RequestedAt).ThenByDescending(p => p.Id).Take(filter.Take).ToListAsync(ct);
+        return rows.Select(p =>
+        {
+            var s = ToSettings(p);
+            return new OfficialSettingsProposalView(p.Id, s.Enabled, s.Thresholds, s.TaxPercent, s.TaxNumber, p.Status, p.RequestedAt, p.RequestedBy, p.DecidedBy, p.DecidedAt);
+        }).ToList();
+    }
+
+    private static decimal? Threshold(IReadOnlyDictionary<string, decimal> map, string currency) => map.TryGetValue(currency, out var v) ? v : null;
+
+    private static OfficialReportSettings ToSettings(OfficialSettingsRow r)
+    {
+        var map = new Dictionary<string, decimal>();
+        void Put(string c, decimal? v)
+        {
+            if (v is { } x)
+            {
+                map[c] = x;
+            }
+        }
+
+        Put("TRY", r.ThresholdTry);
+        Put("EUR", r.ThresholdEur);
+        Put("GBP", r.ThresholdGbp);
+        Put("USD", r.ThresholdUsd);
+        return new OfficialReportSettings(r.Enabled, map, r.TaxPercent, r.TaxNumber);
+    }
+
+    private static void CopyDecision(OfficialSettingsProposal p, OfficialSettingsRow row)
+    {
+        row.Status = p.Decision.Status.ToString();
+        row.DecidedBy = p.Decision.DecidedBy?.Value;
+        row.DecidedAt = p.Decision.DecidedAt;
+        row.DecisionTerminal = p.DecisionAudit?.Terminal;
+        row.DecisionReasonCode = p.DecisionAudit?.Reason.Value;
+        row.DecisionCorrelationId = p.DecisionAudit?.CorrelationId;
+    }
+
+    private static OfficialSettingsProposal ToDomain(OfficialSettingsRow r) =>
+        OfficialSettingsProposal.Restore(
+            r.Id, new TenantId(r.TenantId), ToSettings(r),
+            new AuditContext(new UserId(r.RequestedBy), r.RequestTerminal, ReasonCode.Of(r.RequestReasonCode), r.RequestCorrelationId), r.RequestedAt,
+            FourEyesDecision.Restore(new UserId(r.RequestedBy), Enum.Parse<DecisionStatus>(r.Status), r.DecidedBy is { } by ? new UserId(by) : null, r.DecidedAt),
+            r.DecidedBy is { } who && r.DecisionTerminal is { } terminal && r.DecisionReasonCode is { } reason && r.DecisionCorrelationId is { } correlation
+                ? new AuditContext(new UserId(who), terminal, ReasonCode.Of(reason), correlation)
+                : null);
+}
+
 internal sealed class ReportingOutbox(ReportingDbContext db, IntegrationEventSerializer serializer) : IReportingOutbox
 {
     public void Add(IIntegrationEvent integrationEvent) => db.Set<OutboxMessage>().Add(serializer.ToOutbox(integrationEvent));

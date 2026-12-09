@@ -50,3 +50,23 @@ public interface IReportingOutbox
 public interface IReportingUnitOfWork : IUnitOfWork
 {
 }
+
+public sealed record OfficialSettingsProposalView(
+    Guid Id, bool Enabled, IReadOnlyDictionary<string, decimal> Thresholds, decimal? TaxPercent, string? TaxNumber, string Status,
+    DateTimeOffset RequestedAt, Guid RequestedBy, Guid? DecidedBy, DateTimeOffset? DecidedAt);
+
+public interface IOfficialSettingsRepository
+{
+    Task<OfficialSettingsProposal?> Get(TenantId tenantId, Guid proposalId, CancellationToken ct);
+
+    void Add(OfficialSettingsProposal proposal);
+
+    Task<bool> HasPending(TenantId tenantId, CancellationToken ct);
+
+    void SaveDecision(OfficialSettingsProposal proposal);
+
+    /// <summary>Yürürlükteki ayar: onaylanan en son öneri; yoksa varsayılan (kapalı).</summary>
+    Task<OfficialReportSettings> Active(TenantId tenantId, CancellationToken ct);
+
+    Task<IReadOnlyList<OfficialSettingsProposalView>> List(TenantId tenantId, TargetProposalFilter filter, CancellationToken ct);
+}

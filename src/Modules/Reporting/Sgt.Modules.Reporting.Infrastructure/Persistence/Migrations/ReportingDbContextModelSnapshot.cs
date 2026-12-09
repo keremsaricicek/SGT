@@ -206,6 +206,132 @@ namespace Sgt.Modules.Reporting.Infrastructure.Persistence.Migrations
                     b.ToTable("export_jobs", "reporting");
                 });
 
+            modelBuilder.Entity("Sgt.Modules.Reporting.Infrastructure.Persistence.OfficialSettingsRow", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<Guid?>("DecisionCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_correlation_id");
+
+                    b.Property<string>("DecisionReasonCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("decision_reason_code");
+
+                    b.Property<string>("DecisionTerminal")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("decision_terminal");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<Guid>("RequestCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_correlation_id");
+
+                    b.Property<string>("RequestReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("request_reason_code");
+
+                    b.Property<string>("RequestTerminal")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("request_terminal");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tax_number");
+
+                    b.Property<decimal?>("TaxPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("tax_percent");
+
+                    b.Property<decimal?>("ThresholdEur")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("threshold_eur");
+
+                    b.Property<decimal?>("ThresholdGbp")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("threshold_gbp");
+
+                    b.Property<decimal?>("ThresholdTry")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("threshold_try");
+
+                    b.Property<decimal?>("ThresholdUsd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("threshold_usd");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id")
+                        .HasName("pk_official_settings_proposals");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_official_settings_one_pending")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("TenantId", "RequestedAt", "Id")
+                        .HasDatabaseName("ix_official_settings_proposals_tenant_id_requested_at_id");
+
+                    b.HasIndex("TenantId", "Status", "DecidedAt")
+                        .HasDatabaseName("ix_official_settings_proposals_tenant_id_status_decided_at");
+
+                    b.ToTable("official_settings_proposals", "reporting", t =>
+                        {
+                            t.HasCheckConstraint("ck_official_settings_status", "status IN ('Pending','Approved','Rejected')");
+
+                            t.HasCheckConstraint("ck_official_settings_tax", "tax_percent IS NULL OR (tax_percent >= 0 AND tax_percent <= 100)");
+
+                            t.HasCheckConstraint("ck_official_settings_thresholds", "(threshold_try IS NULL OR threshold_try > 0) AND (threshold_eur IS NULL OR threshold_eur > 0) AND (threshold_gbp IS NULL OR threshold_gbp > 0) AND (threshold_usd IS NULL OR threshold_usd > 0)");
+                        });
+                });
+
             modelBuilder.Entity("Sgt.Modules.Reporting.Infrastructure.Persistence.TargetProposalRow", b =>
                 {
                     b.Property<Guid>("TenantId")

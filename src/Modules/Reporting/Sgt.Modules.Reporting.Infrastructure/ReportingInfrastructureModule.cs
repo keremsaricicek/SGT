@@ -9,6 +9,7 @@ using Sgt.Modules.Reporting.Application.Live;
 using Sgt.Modules.Reporting.Application.Panel;
 using Sgt.Modules.Reporting.Application.Ports;
 using Sgt.Modules.Reporting.Application.Reports;
+using Sgt.Modules.Reporting.Application.Official;
 using Sgt.Modules.Reporting.Application.Targets;
 using Sgt.Modules.Reporting.Contracts;
 using Sgt.Modules.Reporting.Infrastructure.Persistence;
@@ -29,10 +30,13 @@ public static class ReportingInfrastructureModule
         services.AddIntegrationEventType<PerformanceTargetChangedV1>();
         services.AddIntegrationEventType<ManagementAlertRaisedV1>();
         services.AddIntegrationEventType<ReportExportedV1>();
+        services.AddIntegrationEventType<OfficialSettingsChangedV1>();
 
         services.AddSingleton<ReportCache>();
         services.AddScoped<ILiveFloorSource, GamingFloorLiveSource>();
         services.AddScoped<ITargetRepository, TargetRepository>();
+        services.AddScoped<IOfficialSettingsRepository, OfficialSettingsRepository>();
+        services.AddPendingApprovalSource();
         services.AddScoped<IReportingOutbox, ReportingOutbox>();
         services.AddScoped<IReportingUnitOfWork, ReportingUnitOfWork>();
 
@@ -41,6 +45,12 @@ public static class ReportingInfrastructureModule
         services.AddScoped<IQueryHandler<GetManagementPanelQuery, Result<ManagementPanel>>, GetManagementPanelHandler>();
         services.AddScoped<ICommandHandler<ProposeTargetCommand, Guid>, ProposeTargetHandler>();
         services.AddScoped<ICommandHandler<DecideTargetCommand>, DecideTargetHandler>();
+        services.AddScoped<ICommandHandler<ProposeOfficialSettingsCommand, Guid>, ProposeOfficialSettingsHandler>();
+        services.AddScoped<ICommandHandler<DecideOfficialSettingsCommand>, DecideOfficialSettingsHandler>();
+        services.AddScoped<IQueryHandler<GetOfficialSettingsQuery, OfficialSettingsView>, GetOfficialSettingsHandler>();
+        services.AddScoped<IQueryHandler<ListOfficialSettingsProposalsQuery, OfficialSettingsProposalPage>, ListOfficialSettingsProposalsHandler>();
+        services.AddScoped<IReportDefinition, CashThresholdReport>();
+        services.AddScoped<IReportDefinition, OfficialCashReport>();
         services.AddScoped<IQueryHandler<ListTargetProposalsQuery, TargetProposalPage>, ListTargetProposalsHandler>();
         services.AddReportDefinitions();
         return services;

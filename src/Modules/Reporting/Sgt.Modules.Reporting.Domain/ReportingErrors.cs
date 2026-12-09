@@ -19,5 +19,10 @@ public static class ReportingErrors
     public static readonly Error ExportNotReady = new("Reporting.ExportNotReady", "Dışa aktarım henüz hazır değil.", ErrorKind.Conflict);
     public static readonly Error ExportExpired = new("Reporting.ExportExpired", "Dışa aktarım dosyasının saklama süresi doldu; yeniden isteyin.", ErrorKind.NotFound);
     public static readonly Error ExportTooLarge = new("Reporting.ExportTooLarge", "Rapor 100.000 satırdan büyük; tarih aralığını daraltın.");
+    public static readonly Error InvalidThreshold = new("Reporting.InvalidThreshold", "Eşik tutarı sıfırdan büyük, en çok 1.000.000.000 ve en çok 2 ondalıklı olmalı; para birimi tekrarlanamaz.");
+    public static readonly Error InvalidTaxPercent = new("Reporting.InvalidTaxPercent", "Vergi oranı 0–100 arasında ve en çok 2 ondalıklı olmalıdır.");
+    public static readonly Error InvalidTaxNumber = new("Reporting.InvalidTaxNumber", "Vergi numarası en çok 30 karakter olabilir.");
+    public static readonly Error SettingsProposalNotFound = new("Reporting.SettingsProposalNotFound", "Ayar önerisi bulunamadı.", ErrorKind.NotFound);
+    public static readonly Error PendingSettingsProposalExists = new("Reporting.PendingSettingsProposalExists", "Karar bekleyen bir resmi rapor ayar önerisi var.", ErrorKind.Conflict);
     public static readonly Error InvalidFormat = new("Reporting.InvalidFormat", "Biçim Csv, Xlsx veya Pdf olmalıdır.");
 }
