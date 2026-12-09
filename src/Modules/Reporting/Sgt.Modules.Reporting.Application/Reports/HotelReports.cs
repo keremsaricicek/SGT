@@ -118,3 +118,76 @@ public sealed class HotelDayEndReport(IHotelReportQuery query) : IReportDefiniti
         return new ReportData(rows.Select(r => (IReadOnlyList<string>)[Day(r.BusinessDate), Num(r.StaysProcessed), Num(r.NightsPosted), Num(r.NoShows), r.ClosedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)]).ToList());
     }
 }
+
+/// <summary>
+/// Gelir yönetimi göstergeleri (Spec 083): gün ve para birimi bazında doluluk, ADR ve RevPAR. Oda geliri = RoomCharge net (vergi hariç, düzeltmeler düşülmüş);
+/// ADR = oda geliri / dolu oda; RevPAR = oda geliri / satılabilir oda. Sıfıra bölme boş bırakılır, yuvarlama 2 hane (sıfırdan uzağa).
+/// </summary>
+public sealed class HotelRevenueManagementReport(IHotelReportQuery query) : IReportDefinition
+{
+    private const string RoomChargeKind = "RoomCharge";
+
+    public string Code => "hotel-revenue-mgmt";
+
+    public string Permission => "report.hotel:view";
+
+    public string Title => "Otel gelir yönetimi (doluluk, ADR, RevPAR)";
+
+    public IReadOnlyList<ReportColumn> Columns { get; } =
+    [
+        new("date", "Tarih"), new("currency", "Para birimi"), new("rooms", "Satılabilir oda", true), new("occupied", "Dolu oda", true), new("occupancy", "Doluluk %", true),
+        new("roomRevenue", "Oda geliri (net)", true), new("adr", "ADR", true), new("revpar", "RevPAR", true),
+    ];
+
+    public async Task<ReportData> Build(TenantId tenantId, ReportRange range, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        var occupancy = await query.Occupancy(tenantId, range.From, range.To, ct);
+        var revenue = (await query.Revenue(tenantId, range.From, range.To, ct)).Where(r => r.Kind == RoomChargeKind).ToList();
+        var currencies = revenue.Select(r => r.Currency).Distinct().Order(StringComparer.Ordinal).ToList();
+        if (currencies.Count == 0)
+        {
+            currencies.Add("-");
+        }
+
+        var rows = new List<IReadOnlyList<string>>();
+        foreach (var day in occupancy.OrderBy(o => o.Date))
+        {
+            foreach (var currency in currencies)
+            {
+                var net = revenue.Where(r => r.Date == day.Date && r.Currency == currency).Sum(r => r.Gross - r.Tax);
+                rows.Add([Day(day.Date), currency, Num(day.Rooms), Num(day.Occupied), Percent(day.Occupied, day.Rooms), Num(Round(net)), Ratio(net, day.Occupied), Ratio(net, day.Rooms)]);
+            }
+        }
+
+        return new ReportData(rows);
+    }
+
+    public static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    public static string Ratio(decimal amount, decimal divisor) => divisor == 0 ? string.Empty : Num(Round(amount / divisor));
+}
+
+/// <summary>Pickup: rezervasyonun oluşturulduğu iş günü ve para birimi bazında alınan rezervasyon, oda gecesi ve rezerve oda geliri (iptal/red hariç).</summary>
+public sealed class HotelPickupReport(IHotelReportQuery query) : IReportDefinition
+{
+    public string Code => "hotel-pickup";
+
+    public string Permission => "report.hotel:view";
+
+    public string Title => "Otel pickup raporu";
+
+    public IReadOnlyList<ReportColumn> Columns { get; } =
+    [
+        new("bookingDate", "Rezervasyon günü"), new("currency", "Para birimi"), new("reservations", "Rezervasyon", true), new("roomNights", "Oda gecesi", true),
+        new("revenue", "Rezerve oda geliri", true), new("avgRate", "Ort. gecelik", true),
+    ];
+
+    public async Task<ReportData> Build(TenantId tenantId, ReportRange range, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        var rows = await query.Pickup(tenantId, range.From, range.To, ct);
+        return new ReportData(rows.Select(r => (IReadOnlyList<string>)[
+            Day(r.BookingDate), r.Currency, Num(r.Reservations), Num(r.RoomNights), Num(HotelRevenueManagementReport.Round(r.Revenue)), HotelRevenueManagementReport.Ratio(r.Revenue, r.RoomNights)]).ToList());
+    }
+}

@@ -13,6 +13,9 @@ public sealed record HotelRevenueRow(DateOnly Date, string Kind, string Currency
 
 public sealed record HotelDayEndRow(DateOnly BusinessDate, int StaysProcessed, int NightsPosted, int NoShows, DateTimeOffset ClosedAt);
 
+/// <summary>Pickup satırı (Spec 083): rezervasyonun oluşturulduğu iş günü ve para birimi bazında rezervasyon sayısı, oda geceleri ve rezerve oda geliri (TotalAmount). İptal/red hariç.</summary>
+public sealed record HotelPickupRow(DateOnly BookingDate, string Currency, int Reservations, int RoomNights, decimal Revenue);
+
 /// <summary>Otel raporları için salt-okuma sorguları (Spec 070). Her çağrı tenant kapsamlıdır ve aralık başına sabit sayıda sorgu yapar.</summary>
 public interface IHotelReportQuery
 {
@@ -25,6 +28,9 @@ public interface IHotelReportQuery
     Task<IReadOnlyList<HotelOccupancyRow>> Occupancy(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct);
 
     Task<IReadOnlyList<HotelRevenueRow>> Revenue(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct);
+
+    /// <summary>Oluşturma günü (iş günü takvimi) aralıkta olan, iptal/red olmayan rezervasyonların pickup özeti.</summary>
+    Task<IReadOnlyList<HotelPickupRow>> Pickup(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct);
 
     Task<IReadOnlyList<HotelDayEndRow>> DayEnds(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct);
 }

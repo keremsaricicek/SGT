@@ -74,6 +74,8 @@ public static class ReportingInfrastructureModule
         services.AddScoped<IReportDefinition, HotelDeparturesReport>();
         services.AddScoped<IReportDefinition, HotelOccupancyReport>();
         services.AddScoped<IReportDefinition, HotelRevenueReport>();
+        services.AddScoped<IReportDefinition, HotelRevenueManagementReport>();
+        services.AddScoped<IReportDefinition, HotelPickupReport>();
         services.AddScoped<IReportDefinition, HotelDayEndReport>();
         services.AddScoped<ReportCatalog>();
         services.AddScoped<ReportRunner>();

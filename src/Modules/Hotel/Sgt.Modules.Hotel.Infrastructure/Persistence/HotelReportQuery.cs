@@ -69,6 +69,22 @@ internal sealed class HotelReportQuery(HotelDbContext db) : IHotelReportQuery
             .OrderBy(r => r.Date).ThenBy(r => r.Kind, StringComparer.Ordinal).ThenBy(r => r.Currency, StringComparer.Ordinal).ToList();
     }
 
+    public async Task<IReadOnlyList<HotelPickupRow>> Pickup(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var instantFrom = BusinessDay.For(from).Start;
+        var instantTo = BusinessDay.For(to).End;
+        var cancelled = nameof(ReservationStatus.Cancelled);
+        var rejected = nameof(ReservationStatus.Rejected);
+        var rows = await db.Reservations.AsNoTracking()
+            .Where(r => r.TenantId == tenantId.Value && r.CreatedAt >= instantFrom && r.CreatedAt < instantTo && r.Status != cancelled && r.Status != rejected)
+            .Select(r => new { r.CreatedAt, r.Currency, r.Arrival, r.Departure, r.TotalAmount })
+            .ToListAsync(ct);
+        return rows
+            .GroupBy(r => (Date: Local(r.CreatedAt), r.Currency))
+            .Select(g => new HotelPickupRow(g.Key.Date, g.Key.Currency, g.Count(), g.Sum(r => r.Departure.DayNumber - r.Arrival.DayNumber), g.Sum(r => r.TotalAmount)))
+            .OrderBy(r => r.BookingDate).ThenBy(r => r.Currency, StringComparer.Ordinal).ToList();
+    }
+
     public async Task<IReadOnlyList<HotelDayEndRow>> DayEnds(TenantId tenantId, DateOnly from, DateOnly to, CancellationToken ct) =>
         (await db.NightAudits.AsNoTracking().Where(a => a.TenantId == tenantId.Value && a.BusinessDate >= from && a.BusinessDate <= to).OrderBy(a => a.BusinessDate).ToListAsync(ct))
         .Select(a => new HotelDayEndRow(a.BusinessDate, a.StaysProcessed, a.NightsPosted, a.NoShows, a.At)).ToList();

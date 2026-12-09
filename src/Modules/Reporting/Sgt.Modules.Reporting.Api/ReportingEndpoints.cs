@@ -96,6 +96,8 @@ public static class ReportingEndpoints
         ("hotel-occupancy", "report.hotel:view"),
         ("hotel-revenue", "report.hotel:view"),
         ("hotel-day-end", "report.hotel:view"),
+        ("hotel-revenue-mgmt", "report.hotel:view"),
+        ("hotel-pickup", "report.hotel:view"),
     ];
 
     private static void MapReports(RouteGroupBuilder api)

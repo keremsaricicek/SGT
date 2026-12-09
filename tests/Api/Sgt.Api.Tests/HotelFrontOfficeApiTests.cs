@@ -247,6 +247,10 @@ public sealed class HotelFrontOfficeApiTests(ApiFactory api) : IClassFixture<Api
         Assert.True(int.Parse(occupancy.Rows[0][2], System.Globalization.CultureInfo.InvariantCulture) >= 1);
         var revenue = await root.GetFromJsonAsync<ReportPage>($"/api/v1/reports/hotel-revenue?from={today}&to={today}");
         Assert.Contains(revenue!.Rows, r => r[1] == "RoomCharge" && r[2] == "EUR");
+        var mgmt = await root.GetFromJsonAsync<ReportPage>($"/api/v1/reports/hotel-revenue-mgmt?from={today}&to={today}");
+        Assert.Contains(mgmt!.Rows, r => r[1] == "EUR" && r[6].Length > 0 && r[7].Length > 0); // ADR ve RevPAR hesaplandı
+        var pickup = await root.GetFromJsonAsync<ReportPage>($"/api/v1/reports/hotel-pickup?from={today}&to={today}");
+        Assert.Contains(pickup!.Rows, r => r[1] == "EUR" && int.Parse(r[2], System.Globalization.CultureInfo.InvariantCulture) >= 1);
         var departures = await root.GetFromJsonAsync<ReportPage>($"/api/v1/reports/hotel-departures?from={today}&to={today}");
         Assert.True(departures!.HasData);
         Assert.True((await root.GetFromJsonAsync<ReportPage>($"/api/v1/reports/hotel-day-end?from={today}&to={today}"))!.HasData);
