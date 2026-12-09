@@ -7,6 +7,8 @@ import type { NextConfig } from "next";
 const proxyTarget = process.env.SGT_API_PROXY_TARGET;
 
 const nextConfig: NextConfig = {
+  // Paralel derlemeler (demo ekran görüntüsü vb.) aynı .next klasörünü ezmesin diye ayrılabilir.
+  distDir: process.env.SGT_NEXT_DIST_DIR ?? ".next",
   reactStrictMode: true,
   poweredByHeader: false,
   async rewrites() {

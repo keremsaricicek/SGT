@@ -27,6 +27,7 @@ public sealed class IdentitySeeder(DemoCommands commands, IScreenCatalog screens
             "cage.exchange:view", "cage.exchange:exchange",
             "cage.adjustment:view", "cage.adjustment:request",
             "cage.summary:view", "player.search:view",
+            "cage.tito:view", "cage.tito:redeem",
         ],
         [DemoUsers.HostRole] =
         [
