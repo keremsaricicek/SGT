@@ -38,10 +38,10 @@ function MachineDetail({ machineId }: { machineId: string }) {
           label={t("slot.inventory.readings")}
           rows={detail.data?.readings.slice(0, 50)}
           loading={detail.loading}
-          rowKey={(r) => `${r.readAt}-${r.source}`}
+          rowKey={(r) => `${r.readAt}-${r.method}`}
           columns={[
             { key: "at", header: t("slot.field.readAt"), cell: (r) => formatDateTime(locale, r.readAt) },
-            { key: "source", header: t("slot.inventory.source"), cell: (r) => (SOURCE_KEYS[r.source] ? t(SOURCE_KEYS[r.source] as "slot.source.Manual") : r.source) },
+            { key: "source", header: t("slot.inventory.source"), cell: (r) => (SOURCE_KEYS[r.method] ? t(SOURCE_KEYS[r.method] as "slot.source.Manual") : r.method) },
             { key: "in", header: t("slot.field.coinIn"), align: "end", cell: (r) => <Amount value={r.meters.coinIn} /> },
             { key: "out", header: t("slot.field.coinOut"), align: "end", cell: (r) => <Amount value={r.meters.coinOut} /> },
             { key: "games", header: t("slot.field.games"), align: "end", cell: (r) => formatInteger(locale, r.meters.gamesPlayed) },

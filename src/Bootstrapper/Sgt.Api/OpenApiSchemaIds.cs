@@ -30,7 +30,7 @@ public static class OpenApiSchemaIds
 
     /// <summary>Tüm kimlikler benzersiz mi denetlemek için (test): modül tiplerinin yayınlanacak adları.</summary>
     public static IEnumerable<(Type Type, string Id)> AllExposedTypes() =>
-        ModuleTypes().Where(t => !t.IsGenericType).Select(t => (t, Resolve(t, t.Name)));
+        ModuleTypes().Where(t => !t.IsGenericType && t.Name != "AssemblyMarker").Select(t => (t, Resolve(t, t.Name)));
 
     private static string? ModuleOf(Type type)
     {

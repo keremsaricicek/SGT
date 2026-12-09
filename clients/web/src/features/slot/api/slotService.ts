@@ -2,29 +2,18 @@ import type { Schemas, SgtApi } from "@/shared/api/client";
 
 export type SlotMachine = Schemas["MachineSummary"];
 export type SlotMachineDetail = Schemas["MachineDetail"];
-export type SlotReading = Schemas["ReadingView"];
+export type SlotReading = Schemas["SlotReadingView"];
 export type SlotMeters = Schemas["SlotMeters"];
 export type SlotPerformance = Schemas["PerformanceReport"];
 export type SlotPerformanceRow = Schemas["MachineDayPerformance"];
 export type SlotCurrencyTotal = Schemas["CurrencyTotal"];
 export type SlotIncident = Schemas["IncidentView"];
-/**
- * Arıza türü (Slot domain enum IncidentKind). OpenAPI'de `IncidentKind` ve slot gövdesinin `OpenIncidentRequest` adı,
- * gözetim (Audit) tipleriyle çakıştığı için sözleşmeden okunamıyor; ad ayrılana kadar burada tanımlanır.
- */
+/** Arıza türü (Slot domain enum IncidentKind). */
 export type SlotIncidentKind = "Fault" | "Maintenance";
 
-/** Slot arıza açma gövdesi. Sözleşmede bu uç `OpenIncidentRequest` adını kullanır; o ad Audit tipine ait olduğu için cast gerekir. */
-interface SlotOpenIncidentBody {
-  readonly assetNumber: string;
-  readonly kind: SlotIncidentKind;
-  readonly description: string;
-  readonly reference: string;
-  readonly reasonCode: string;
-}
 export type SlotAlert = Schemas["AlertView"];
 export type SlotCorrection = Schemas["StateCorrectionView"];
-export type SlotImportReport = Schemas["ImportReport"];
+export type SlotImportReport = Schemas["SlotImportReport"];
 
 /** Makine listesi sayfa boyutu (sunucu üst sınırı 200). */
 export const MACHINE_PAGE = 200;
@@ -137,8 +126,7 @@ export function createSlotService(api: SgtApi): SlotService {
     openIncident: (assetNumber, kind, description, reference, reasonCode) =>
       api.done(
         client.POST("/api/v1/slot/incidents", {
-          // Gövde Slot'a ait; OpenAPI adı çakışması giderilene kadar (backend yeniden adlandırması) sözleşme tipine cast edilir.
-          body: { assetNumber, kind, description, reference, reasonCode } satisfies SlotOpenIncidentBody as unknown as Schemas["OpenIncidentRequest"],
+          body: { assetNumber, kind, description, reference, reasonCode },
         }),
       ),
     closeIncident: (incidentId, resolution, reasonCode) =>

@@ -246,7 +246,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MenuItem"][];
+                        "application/json": components["schemas"]["IdentityMenuItem"][];
                     };
                 };
             };
@@ -561,7 +561,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["IdentityReasonRequest"];
                 };
             };
             responses: {
@@ -1383,7 +1383,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["IdentityReasonRequest"];
                 };
             };
             responses: {
@@ -1458,7 +1458,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["IdentityReasonRequest"];
                 };
             };
             responses: {
@@ -1616,7 +1616,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["OpenIncidentRequest"];
+                    "application/json": components["schemas"]["AuditOpenIncidentRequest"];
                 };
             };
             responses: {
@@ -10813,7 +10813,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ImportReport"];
+                        "application/json": components["schemas"]["GamingFloorImportReport"];
                     };
                 };
                 /** @description Bad Request */
@@ -11061,7 +11061,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["LoyaltyDecisionRequest"];
                 };
             };
             responses: {
@@ -11211,7 +11211,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["LoyaltyDecisionRequest"];
                 };
             };
             responses: {
@@ -11395,7 +11395,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["LoyaltyDecisionRequest"];
                 };
             };
             responses: {
@@ -11622,7 +11622,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["LoyaltyDecisionRequest"];
                 };
             };
             responses: {
@@ -13087,7 +13087,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["LoyaltyDecisionRequest"];
                 };
             };
             responses: {
@@ -13520,7 +13520,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SetActiveRequest"];
+                    "application/json": components["schemas"]["FoodBeverageSetActiveRequest"];
                 };
             };
             responses: {
@@ -16844,7 +16844,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["AccountingReasonRequest"];
                 };
             };
             responses: {
@@ -16917,7 +16917,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["AccountingReasonRequest"];
                 };
             };
             responses: {
@@ -17283,7 +17283,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["AccountingDecisionRequest"];
                 };
             };
             responses: {
@@ -17553,7 +17553,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["AccountingDecisionRequest"];
                 };
             };
             responses: {
@@ -17626,7 +17626,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["AccountingReasonRequest"];
                 };
             };
             responses: {
@@ -17701,7 +17701,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["AccountingReasonRequest"];
                 };
             };
             responses: {
@@ -18152,7 +18152,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["AccountingDecisionRequest"];
                 };
             };
             responses: {
@@ -20252,7 +20252,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["HumanResourcesDecisionRequest"];
                 };
             };
             responses: {
@@ -20462,7 +20462,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["HumanResourcesDecisionRequest"];
                 };
             };
             responses: {
@@ -20671,7 +20671,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["HumanResourcesDecisionRequest"];
                 };
             };
             responses: {
@@ -20934,7 +20934,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["HumanResourcesDecisionRequest"];
                 };
             };
             responses: {
@@ -21144,7 +21144,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["HumanResourcesDecisionRequest"];
                 };
             };
             responses: {
@@ -21353,7 +21353,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["HumanResourcesDecisionRequest"];
                 };
             };
             responses: {
@@ -21618,7 +21618,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["HumanResourcesDecisionRequest"];
                 };
             };
             responses: {
@@ -21827,7 +21827,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DecisionRequest"];
+                    "application/json": components["schemas"]["HumanResourcesDecisionRequest"];
                 };
             };
             responses: {
@@ -22108,7 +22108,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["LinkPlayerRequest"];
+                    "application/json": components["schemas"]["HumanResourcesLinkPlayerRequest"];
                 };
             };
             responses: {
@@ -24321,7 +24321,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -24471,7 +24471,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -24751,7 +24751,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -25058,7 +25058,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -25330,7 +25330,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -25405,7 +25405,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -25480,7 +25480,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -25663,7 +25663,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -25738,7 +25738,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -26026,7 +26026,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -26101,7 +26101,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -26176,7 +26176,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -26251,7 +26251,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["LinkPlayerRequest"];
+                    "application/json": components["schemas"]["HotelLinkPlayerRequest"];
                 };
             };
             responses: {
@@ -26675,7 +26675,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SetActiveRequest"];
+                    "application/json": components["schemas"]["HotelSetActiveRequest"];
                 };
             };
             responses: {
@@ -26825,7 +26825,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SetActiveRequest"];
+                    "application/json": components["schemas"]["HotelSetActiveRequest"];
                 };
             };
             responses: {
@@ -27082,7 +27082,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SetActiveRequest"];
+                    "application/json": components["schemas"]["HotelSetActiveRequest"];
                 };
             };
             responses: {
@@ -28848,7 +28848,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -29433,7 +29433,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -29618,7 +29618,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -29693,7 +29693,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -29768,7 +29768,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ReasonRequest"];
+                    "application/json": components["schemas"]["HotelReasonRequest"];
                 };
             };
             responses: {
@@ -30204,7 +30204,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ImportReport"];
+                        "application/json": components["schemas"]["SlotImportReport"];
                     };
                 };
                 /** @description Bad Request */
@@ -30602,7 +30602,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["OpenIncidentRequest"];
+                    "application/json": components["schemas"]["SlotOpenIncidentRequest"];
                 };
             };
             responses: {
@@ -33294,6 +33294,13 @@ export interface components {
             amount: number | string;
             reasonCode: string;
         };
+        AccountingDecisionRequest: {
+            approve: boolean;
+            reasonCode: string;
+        };
+        AccountingReasonRequest: {
+            reasonCode: string;
+        };
         AccountMovementView: {
             holder: string;
             instrument: string;
@@ -33612,6 +33619,20 @@ export interface components {
             correlationId: string;
             /** Format: date-time */
             occurredAt: string;
+        };
+        AuditOpenIncidentRequest: {
+            /** Format: uuid */
+            incidentId: string;
+            title: string;
+            category: string;
+            severity: string;
+            location: string;
+            cameraRef: null | string;
+            playerNumber: null | string;
+            description: string;
+            /** Format: date-time */
+            occurredAt: string;
+            reasonCode: string;
         };
         AvailabilityView: {
             /** Format: uuid */
@@ -34395,10 +34416,6 @@ export interface components {
             expectedAmount: number | string;
             reasonCode: string;
         };
-        DecisionRequest: {
-            approve: boolean;
-            reasonCode: string;
-        };
         DeductionView: {
             /** Format: uuid */
             id: string;
@@ -35084,6 +35101,10 @@ export interface components {
             window: number | string;
             label?: null | string;
         };
+        FoodBeverageSetActiveRequest: {
+            active: boolean;
+            reasonCode: string;
+        };
         /** @enum {unknown} */
         GameType: "Blackjack" | "Roulette" | "Poker" | "Baccarat" | "Other";
         GamingBanView: {
@@ -35101,6 +35122,28 @@ export interface components {
             removedBy: null | string;
             /** Format: date-time */
             removedAt: null | string;
+        };
+        GamingFloorImportLineError: {
+            /** Format: int32 */
+            line: number | string;
+            code: string;
+            message: string;
+        };
+        GamingFloorImportReport: {
+            /** Format: int32 */
+            imported: number | string;
+            errors: components["schemas"]["GamingFloorImportLineError"][];
+        };
+        GamingFloorReadingView: {
+            /** Format: date-time */
+            readAt: string;
+            source: string;
+            meters: components["schemas"]["MeterSnapshot"];
+            delta: components["schemas"]["MeterSnapshot"];
+            /** Format: double */
+            deltaWin: number | string;
+            isReset: boolean;
+            note: null | string;
         };
         GiveCompRequest: {
             /** Format: uuid */
@@ -35290,6 +35333,18 @@ export interface components {
             /** Format: date-time */
             resolvedAt: null | string;
         };
+        HotelLinkPlayerRequest: {
+            /** Format: uuid */
+            playerId: string;
+            reasonCode: string;
+        };
+        HotelReasonRequest: {
+            reasonCode: string;
+        };
+        HotelSetActiveRequest: {
+            active: boolean;
+            reasonCode: string;
+        };
         HousekeepingTaskPage: {
             items: components["schemas"]["HousekeepingTaskView"][];
             /** Format: date-time */
@@ -35317,20 +35372,25 @@ export interface components {
         HrReasonRequest: {
             reasonCode: string;
         };
-        ImportLineError: {
-            /** Format: int32 */
-            line: number | string;
-            code: string;
-            message: string;
+        HumanResourcesDecisionRequest: {
+            approve: boolean;
+            reasonCode: string;
+        };
+        HumanResourcesLinkPlayerRequest: {
+            /** Format: uuid */
+            playerId: null | string;
+            reasonCode: string;
+        };
+        IdentityMenuItem: {
+            screen: string;
+            actions: string[];
+        };
+        IdentityReasonRequest: {
+            reasonCode: string;
         };
         ImportReadingsRequest: {
             csv: string;
             reasonCode: string;
-        };
-        ImportReport: {
-            /** Format: int32 */
-            imported: number | string;
-            errors: components["schemas"]["ImportLineError"][];
         };
         ImportRequest: {
             csv: string;
@@ -35340,6 +35400,8 @@ export interface components {
             approve: boolean;
             reasonCode: string;
         };
+        /** @enum {unknown} */
+        IncidentKind: "Fault" | "Maintenance";
         IncidentNoteView: {
             /** Format: uuid */
             id: string;
@@ -35670,11 +35732,6 @@ export interface components {
         LicensesView: {
             products: string[];
         };
-        LinkPlayerRequest: {
-            /** Format: uuid */
-            playerId: null | string;
-            reasonCode: string;
-        };
         LiveCageStatus: {
             /** Format: int32 */
             shiftsOpen: number | string;
@@ -35766,6 +35823,10 @@ export interface components {
         };
         /** @enum {unknown} */
         LocationKind: "Table" | "Slot";
+        LoyaltyDecisionRequest: {
+            approve: boolean;
+            reasonCode: string;
+        };
         LoyaltyRulesProposalRequest: {
             /** Format: uuid */
             proposalId: string;
@@ -35841,7 +35902,7 @@ export interface components {
         };
         MachineDetail: {
             machine: components["schemas"]["MachineSummary"];
-            readings: components["schemas"]["ReadingView"][];
+            readings: components["schemas"]["SlotReadingView"][];
         };
         MachineSummary: {
             /** Format: uuid */
@@ -36008,10 +36069,6 @@ export interface components {
             decidedBy: null | string;
             /** Format: date-time */
             decidedAt: null | string;
-        };
-        MenuItem: {
-            screen: string;
-            actions: string[];
         };
         MenuItemView: {
             /** Format: uuid */
@@ -36212,20 +36269,6 @@ export interface components {
         OpenDropSessionRequest: {
             /** Format: uuid */
             requestId: string;
-            reasonCode: string;
-        };
-        OpenIncidentRequest: {
-            /** Format: uuid */
-            incidentId: string;
-            title: string;
-            category: string;
-            severity: string;
-            location: string;
-            cameraRef: null | string;
-            playerNumber: null | string;
-            description: string;
-            /** Format: date-time */
-            occurredAt: string;
             reasonCode: string;
         };
         OpenShiftRequest: {
@@ -37067,21 +37110,7 @@ export interface components {
             isReset: boolean;
             note?: null | string;
         };
-        ReadingView: {
-            /** Format: date-time */
-            readAt: string;
-            source: string;
-            meters: components["schemas"]["MeterSnapshot"];
-            delta: components["schemas"]["MeterSnapshot"];
-            /** Format: double */
-            deltaWin: number | string;
-            isReset: boolean;
-            note: null | string;
-        };
         ReapplyHandRequest: {
-            reasonCode: string;
-        };
-        ReasonRequest: {
             reasonCode: string;
         };
         ReceiptLineRequest: {
@@ -37835,10 +37864,6 @@ export interface components {
             startedAt: string;
             messages: components["schemas"]["ChatMessage"][];
         };
-        SetActiveRequest: {
-            active: boolean;
-            reasonCode: string;
-        };
         SetEntryAgeRequest: {
             /** Format: int32 */
             minimumAge: number | string;
@@ -38000,6 +38025,17 @@ export interface components {
             /** Format: double */
             todayWin: number | string;
         };
+        SlotImportLineError: {
+            /** Format: int32 */
+            line: number | string;
+            code: string;
+            message: string;
+        };
+        SlotImportReport: {
+            /** Format: int32 */
+            imported: number | string;
+            errors: components["schemas"]["SlotImportLineError"][];
+        };
         SlotMachineView: {
             /** Format: uuid */
             machineId: string;
@@ -38010,7 +38046,7 @@ export interface components {
             /** Format: double */
             denomination: number | string;
             currency: string;
-            readings: components["schemas"]["ReadingView"][];
+            readings: components["schemas"]["GamingFloorReadingView"][];
         };
         SlotMeters: {
             /** Format: double */
@@ -38028,6 +38064,25 @@ export interface components {
             isValid?: boolean;
             isValidDelta?: boolean;
             isZero?: boolean;
+        };
+        SlotOpenIncidentRequest: {
+            assetNumber: string;
+            kind: components["schemas"]["IncidentKind"];
+            description: string;
+            reference: string;
+            reasonCode: string;
+        };
+        SlotReadingView: {
+            /** Format: date-time */
+            readAt: string;
+            method: string;
+            meters: components["schemas"]["SlotMeters"];
+            delta: components["schemas"]["SlotMeters"];
+            /** Format: double */
+            deltaWin: number | string;
+            isReset: boolean;
+            note: null | string;
+            reference: string;
         };
         SlotReasonRequest: {
             reasonCode: string;

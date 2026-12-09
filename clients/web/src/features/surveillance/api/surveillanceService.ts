@@ -5,7 +5,7 @@ export type IncidentSummary = Schemas["IncidentSummaryView"];
 export type IncidentReport = Schemas["IncidentReportView"];
 export type IncidentNote = Schemas["IncidentNoteView"];
 export type IncidentTimeline = Schemas["IncidentTimelineView"];
-export type OpenIncidentInput = Schemas["OpenIncidentRequest"];
+export type OpenIncidentInput = Schemas["AuditOpenIncidentRequest"];
 
 /** Sunucu sözleşmesindeki kod kümeleri (Audit domain enum'ları). */
 export const INCIDENT_CATEGORIES = ["Cheating", "Theft", "Dispute", "Safety", "Procedure", "Other"] as const;
