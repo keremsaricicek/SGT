@@ -63,7 +63,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins(allowedOrigins)
     .AllowAnyMethod()
     .WithHeaders("Authorization", "Content-Type", SgtHeaders.Terminal, SgtHeaders.CorrelationId)));
-builder.Services.AddOpenApi("v1"); // sözleşme: docs/api/openapi-v1.json (ADR-0006)
+builder.Services.AddOpenApi("v1", Sgt.Api.OpenApiSchemaIds.Configure); // sözleşme: docs/api/openapi-v1.json (ADR-0006)
 // Enum'lar API'de okunabilir metin olarak taşınır (ör. "Passport").
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddExceptionHandler<ConcurrencyConflictHandler>();

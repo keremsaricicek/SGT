@@ -37,6 +37,28 @@ public sealed class OpenApiContractTests(ApiFactory api) : IClassFixture<ApiFact
         Assert.Null(schemas["SessionView"]!["properties"]!["playerId"]);
     }
 
+    [Fact]
+    public void Exposed_type_names_never_collide_in_schema_ids()
+    {
+        var clashes = Sgt.Api.OpenApiSchemaIds.AllExposedTypes()
+            .GroupBy(x => x.Id)
+            .Where(g => g.Count() > 1)
+            .Select(g => $"{g.Key}: {string.Join(", ", g.Select(x => x.Type.FullName))}")
+            .ToList();
+
+        Assert.True(clashes.Count == 0, "Şema kimliği çakışması (tip adını değiştirin):\n" + string.Join("\n", clashes));
+    }
+
+    [Fact]
+    public async Task Same_named_requests_of_two_modules_are_separate_schemas()
+    {
+        var schemas = JsonNode.Parse(await api.CreateClient().GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative)))!["components"]!["schemas"]!.AsObject();
+
+        Assert.True(schemas.ContainsKey("SlotOpenIncidentRequest"));
+        Assert.True(schemas.ContainsKey("AuditOpenIncidentRequest"));
+        Assert.False(schemas.ContainsKey("OpenIncidentRequest"));
+    }
+
     private static string Normalize(string json)
     {
         var node = JsonNode.Parse(json)!;
