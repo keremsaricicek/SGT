@@ -37492,7 +37492,8 @@
           "amount",
           "expiresAt",
           "issuedAt",
-          "issuedBy"
+          "issuedBy",
+          "issuedByName"
         ],
         "type": "object",
         "properties": {
@@ -37536,6 +37537,12 @@
           "issuedBy": {
             "type": "string",
             "format": "uuid"
+          },
+          "issuedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -47655,7 +47662,9 @@
           "perPlayerLimit",
           "issuedCount",
           "isActive",
-          "approval"
+          "approval",
+          "requestedBy",
+          "requestedByName"
         ],
         "type": "object",
         "properties": {
@@ -47713,6 +47722,16 @@
           },
           "approval": {
             "type": "string"
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -52028,7 +52047,9 @@
           "place",
           "playerId",
           "score",
-          "prize"
+          "prize",
+          "playerNumber",
+          "playerName"
         ],
         "type": "object",
         "properties": {
@@ -52060,6 +52081,18 @@
               "string"
             ],
             "format": "double"
+          },
+          "playerNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "playerName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -53818,7 +53851,9 @@
           "prizePercents",
           "status",
           "registered",
-          "prizePool"
+          "prizePool",
+          "finishRequestedBy",
+          "finishRequestedByName"
         ],
         "type": "object",
         "properties": {
@@ -53877,6 +53912,19 @@
               "string"
             ],
             "format": "double"
+          },
+          "finishRequestedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "finishRequestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
